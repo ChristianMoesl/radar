@@ -88,6 +88,18 @@ func TestDocumentationAgentWorkspaceIntentMemberAuthority(t *testing.T) {
 	}
 }
 
+func TestDocumentationAgentWorkspaceIntentContinuity(t *testing.T) {
+	doc, err := Read("docs/durable-agents.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range []string{"original ownership-intent bytes", "at plan admission, before/after sandbox resumption", "after successful runner completion", "from the accepted full plan, not a later disk read", "new preview also refuses concurrent intent publication", "no-follow", "nonblocking regular-leaf reads", "original byte length plus one", "no new persisted size limit", "same-identity reformatting", "Stable private extensions remain accepted", "not a filesystem reservation, per-effect atomicity", "changes restored between checks", "not rolled back or proved absent", "cross-request startup authority is established"} {
+		if !strings.Contains(doc.Content, contract) {
+			t.Errorf("native ownership-intent continuity contract omitted %q", contract)
+		}
+	}
+}
+
 func TestDocumentationRuntimeRegisteredOwnersBoundedContract(t *testing.T) {
 	doc, err := Read("docs/integrations/pi-runtime-probe.md")
 	if err != nil || doc.Title != "Pi registered-runtime observations" {

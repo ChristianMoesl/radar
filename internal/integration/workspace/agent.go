@@ -1,13 +1,17 @@
 package workspace
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/sys/unix"
 
 	"radar/internal/config"
 	"radar/internal/integration"
@@ -121,6 +125,15 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
 	}
+	// Keep the ORIGINAL private bytes for this call. Planning and runtime
+	// observations can outlive the first ownership read; never recapture a
+	// changed file as fresh authority or repair it from the decoded intent.
+	checkIntent := func() error {
+		if unchangedAgentWorkspaceIntent(intentPath, data) {
+			return nil
+		}
+		return fmt.Errorf("agent workspace ownership intent changed or unavailable; refusing preparation")
+	}
 	if owned {
 		intent, err = decodeAgentWorkspaceIntent(data)
 		if err != nil {
@@ -203,6 +216,9 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 	var binding protocol.AgentWorkspaceBinding
 	var public integration.WorkspaceReconcilePlan
 	admit := func(plan ReconcileWorkspacePlan) error {
+		if err := checkIntent(); err != nil {
+			return err
+		}
 		binding = workspaceBinding(plan.group)
 		if owned && binding != intent.Binding {
 			return fmt.Errorf("agent workspace plan changes its ownership binding")
@@ -235,9 +251,18 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 		}
 		if !owned {
 			intent = agentWorkspaceIntent{Version: 1, AgentID: req.ID, Root: plan.root, Binding: binding, Note: plan.Note}
-			return saveAgentWorkspaceIntent(intentPath, intent)
+			// Derive the expected publication from the accepted plan, not a
+			// later filesystem read that could already belong to another owner.
+			data, err = json.MarshalIndent(intent, "", "  ")
+			if err != nil {
+				return err
+			}
+			if err := saveAgentWorkspaceIntent(intentPath, intent); err != nil {
+				return err
+			}
+			owned = true
 		}
-		return nil
+		return checkIntent()
 	}
 	if req.Preview {
 		plan, _, err := planCreate(ctx, runner, options)
@@ -256,7 +281,13 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 		if err != nil {
 			return err
 		}
-		if _, err := activationRegistration(ctx, plan.root, binding.Path, expected); err != nil {
+		validate := func() error {
+			if _, err := activationRegistration(ctx, plan.root, binding.Path, expected); err != nil {
+				return err
+			}
+			return checkIntent()
+		}
+		if err := validate(); err != nil {
 			return err
 		}
 		// exec starts a stopped SBX in place; do not replace it just to resume
@@ -266,7 +297,7 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 				return fmt.Errorf("start agent workspace sandbox: %w", err)
 			}
 		}
-		if _, err := activationRegistration(ctx, plan.root, binding.Path, expected); err != nil {
+		if err := validate(); err != nil {
 			return err
 		}
 		verified, err := agentWorkspace(ctx, runner, binding.Path, options.Sandbox)
@@ -276,7 +307,7 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 		if err := verifyExecutionBinding(verified, &binding); err != nil {
 			return err
 		}
-		if _, err := activationRegistration(ctx, plan.root, binding.Path, expected); err != nil {
+		if err := validate(); err != nil {
 			return err
 		}
 		binding = verified
@@ -284,7 +315,7 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 			if err := req.Complete(ctx, binding); err != nil {
 				return err
 			}
-			if _, err := activationRegistration(ctx, plan.root, binding.Path, expected); err != nil {
+			if err := validate(); err != nil {
 				return err
 			}
 		}
@@ -296,6 +327,26 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 		return fail(err)
 	}
 	return binding, public, nil
+}
+
+// Rechecks never follow a substituted leaf symlink or wait on a FIFO, and read
+// at most the original byte length plus one. No new persisted size limit is
+// imposed. This is an in-call comparison, not an atomic filesystem reservation.
+func unchangedAgentWorkspaceIntent(path string, expected []byte) bool {
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return expected == nil && errors.Is(err, os.ErrNotExist)
+	}
+	file := os.NewFile(uintptr(fd), path)
+	defer file.Close()
+	before, err := file.Stat()
+	if expected == nil || err != nil || !before.Mode().IsRegular() || before.Size() != int64(len(expected)) {
+		return false
+	}
+	current, err := io.ReadAll(io.LimitReader(file, int64(len(expected))+1))
+	after, statErr := os.Lstat(path)
+	return err == nil && statErr == nil && after.Mode().IsRegular() && os.SameFile(before, after) &&
+		before.Size() == after.Size() && before.ModTime().Equal(after.ModTime()) && bytes.Equal(current, expected)
 }
 
 func workspaceBinding(registered workspacegroup.Workspace) protocol.AgentWorkspaceBinding {

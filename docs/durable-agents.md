@@ -104,6 +104,19 @@ ownership intent, including on preview and no-change recovery. A registry change
 between the initial ownership read and native planning cannot become a newly
 trusted note identity. An initially registered but unattached note can still be
 completed from the original intent; a changed association is never overwritten.
+Native preparation also retains the original ownership-intent bytes within the
+call and rechecks them at plan admission, before/after sandbox resumption, after
+workspace verification and after successful runner completion. A new add derives
+its expected published intent from the accepted full plan, not a later disk read.
+Changed or missing intent refuses further completion without repairing evidence;
+a new preview also refuses concurrent intent publication. Rechecks are no-follow,
+nonblocking regular-leaf reads bounded by the original byte length plus one;
+there is no new persisted size limit. Even same-identity reformatting during the
+call requires fresh inspection. Stable private extensions remain accepted.
+This is byte continuity, not a filesystem reservation, per-effect atomicity or
+detection of changes restored between checks. Already accepted resources or an
+already launched runner are not rolled back or proved absent; no safe retry or
+cross-request startup authority is established.
 An explicitly supplied stale agent plan is
 rejected even when the current preparation needs no resource changes. An intent
 retained before a later failure is not a resource outcome or proof of safe retry.
