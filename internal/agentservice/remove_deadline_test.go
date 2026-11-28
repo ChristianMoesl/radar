@@ -21,14 +21,12 @@ func TestNativeRemovalAbsoluteDeadlineAtEveryEffectBoundary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			deadline := time.Now().Add(20 * time.Millisecond)
-			if kind == "before_pause" {
-				deadline = time.Now().Add(-time.Second)
-			} else if kind == "allowed" {
-				deadline = time.Now().Add(time.Hour)
-			}
-			ctx := delayedDeadlineContext{Context: context.Background(), deadline: deadline}
-			expire := func() { time.Sleep(max(time.Until(deadline), 0) + time.Millisecond) }
+			// Select expiry at the tested effect boundary, not after 20ms of
+			// unrelated filesystem/scheduler latency. Timer notification stays
+			// absent, and the real native absolute-deadline checks still run.
+			expired := kind == "before_pause"
+			ctx := startAbsoluteContext{Context: context.Background(), expired: func() bool { return expired }, liveUntil: time.Now().Add(time.Hour)}
+			expire := func() { expired = true }
 			fault := errors.New("private-fixture-fault")
 			var calls []string
 			err = removeRegistration(ctx, reg, func(r Registration) error {
