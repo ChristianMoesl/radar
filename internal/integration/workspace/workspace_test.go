@@ -1243,6 +1243,14 @@ func registeredMemberPath(t *testing.T, root, anchor string) string {
 // mounts, extra broad mounts, argument splitting and duplicate creates must fail.
 func assertExactSandboxCreate(t *testing.T, calls []call, cwd string, args ...string) {
 	t.Helper()
+	primary := slices.Index(args, cwd)
+	if primary < 0 {
+		t.Fatal("expected command has no primary workspace mount")
+	}
+	// Native planning sorts mounts before pinning the anchor first. Their
+	// relative path ordering varies with the platform/fixture temp roots.
+	// Normalize only the expectation, never the recorded command or mount set.
+	slices.Sort(args[primary+1:])
 	creates := 0
 	for _, call := range calls {
 		if call.name != "sbx" || len(call.args) == 0 || call.args[0] != "create" {
@@ -1255,6 +1263,25 @@ func assertExactSandboxCreate(t *testing.T, calls []call, cwd string, args ...st
 	}
 	if creates != 1 {
 		t.Fatalf("sandbox create count = %d, want 1", creates)
+	}
+}
+
+func TestExactSandboxCreateExpectedMountOrdering(t *testing.T) {
+	for _, shared := range []string{"/fixture/000-shared", "/fixture/zzz-shared"} {
+		t.Run(filepath.Base(shared), func(t *testing.T) {
+			const anchor = "/fixture/anchor"
+			const git = "/fixture/repo/.git"
+			const task = "/fixture/task directory ' literal"
+			// The real planner normalizes mounts, then native creation pins the
+			// anchor first. Only expected trailing mounts may be sorted; the
+			// recorded command remains untouched and is compared token for token.
+			mounts := normalizeMountSet([]string{anchor, shared, git, task})
+			args, err := sandboxCreateArgs(anchor, "fixture", SandboxKitConfig{Name: "fixture-kit"}, "", mounts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertExactSandboxCreate(t, []call{{cwd: anchor, name: "sbx", args: args}}, anchor, "create", "--name", "fixture", "fixture-kit", anchor, shared, git, task)
+		})
 	}
 }
 
