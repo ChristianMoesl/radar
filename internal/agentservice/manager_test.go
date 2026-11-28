@@ -65,11 +65,7 @@ func TestRunnerLifecycleAndDurableDelivery(t *testing.T) {
 	t.Setenv("RADAR_AGENT_ROOT", filepath.Join(dir, "agents"))
 	t.Setenv("RADAR_SOCKET", filepath.Join(dir, "radar.sock"))
 	t.Setenv("RADAR_AGENT_HOST", filepath.Join(repo, "agent-host/src/runner.ts"))
-	helper := filepath.Join(dir, "radar-helper")
-	if err := os.WriteFile(helper, []byte("#!/bin/sh\nprintf '%s\\n' '{\"id\":\"fixture\",\"path\":\""+workspace+"\",\"mode\":\"local\"}'\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("RADAR_BINARY", helper)
+	UseWorkspaceBindingFixture(t, protocol.AgentWorkspaceBinding{ID: "fixture", Path: workspace, Mode: "local"})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	manager := New(workspaceFixture{lookup: func(_ context.Context, path string) (protocol.AgentWorkspaceBinding, error) {

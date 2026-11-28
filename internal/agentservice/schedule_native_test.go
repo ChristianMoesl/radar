@@ -26,12 +26,7 @@ func TestCalendarScheduleNativeAdmissionLostResponseConcurrentTicksAndRestart(t 
 	}
 	m, reg := collectionFixture(t)
 	t.Setenv("RADAR_AGENT_HOST", filepath.Join(repo, "agent-host/src/runner.ts"))
-	helper := filepath.Join(filepath.Dir(os.Getenv("RADAR_SOCKET")), "radar-helper")
-	binding, _ := json.Marshal(reg.Workspace)
-	if err := os.WriteFile(helper, []byte("#!/bin/sh\nprintf '%s\\n' '"+string(binding)+"'\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("RADAR_BINARY", helper)
+	UseWorkspaceBindingFixture(t, reg.Workspace)
 	dir, _ := instanceDir(reg.ID)
 	reg.Entrypoint = filepath.Join(repo, "agent-host/examples/workday-check.ts")
 	if err := atomicJSON(filepath.Join(dir, "registration.json"), reg); err != nil {

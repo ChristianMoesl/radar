@@ -18,6 +18,7 @@ import (
 	"radar/internal/integration/obsidian"
 	"radar/internal/integration/workspace"
 	"radar/internal/protocol"
+	"radar/internal/taskdb"
 )
 
 func TestManagedWorkspaceNativeLifecycleAndRetainedAdmission(t *testing.T) {
@@ -46,6 +47,16 @@ func TestManagedWorkspaceNativeLifecycleAndRetainedAdmission(t *testing.T) {
 	t.Setenv("RADAR_SOCKET", filepath.Join(short, "radar.sock"))
 	t.Setenv("RADAR_AGENT_ROOT", filepath.Join(short, "agents"))
 	t.Setenv("RADAR_AGENT_HOST", filepath.Join(repo, "agent-host/src/runner.ts"))
+	// Initialize the isolated native database as fixture setup. Cold Go SQLite
+	// runtime/schema initialization is not part of the 30-second lifecycle
+	// budget; add still provisions the real note, workspace and registration.
+	db, err := taskdb.Open(os.Getenv("RADAR_STATE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
 	provider := &recoveringWorkspace{AgentWorkspaceManager: workspace.NewSource(obsidian.NewSourceAt(t.TempDir()))}
 	manager := agentservice.New(provider)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -74,12 +85,7 @@ func TestManagedWorkspaceNativeLifecycleAndRetainedAdmission(t *testing.T) {
 	if added.Workspace.Path == "" || filepath.Dir(added.Workspace.Path) != root || added.Workspace.Mode != "local" || added.Running || added.Desired {
 		t.Fatalf("invalid provisioning: %+v", added)
 	}
-	helper := filepath.Join(short, "radar-helper")
-	binding, _ := json.Marshal(added.Workspace)
-	if err := os.WriteFile(helper, []byte("#!/bin/sh\nprintf '%s\\n' '"+string(binding)+"'\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("RADAR_BINARY", helper)
+	agentservice.UseWorkspaceBindingFixture(t, added.Workspace)
 	t.Cleanup(func() {
 		_, _ = manager.Handle(context.Background(), protocol.AgentRequest{Operation: "stop", ID: "counter"})
 	})

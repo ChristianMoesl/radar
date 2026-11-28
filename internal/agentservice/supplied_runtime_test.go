@@ -39,13 +39,8 @@ if (typeof radar !== "function") throw Error("SDK subpath unavailable");
 	if err := os.WriteFile(entry, source, 0600); err != nil {
 		t.Fatal(err)
 	}
-	helper := filepath.Join(dir, "radar-helper")
 	binding := protocol.AgentWorkspaceBinding{ID: "fixture", Path: workspace, Mode: "local"}
-	wire, _ := json.Marshal(binding)
-	if err := os.WriteFile(helper, []byte("#!/bin/sh\nprintf '%s\\n' '"+string(wire)+"'\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("RADAR_BINARY", helper)
+	UseWorkspaceBindingFixture(t, binding)
 	manager := New(workspaceFixture{lookup: func(context.Context, string) (protocol.AgentWorkspaceBinding, error) { return binding, nil }})
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
