@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -270,7 +271,7 @@ func TestCreateNoteWorkspaceStartsAtAnchorWithOnlyNoteLink(t *testing.T) {
 	assertNotCalledContains(t, runner.calls, "tmux", "Plan the")
 }
 
-func TestCreateNoteWorkspaceMountsOnlyAnchorAndPrivateTaskDirectory(t *testing.T) {
+func TestCreateNoteWorkspaceMountsOnlyAnchorPrivateSharedAndTaskDirectories(t *testing.T) {
 	withWorkspaceGOOS(t, "darwin")
 	root := t.TempDir()
 	taskDirectory := filepath.Join(t.TempDir(), "Plan--12345678")
@@ -289,7 +290,11 @@ func TestCreateNoteWorkspaceMountsOnlyAnchorAndPrivateTaskDirectory(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertCalled(t, runner.calls, "sbx", "create --name "+created.SandboxName+" "+sbxsettings.DefaultKitName+" "+created.Path+" "+taskDirectory)
+	shared, mountedTaskDirectory := createdPrivateMounts(t, root, created)
+	if mountedTaskDirectory != taskDirectory {
+		t.Fatalf("mounted task directory = %q, want %q", mountedTaskDirectory, taskDirectory)
+	}
+	assertExactSandboxCreate(t, runner.calls, created.Path, "create", "--name", created.SandboxName, sbxsettings.DefaultKitName, created.Path, shared, taskDirectory)
 }
 
 func TestCreateUsesStableTaskIdentityForPiSession(t *testing.T) {
@@ -485,7 +490,8 @@ func TestCreateStartsPiOnHostWithConfiguredSandbox(t *testing.T) {
 	if want := SandboxName(filepath.Base(repo), "small fix"); workspace.SandboxName != want {
 		t.Fatalf("sandbox name = %q, want %q", workspace.SandboxName, want)
 	}
-	assertCalled(t, runner.calls, "sbx", "create --name "+workspace.SandboxName+" --kit "+filepath.Join(home, "kits", "radar")+" radar "+workspace.Path+" "+filepath.Join(repo, ".git"))
+	shared, taskDirectory := createdPrivateMounts(t, root, workspace)
+	assertExactSandboxCreate(t, runner.calls, workspace.Path, "create", "--name", workspace.SandboxName, "--kit", filepath.Join(home, "kits", "radar"), "radar", workspace.Path, shared, filepath.Join(repo, ".git"), taskDirectory)
 	assertCalledContains(t, runner.calls, "tmux", "pi --session-id")
 	assertNotCalledContains(t, runner.calls, "tmux", "sbx exec")
 	assertNotCalledContains(t, runner.calls, "tmux", "PI_CODING_AGENT_DIR=")
@@ -723,7 +729,8 @@ func TestCreateStartsSandboxEnabledByUserConfig(t *testing.T) {
 	if want := SandboxName(filepath.Base(repo), "small fix"); workspace.SandboxName != want {
 		t.Fatalf("sandbox name = %q, want %q", workspace.SandboxName, want)
 	}
-	assertCalled(t, runner.calls, "sbx", "create --name "+workspace.SandboxName+" radar "+workspace.Path+" "+filepath.Join(repo, ".git")+" "+shared)
+	privateShared, taskDirectory := createdPrivateMounts(t, root, workspace)
+	assertExactSandboxCreate(t, runner.calls, workspace.Path, "create", "--name", workspace.SandboxName, "radar", workspace.Path, privateShared, filepath.Join(repo, ".git"), shared, taskDirectory)
 	assertCalledContains(t, runner.calls, "tmux", "pi --session-id")
 	assertNotCalledContains(t, runner.calls, "tmux", "sbx exec")
 	assertNotCalledContains(t, runner.calls, "tmux", "PI_CODING_AGENT_SESSION_DIR=")
@@ -1230,6 +1237,55 @@ func registeredMemberPath(t *testing.T, root, anchor string) string {
 		t.Fatalf("registered member for %s was not found: %+v", anchor, registry)
 	}
 	return group.Members[0].Path
+}
+
+// Check the complete command, not a joined-string prefix: omitted private
+// mounts, extra broad mounts, argument splitting and duplicate creates must fail.
+func assertExactSandboxCreate(t *testing.T, calls []call, cwd string, args ...string) {
+	t.Helper()
+	creates := 0
+	for _, call := range calls {
+		if call.name != "sbx" || len(call.args) == 0 || call.args[0] != "create" {
+			continue
+		}
+		creates++
+		if call.cwd != cwd || !slices.Equal(call.args, args) {
+			t.Fatalf("sandbox create = (%q, %q), want (%q, %q)", call.cwd, call.args, cwd, args)
+		}
+	}
+	if creates != 1 {
+		t.Fatalf("sandbox create count = %d, want 1", creates)
+	}
+}
+
+// Bind the expected exchange mount to this fixture's original host-temp root
+// and workspace identity, and its note mount to the persisted canonical note.
+// Neither expected path comes from the recorded sandbox command.
+func createdPrivateMounts(t *testing.T, root string, created Workspace) (string, string) {
+	t.Helper()
+	registry, err := workspacegroup.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registered, found := workspacegroup.FindByID(registry, workspacegroup.ID(created.Path))
+	shared := filepath.Join(os.Getenv(hostTempDirEnv), workspacegroup.SharedDirectoryParent, workspacegroup.ID(created.Path))
+	if !found || registered.Path != created.Path || registered.Sandbox == nil || registered.Sandbox.Name != created.SandboxName || registered.Sandbox.SharedDirectory != shared || registered.NotePath == "" {
+		t.Fatalf("created sandbox registration lost private mount identity: %+v", registered)
+	}
+	for _, path := range []string{filepath.Dir(shared), shared} {
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
+			t.Fatalf("private exchange directory %q is not a real 0700 directory: %v", path, err)
+		}
+	}
+	note, err := os.Readlink(filepath.Join(created.Path, "notes.md"))
+	if err != nil || note != registered.NotePath {
+		t.Fatalf("canonical note link = %q, want %q: %v", note, registered.NotePath, err)
+	}
+	if info, err := os.Stat(note); err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("canonical note is not a regular file: %v", err)
+	}
+	return shared, filepath.Dir(note)
 }
 
 func assertCalled(t *testing.T, calls []call, name string, argsPrefix string) {
