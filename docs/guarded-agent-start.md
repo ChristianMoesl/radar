@@ -59,6 +59,44 @@ or expiry never restore retry authority. Native completion is not an independent
 grounded readiness observation. Ordinary lifecycle/supervision paths are unchanged.
 No persisted format, cache, public selector, migration or reset is introduced.
 
+## Private typed provider and independent observations
+
+`Registry.AgentStartDiagnostics` requires exactly one explicit provider, never a
+first generic agent manager, stop provider or fallback. The native agent Source
+retains the original `AgentStartGuard` and full `StartPlan`; capture performs no
+execution or guard call. Missing or duplicate providers refuse. This private
+in-process capability does not enable daemon/client/CLI/Pi startup controls.
+
+After the original native effect sequence is entered, `Observation()` publishes
+only immutable, independently read registration/listener facts, separately from
+its handler error. A failed workspace preparation or launch may leave the
+original registration or accepted desired intent; a later error may leave a
+matching listener. None of these observations attributes effects to this attempt
+or grants retry permission. Before execution, during execution, and after a
+pre-native callback refusal, observations are unknown. Inspecting the shared
+result performs no I/O and never restores one-use admission.
+
+Reads share the earliest original expiry/caller deadline and a cooperative
+five-second cap within the existing execution budget. They reuse bounded no-follow
+registration/owner reads and native live hello/snapshot checks, never cached
+snapshots or private config/token/schedule/collection checkpoints. Original root
+and instance identities plus observed registration/owner/listener leaves must
+remain stable across both reads and the probe. Cancellation/expiry withholds the
+entire observation, even before timer notification; unsafe/replaced evidence
+remains unknown. Observation failure does not rewrite the native handler result.
+
+`matching_desired_definition` means the captured decoded definition with only
+Desired=true; stable unknown private extensions are not definition fields.
+`original_preserved` additionally binds the original raw registration.
+`matching_listener_present` means matching native hello/snapshot, not independently
+verified startup completion, loaded definition, completed work, OS peer identity
+or PID incarnation. `no_listener_and_no_live_observed_owner` requires both no
+listener and no live recorded owner; unsafe/unreadable/invalid owner evidence is
+never silently treated as a dead process. These are bounded point-in-time reads, not
+resource outcomes, an atomic snapshot, lease release or workspace/sandbox absence.
+No private paths, PID, snapshot payload, registration or native errors are exposed
+in these finite facts. No cache, public schema/capability or persisted format changes.
+
 ## Still required before enabling start/restart
 
 The typed adapter must bind scope/publication/explicit approval to this private

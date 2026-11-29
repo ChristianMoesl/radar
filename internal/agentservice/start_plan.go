@@ -17,21 +17,17 @@ import (
 // must additionally bind scope/publication/approval and budget their own guard
 // graph. No native cache, executable client selector or public control is added.
 type StartPlan struct{ capture *startCapture }
-type StartGuard func(context.Context, func() error) error
-type StartPreview struct {
-	ID      string `json:"id"`
-	Desired bool   `json:"desired"`
-}
 type startCapture struct {
-	mu        sync.Mutex
-	consumed  bool
-	manager   *Manager
-	guard     StartGuard
-	expires   time.Time
-	files     stopFiles
-	reg       Registration
-	workspace integration.AgentWorkspaceStartPlan
-	bytes     int
+	mu          sync.Mutex
+	consumed    bool
+	manager     *Manager
+	guard       integration.AgentStartGuard
+	expires     time.Time
+	files       stopFiles
+	reg         Registration
+	workspace   integration.AgentWorkspaceStartPlan
+	bytes       int
+	observation integration.AgentStartObservation
 }
 
 const startPlanRetainedLimit = 16 * 1024 * 1024
@@ -39,11 +35,11 @@ const startPlanRetainedLimit = 16 * 1024 * 1024
 func startPlanUnavailable() error {
 	return errors.New("exact native agent startup unavailable or changed; outcome may be partial or unknown, do not replay or automatically retry")
 }
-func (p StartPlan) Preview() StartPreview {
+func (p StartPlan) Preview() integration.AgentStartPreview {
 	if p.capture == nil {
-		return StartPreview{}
+		return integration.AgentStartPreview{}
 	}
-	return StartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired}
+	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired}
 }
 func (p StartPlan) ExpiresAt() time.Time {
 	if p.capture == nil {
@@ -63,7 +59,7 @@ func (p StartPlan) RetainedBytes() int {
 // It never prepares resources, persists intent, launches, stops or acquires a
 // bundle lease. Busy/unsafe/unknown evidence and already-running registrations
 // refuse; initial add, explicit bindings and restart are not supported here.
-func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol.AgentWorkspaceBinding, guard StartGuard) (StartPlan, error) {
+func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol.AgentWorkspaceBinding, guard integration.AgentStartGuard) (StartPlan, error) {
 	fail := func() (StartPlan, error) { return StartPlan{}, startPlanUnavailable() }
 	if guard == nil || removalContextError(ctx) != nil || !validID.MatchString(id) || expected.ID == "" || !filepath.IsAbs(expected.Path) || filepath.Clean(expected.Path) != expected.Path || m.workspace == nil || !m.mu.TryLock() {
 		return fail()
@@ -164,18 +160,32 @@ func (p StartPlan) Execute(ctx context.Context) (result error) {
 	}
 	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
+	var observation integration.AgentStartObservation
 	defer func() {
-		if result != nil || removalContextError(ctx) != nil || !time.Now().Before(c.expires) {
+		if removalContextError(ctx) != nil || !time.Now().Before(c.expires) {
+			observation = integration.AgentStartObservation{}
 			result = startPlanUnavailable()
 		}
+		if result != nil {
+			result = startPlanUnavailable()
+		}
+		c.mu.Lock()
+		c.observation = observation
+		c.mu.Unlock()
 	}()
 	if !c.current(ctx) {
 		return startPlanUnavailable()
 	}
-	return runNativeGuard(ctx, c.guard, func() error {
+	attempted := false
+	err := runNativeGuard(ctx, c.guard, func() error {
 		if !c.current(ctx) {
 			return startPlanUnavailable()
 		}
+		attempted = true
 		return m.startWithRetainedWorkspace(ctx, c.reg, protocol.AgentRequest{}, c)
 	})
+	if attempted {
+		observation = c.observeStart(ctx, captureStopFiles, observeRunner)
+	}
+	return err
 }

@@ -72,7 +72,7 @@ func nativeStartPlanFixture(t *testing.T) (Registration, *Manager, *nativeStartW
 	return reg, New(w), w
 }
 func allowStartGuard(_ context.Context, execute func() error) error { return execute() }
-func prepareNativeStart(t *testing.T, m *Manager, reg Registration, guard StartGuard) StartPlan {
+func prepareNativeStart(t *testing.T, m *Manager, reg Registration, guard integration.AgentStartGuard) StartPlan {
 	t.Helper()
 	p, err := m.PrepareStart(context.Background(), reg.ID, reg.Workspace, guard)
 	if err != nil {
@@ -115,7 +115,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	before := startFixtureRegistration(t, reg)
 	guards := 0
 	p := prepareNativeStart(t, m, reg, func(context.Context, func() error) error { guards++; return nil })
-	if p.Preview() != (StartPreview{ID: reg.ID, Desired: reg.Desired}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
+	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
 		t.Fatal("bad retained metadata")
 	}
 	preview := p.Preview()
@@ -139,7 +139,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 		t.Fatal("capture acquired leases", err)
 	}
 	var zero StartPlan
-	if zero.Preview() != (StartPreview{}) || zero.RetainedBytes() != 0 || !zero.ExpiresAt().IsZero() {
+	if zero.Preview() != (integration.AgentStartPreview{}) || zero.RetainedBytes() != 0 || !zero.ExpiresAt().IsZero() {
 		t.Fatal("nonzero empty plan")
 	}
 	requireStartRefusal(t, zero.Execute(context.Background()))
@@ -151,7 +151,7 @@ func TestNativeStartPlanCaptureRefusesUnavailableEvidence(t *testing.T) {
 			reg, m, w := nativeStartPlanFixture(t)
 			m.retry[reg.ID] = retryState{attempts: 3}
 			dir, _ := instanceDir(reg.ID)
-			id, expected, guard := reg.ID, reg.Workspace, StartGuard(allowStartGuard)
+			id, expected, guard := reg.ID, reg.Workspace, integration.AgentStartGuard(allowStartGuard)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			switch kind {
@@ -258,7 +258,7 @@ func TestNativeStartPlanConsumesBeforeEveryRefusal(t *testing.T) {
 			reg, m, w := nativeStartPlanFixture(t)
 			m.retry[reg.ID] = retryState{attempts: 3}
 			dir, _ := instanceDir(reg.ID)
-			guard := StartGuard(allowStartGuard)
+			guard := integration.AgentStartGuard(allowStartGuard)
 			switch kind {
 			case "denied":
 				guard = func(context.Context, func() error) error { return errors.New("private denied") }
@@ -329,7 +329,7 @@ func TestNativeStartPlanOriginalGuardAndCallbackLifetimes(t *testing.T) {
 			before := startFixtureRegistration(t, reg)
 			var saved func() error
 			var savedComplete func(context.Context, protocol.AgentWorkspaceBinding) error
-			guard := StartGuard(allowStartGuard)
+			guard := integration.AgentStartGuard(allowStartGuard)
 			if kind == "retained_guard" {
 				guard = func(_ context.Context, e func() error) error { saved = e; return nil }
 			}
@@ -415,7 +415,7 @@ func TestNativeStartPlanConcurrentCopiesExecuteOnce(t *testing.T) {
 }
 
 func TestNativeStartPlanExecutesExistingRunnerAndRetainsPartialIntent(t *testing.T) {
-	for _, kind := range []string{"healthy", "unrelated_write", "launch_failure", "owner_before_completion", "listener_before_completion", "native_error_after_start", "expiry_after_start"} {
+	for _, kind := range []string{"healthy", "unrelated_write", "launch_failure", "owner_before_completion", "listener_before_completion", "native_error_after_start", "expiry_after_start", "guard_error_after_start", "definition_drift_after_start"} {
 		t.Run(kind, func(t *testing.T) {
 			reg, m, w := nativeStartPlanFixture(t)
 			dir, _ := instanceDir(reg.ID)
@@ -440,7 +440,24 @@ func TestNativeStartPlanExecutesExistingRunnerAndRetainsPartialIntent(t *testing
 			})
 			m.retry[reg.ID] = retryState{attempts: 3}
 			guards := 0
-			p := prepareNativeStart(t, m, reg, func(_ context.Context, e func() error) error { guards++; return e() })
+			p := prepareNativeStart(t, m, reg, func(_ context.Context, e func() error) error {
+				guards++
+				err := e()
+				if kind == "guard_error_after_start" {
+					return errors.New("private-guard-after-start")
+				}
+				if kind == "definition_drift_after_start" {
+					changed, err := load(reg.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					changed.Entrypoint = "private-replacement"
+					if err := atomicJSON(filepath.Join(dir, "registration.json"), changed); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return err
+			})
 			before := startFixtureRegistration(t, reg)
 			if kind == "launch_failure" {
 				t.Setenv("PATH", t.TempDir())
@@ -473,8 +490,31 @@ func TestNativeStartPlanExecutesExistingRunnerAndRetainsPartialIntent(t *testing
 				}
 				return reg.Workspace, err
 			}
+			started := time.Now()
 			err := p.Execute(context.Background())
-			success := kind == "healthy" || kind == "unrelated_write"
+			observed := p.Observation()
+			if kind == "expiry_after_start" || kind == "definition_drift_after_start" {
+				if observed != (integration.AgentStartObservation{}) {
+					t.Fatal("expired startup retained evidence", observed)
+				}
+			} else {
+				registration, runner := integration.AgentStartRegistrationDesired, integration.AgentStartRunnerPresent
+				if kind == "launch_failure" {
+					runner = integration.AgentStartRunnerAbsent
+				}
+				if kind == "owner_before_completion" || kind == "listener_before_completion" {
+					registration, runner = integration.AgentStartRegistrationOriginal, integration.AgentStartRunnerAbsent
+				}
+				if observed.Registration != registration || observed.Runner != runner || observed.ObservedAt.Before(started) || observed.ObservedAt.After(time.Now()) {
+					t.Fatal("native startup return conflated with independent evidence", observed)
+				}
+			}
+			copy, frozen := p, observed
+			observed.Runner = integration.AgentStartRunnerUnknown
+			if copy.Observation() != frozen {
+				t.Fatal("mutable/copy observation")
+			}
+			success := kind == "healthy" || kind == "unrelated_write" || kind == "definition_drift_after_start"
 			if success && err != nil {
 				t.Fatal("healthy retained native start failed", err)
 			}
@@ -496,7 +536,7 @@ func TestNativeStartPlanExecutesExistingRunnerAndRetainsPartialIntent(t *testing
 			if _, exists := m.retry[reg.ID]; exists {
 				t.Fatal("accepted intent restored retry")
 			}
-			if success || kind == "native_error_after_start" || kind == "expiry_after_start" {
+			if success || kind == "native_error_after_start" || kind == "expiry_after_start" || kind == "guard_error_after_start" {
 				s, err := observeRunner(context.Background(), reg)
 				if err != nil || !s.Running {
 					t.Fatal("native runner was not started", err)

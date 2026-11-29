@@ -498,3 +498,15 @@ func TestDocumentationRetainedNativeAgentStartup(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationNativeStartupProviderAndObservations(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Registry.AgentStartDiagnostics", "exactly one explicit provider", "original `AgentStartGuard`", "private\nin-process capability", "immutable, independently read", "separately from\nits handler error", "performs no I/O", "five-second cap", "even before timer notification", "original raw registration", "matching_desired_definition", "matching_listener_present", "no_listener_and_no_live_observed_owner", "not\nresource outcomes", "No cache, public schema/capability or persisted format changes", "typed adapter must bind scope/publication/explicit approval"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing typed startup provider/observation boundary %q", want)
+		}
+	}
+}

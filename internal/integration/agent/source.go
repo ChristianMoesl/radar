@@ -32,6 +32,14 @@ func (s *Source) ObserveCollection(ctx context.Context, source string, items []i
 	return s.manager.ObserveCollection(ctx, source, items)
 }
 
+func (s *Source) PrepareDiagnosticAgentStart(ctx context.Context, id string, expected protocol.AgentWorkspaceBinding, guard integration.AgentStartGuard) (integration.AgentStartPlan, error) {
+	plan, err := s.manager.PrepareStart(ctx, id, expected, guard)
+	if err != nil {
+		return nil, err
+	}
+	return plan, nil
+}
+
 func (s *Source) PrepareDiagnosticAgentStop(ctx context.Context, id string, expected protocol.AgentWorkspaceBinding, guard integration.AgentStopGuard) (integration.AgentStopPlan, error) {
 	plan, err := s.manager.PrepareStop(ctx, id, expected, guard)
 	if err != nil {
