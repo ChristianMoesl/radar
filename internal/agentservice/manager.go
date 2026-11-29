@@ -97,6 +97,12 @@ func socketPath(id string) (string, error) {
 }
 
 func atomicJSON(path string, value any) error {
+	return atomicJSONWithEvidence(path, value, nil)
+}
+
+// A startup caller can retain the exact file it wrote, not adopt a replacement
+// observed by reopening the path after rename. Other writers keep their behavior.
+func atomicJSONWithEvidence(path string, value any, written *stopFile) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
@@ -118,6 +124,15 @@ func atomicJSON(path string, value any) error {
 		f.Close()
 		return err
 	}
+	var evidence stopFile
+	if written != nil {
+		info, err := f.Stat()
+		if err != nil {
+			f.Close()
+			return err
+		}
+		evidence = stopFile{info: info, hash: sha256.Sum256(data)}
+	}
 	if err := f.Close(); err != nil {
 		return err
 	}
@@ -129,7 +144,13 @@ func atomicJSON(path string, value any) error {
 		return err
 	}
 	defer dir.Close()
-	return dir.Sync()
+	if err := dir.Sync(); err != nil {
+		return err
+	}
+	if written != nil {
+		*written = evidence
+	}
+	return nil
 }
 
 func load(id string) (Registration, error) {
@@ -241,12 +262,15 @@ func (m *Manager) status(ctx context.Context, reg Registration) protocol.AgentSt
 func (m *Manager) start(ctx context.Context, reg Registration, request protocol.AgentRequest) (result error) {
 	// Timer notification may lag an absolute deadline. Accepted effects remain,
 	// but a late successful preparation cannot certify startup success.
+	registration, err := captureStartRegistration(ctx, reg)
 	defer func() {
 		if result == nil {
 			result = removalContextError(ctx)
+			if result == nil && !registration.current(ctx, reg) {
+				result = startRegistrationUnavailable()
+			}
 		}
 	}()
-	registration, err := captureStartRegistration(ctx, reg)
 	if err != nil {
 		return err
 	}
@@ -257,8 +281,18 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 		if !registration.current(ctx, reg) {
 			return startRegistrationUnavailable()
 		}
-		_, err := m.setDesired(reg, true)
-		return err
+		var written stopFile
+		desired, err := m.setDesiredWithEvidence(reg, true, &written)
+		if err != nil {
+			return err
+		}
+		// Advance only the leaf to our own accepted write. Original directory
+		// identities remain authoritative throughout this startup call.
+		reg, registration.registration = desired, written
+		if !registration.current(ctx, reg) {
+			return startRegistrationUnavailable()
+		}
+		return nil
 	}
 	// Runner work can hold a workspace lease. Stop it before repairing its runtime,
 	// never underneath an active native tool invocation.
@@ -288,6 +322,9 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 		defer func() {
 			if result == nil {
 				result = removalContextError(ctx)
+				if result == nil && !registration.current(ctx, reg) {
+					result = startRegistrationUnavailable()
+				}
 			}
 		}()
 		if binding != reg.Workspace {
@@ -342,6 +379,9 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 		// Refuse before launching, without undoing already accepted intent.
 		if err := removalContextError(ctx); err != nil {
 			return err
+		}
+		if !registration.current(ctx, reg) {
+			return startRegistrationUnavailable()
 		}
 		if err := cmd.Start(); err != nil {
 			return err
@@ -482,12 +522,16 @@ func stopWithAdmission(ctx context.Context, reg Registration, admit func(protoco
 // Shared desired-state persistence. A subsequent shutdown failure is not a
 // transaction rollback and must not restore an accepted stop's retry intent.
 func (m *Manager) setDesired(reg Registration, desired bool) (Registration, error) {
+	return m.setDesiredWithEvidence(reg, desired, nil)
+}
+
+func (m *Manager) setDesiredWithEvidence(reg Registration, desired bool, written *stopFile) (Registration, error) {
 	reg.Desired = desired
 	dir, err := instanceDir(reg.ID)
 	if err != nil {
 		return reg, err
 	}
-	if err := atomicJSON(filepath.Join(dir, "registration.json"), reg); err != nil {
+	if err := atomicJSONWithEvidence(filepath.Join(dir, "registration.json"), reg, written); err != nil {
 		return reg, err
 	}
 	delete(m.retry, reg.ID)

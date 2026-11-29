@@ -247,10 +247,19 @@ refuse without overwriting concurrent changes or clearing retry evidence. The
 existing bounded no-follow/nonblocking reader refuses unsafe or unavailable
 registration evidence; unrelated directory writes remain allowed. Handle keeps
 the original decoded registration unchanged until startup accepts desired-running
-intent, and supervision uses the same guard. This is an in-call, point-in-time
-check, not an atomic filesystem compare-and-swap, a guard after our own accepted
-write, or retained preview authority across requests. Accepted resource effects
-are not rolled back; stop persistence and storage formats are unchanged.
+intent, and supervision uses the same guard. After accepted desired persistence,
+startup retains the writer's exact file identity and raw-byte hash, not a reopened
+replacement, while preserving its original root/instance identities. It rechecks
+that accepted evidence before child launch, on successful readiness completion
+and after the provider returns. A provider cannot swallow a completion refusal
+and certify success. Concurrent definition, desire, binding, extension, same-byte
+replacement or directory drift is preserved and refused; unrelated files remain
+allowed. These are in-call, point-in-time checks, not an atomic filesystem compare-and-swap,
+per-effect filesystem reservation, restored-change detection
+or retained preview authority across requests. Accepted desired intent, retry
+clearing and resource effects are not rolled back; an already launched runner
+is not stopped by a late registration refusal;
+stop persistence and storage formats are unchanged.
 
 Start/restart and desired-running supervision prepare the owned workspace before
 launching the runner: stopped sandboxes resume in place, missing sandboxes are
