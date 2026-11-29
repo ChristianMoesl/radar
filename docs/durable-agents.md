@@ -260,6 +260,10 @@ or retained preview authority across requests. Accepted desired intent, retry
 clearing and resource effects are not rolled back; an already launched runner
 is not stopped by a late registration refusal;
 stop persistence and storage formats are unchanged.
+Start/restart workspace previews also recheck their original exact registration,
+returned binding and request context after planning; changed or expired evidence
+withholds the plan without changing desired/retry state. This is not retained
+preview-to-start authority across requests.
 
 Start/restart and desired-running supervision prepare the owned workspace before
 launching the runner: stopped sandboxes resume in place, missing sandboxes are

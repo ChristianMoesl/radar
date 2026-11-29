@@ -672,11 +672,20 @@ func (m *Manager) Handle(ctx context.Context, request protocol.AgentRequest) (js
 			if request.Operation == "stop" {
 				return nil, fmt.Errorf("stop has no workspace preparation plan")
 			}
-			_, plan, err := m.workspace.PrepareAgentWorkspace(ctx, integration.AgentWorkspaceRequest{
+			registration, err := captureStartRegistration(ctx, reg)
+			if err != nil {
+				return nil, err
+			}
+			binding, plan, err := m.workspace.PrepareAgentWorkspace(ctx, integration.AgentWorkspaceRequest{
 				ID: reg.ID, DataDir: dir, Path: reg.Workspace.Path, Expected: &reg.Workspace, Preview: true,
 			})
 			if err != nil {
 				return nil, err
+			}
+			// A returned workspace plan is not a preview of a registration that
+			// changed during planning, nor authority across later requests.
+			if binding != reg.Workspace || !registration.current(ctx, reg) {
+				return nil, startRegistrationUnavailable()
 			}
 			return encode(plan)
 		}
