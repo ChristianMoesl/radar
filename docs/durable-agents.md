@@ -264,6 +264,10 @@ Start/restart workspace previews also recheck their original exact registration,
 returned binding and request context after planning; changed or expired evidence
 withholds the plan without changing desired/retry state. This is not retained
 preview-to-start authority across requests.
+The initial Handle lookup for native start/restart (preview or apply) also uses
+this reader before workspace/runner work, including restart shutdown.
+Unsafe/missing evidence is refused without private I/O paths or repairing data.
+This reuses startup's existing 1 MiB bound; other native loaders are unchanged.
 
 Start/restart and desired-running supervision prepare the owned workspace before
 launching the runner: stopped sandboxes resume in place, missing sandboxes are

@@ -640,7 +640,12 @@ func (m *Manager) Handle(ctx context.Context, request protocol.AgentRequest) (js
 		}
 		return encode(m.status(ctx, reg))
 	}
-	reg, err := load(request.ID)
+	var reg Registration
+	if request.Operation == "start" || request.Operation == "restart" {
+		reg, err = loadStartRegistration(ctx, request.ID)
+	} else {
+		reg, err = load(request.ID)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -22,6 +22,28 @@ func startRegistrationUnavailable() error {
 	return errors.New("agent registration changed or unavailable; refusing startup")
 }
 
+// Handle must not perform an unrestricted ReadFile before reaching startup's
+// bounded admission. Reuse its existing leaf/directory reader and size bound;
+// missing/unsafe evidence is not absence or permission to repair the registration.
+func loadStartRegistration(ctx context.Context, id string) (Registration, error) {
+	if diagnosticRegistrationExpired(ctx) {
+		return Registration{}, startRegistrationUnavailable()
+	}
+	dir, err := instanceDir(id)
+	if err != nil {
+		return Registration{}, startRegistrationUnavailable()
+	}
+	data, _, err := diagnosticCheckpoint(filepath.Join(dir, "registration.json"))
+	if err != nil {
+		return Registration{}, startRegistrationUnavailable()
+	}
+	reg, err := decodeRegistration(data, id)
+	if err != nil || diagnosticRegistrationExpired(ctx) {
+		return Registration{}, startRegistrationUnavailable()
+	}
+	return reg, nil
+}
+
 func captureStartRegistration(ctx context.Context, expected Registration) (startRegistration, error) {
 	var capture startRegistration
 	if diagnosticRegistrationExpired(ctx) {
