@@ -65,7 +65,7 @@ func decodeAgentWorkspaceIntent(data []byte) (agentWorkspaceIntent, error) {
 // for dashboard presentation. Explicit bindings have no intent. This read-only
 // inspection never provisions, repairs, migrates or rewrites retained work.
 func AgentWorkspaceNote(id, dataDir string, binding protocol.AgentWorkspaceBinding) (*DesiredWorkspaceNote, error) {
-	data, err := os.ReadFile(filepath.Join(dataDir, "workspace.json"))
+	data, err := readAgentWorkspaceIntent(filepath.Join(dataDir, "workspace.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -120,7 +120,7 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 	}
 	intentPath := filepath.Join(req.DataDir, "workspace.json")
 	var intent agentWorkspaceIntent
-	data, err := os.ReadFile(intentPath)
+	data, err := readAgentWorkspaceIntent(intentPath)
 	owned := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
@@ -327,6 +327,35 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 		return fail(err)
 	}
 	return binding, public, nil
+}
+
+// Initial inspection and preparation must not follow a symlink (including a
+// dangling one mistaken for absent ownership) or wait on a special file. Bound
+// this snapshot by its initial size, without introducing a persisted size limit.
+func readAgentWorkspaceIntent(path string) ([]byte, error) {
+	unavailable := func() ([]byte, error) {
+		return nil, fmt.Errorf("agent workspace ownership intent unavailable; preserve agent data")
+	}
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, os.ErrNotExist
+		}
+		return unavailable()
+	}
+	file := os.NewFile(uintptr(fd), path)
+	defer file.Close()
+	before, err := file.Stat()
+	if err != nil || !before.Mode().IsRegular() || before.Size() < 0 || before.Size() == 1<<63-1 {
+		return unavailable()
+	}
+	data, err := io.ReadAll(io.LimitReader(file, before.Size()+1))
+	after, statErr := os.Lstat(path)
+	if err != nil || statErr != nil || !after.Mode().IsRegular() || !os.SameFile(before, after) ||
+		before.Size() != int64(len(data)) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
+		return unavailable()
+	}
+	return data, nil
 }
 
 // Rechecks never follow a substituted leaf symlink or wait on a FIFO, and read

@@ -113,6 +113,11 @@ a new preview also refuses concurrent intent publication. Rechecks are no-follow
 nonblocking regular-leaf reads bounded by the original byte length plus one;
 there is no new persisted size limit. Even same-identity reformatting during the
 call requires fresh inspection. Stable private extensions remain accepted.
+Initial ownership-note inspection and preparation also require a no-follow,
+nonblocking regular intent leaf, with a stable descriptor/path snapshot bounded
+by its initial size plus one. Symlinks (including dangling ones), special files
+and unstable reads are refused without private paths or repairs; only a genuinely
+missing intent keeps the existing unmanaged/new-add behavior.
 This is byte continuity, not a filesystem reservation, per-effect atomicity or
 detection of changes restored between checks. Already accepted resources or an
 already launched runner are not rolled back or proved absent; no safe retry or
