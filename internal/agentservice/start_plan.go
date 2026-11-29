@@ -26,6 +26,7 @@ type startCapture struct {
 	files       stopFiles
 	reg         Registration
 	workspace   integration.AgentWorkspaceStartPlan
+	setup       integration.AgentStartSetupPreview
 	bytes       int
 	observation integration.AgentStartObservation
 }
@@ -39,7 +40,7 @@ func (p StartPlan) Preview() integration.AgentStartPreview {
 	if p.capture == nil {
 		return integration.AgentStartPreview{}
 	}
-	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired}
+	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup}
 }
 func (p StartPlan) ExpiresAt() time.Time {
 	if p.capture == nil {
@@ -90,14 +91,15 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	}
 	// The workspace plan's ORIGINAL deadline can only shorten this admission.
 	expiry, bytes := native.ExpiresAt(), native.RetainedBytes()
+	setup := native.SetupPreview()
 	overhead := stopCaptureBytes(reg, files)
-	if removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes > startPlanRetainedLimit-overhead {
+	if !setup.Valid() || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}
 	if expiry.Before(c.expires) {
 		c.expires = expiry
 	}
-	c.workspace, c.bytes = native, overhead+bytes
+	c.workspace, c.bytes, c.setup = native, overhead+bytes, setup
 	return StartPlan{capture: c}, nil
 }
 

@@ -22,7 +22,8 @@ Retained intent/options/full-plan evidence each has a1MiB admission budget; this
 is **not a persisted schema limit** and does not change ordinary preparation or
 inspection. RetainedBytes conservatively budgets private data and fixed metadata;
 the eventual caller must additionally budget its own closures and authorization.
-Plans serialize as `{}`, and expose only an immutable binding and retention data.
+Plans serialize as `{}`, and expose an immutable binding, retention data and the
+finite prospective setup disclosure below.
 There is no cache, client token, migration or new persisted format.
 
 Apply rechecks original ownership file/root/instance evidence and effective
@@ -160,6 +161,27 @@ referenced by a captured shell command. Captured setup is not user consent, a
 complete public effect disclosure, or independently verified resource success.
 No public startup transport/capability, new executor, cache, schema or persisted
 format is introduced.
+
+## Finite prospective setup disclosure
+
+`SetupPreview()` projects the original retained private effective setup, never a
+generic change summary or newly read repository configuration. It records the
+number of members with at least one unscheduled command, total ordered command
+count, and a finite none/host/sandbox execution location. Empty policies are not
+counted as execution. Known `none` differs from missing evidence. The native
+manager snapshots this value at capture; its `AgentStartPreview.Setup` and the
+private daemon's by-value trusted approval view preserve that original snapshot.
+Unknown locations, inconsistent/negative or unbounded counts refuse admission;
+an invalid new capture cannot supersede an existing valid daemon plan.
+
+Inspection performs no I/O or refresh, including after refusal, expiry or partial
+effects. Returned values cannot mutate retained evidence. No command content,
+path, executable/script identity or repository data is exposed. Counts/location
+are prospective effects, never evidence that setup ran or finished, and never
+complete exact-target consent: note/worktree/branch/sandbox/mount/port/registry
+effects and actual fresh user approval still need their own complete disclosure
+before any public startup control. There is no public transport, capability,
+schema, persisted format or new executor in this increment.
 
 ## Still required before enabling start/restart
 

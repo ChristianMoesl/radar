@@ -31,6 +31,7 @@ type agentWorkspaceStartCapture struct {
 	options           CreateOptions
 	native            creationPlanCapture
 	binding           protocol.AgentWorkspaceBinding
+	setup             integration.AgentStartSetupPreview
 	rootPath, dirPath string
 	root, dir, leaf   os.FileInfo
 	intent            [32]byte
@@ -55,6 +56,12 @@ func (p agentWorkspaceStartPlan) ExpiresAt() time.Time {
 		return time.Time{}
 	}
 	return p.capture.expires
+}
+func (p agentWorkspaceStartPlan) SetupPreview() integration.AgentStartSetupPreview {
+	if p.capture == nil {
+		return integration.AgentStartSetupPreview{}
+	}
+	return p.capture.setup
 }
 func (p agentWorkspaceStartPlan) RetainedBytes() int {
 	if p.capture == nil {
@@ -169,6 +176,10 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 		if _, err := retainedWorkspaceStartSetup(ctx, setupPlan, policy.Repository, policy.Path); err != nil {
 			return fail()
 		}
+	}
+	c.setup = workspaceStartSetupPreview(c.native.plan)
+	if !c.setup.Valid() {
+		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
 	// omitted by public JSON, such as registry recipes and worktree setup plans.

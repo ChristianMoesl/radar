@@ -48,6 +48,8 @@ func (w *nativeStartWorkspaceFixture) PrepareAgentWorkspaceStart(ctx context.Con
 
 type nativeStartWorkspacePlan struct {
 	binding protocol.AgentWorkspaceBinding
+	setup   integration.AgentStartSetupPreview
+	reads   atomic.Int32
 	expiry  time.Time
 	size    int
 	calls   atomic.Int32
@@ -57,6 +59,10 @@ type nativeStartWorkspacePlan struct {
 func (p *nativeStartWorkspacePlan) Binding() protocol.AgentWorkspaceBinding { return p.binding }
 func (p *nativeStartWorkspacePlan) ExpiresAt() time.Time                    { return p.expiry }
 func (p *nativeStartWorkspacePlan) RetainedBytes() int                      { return p.size }
+func (p *nativeStartWorkspacePlan) SetupPreview() integration.AgentStartSetupPreview {
+	p.reads.Add(1)
+	return p.setup
+}
 func (p *nativeStartWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.calls.Add(1)
 	if p.execute != nil {
@@ -67,7 +73,7 @@ func (p *nativeStartWorkspacePlan) Execute(ctx context.Context, complete func(co
 func nativeStartPlanFixture(t *testing.T) (Registration, *Manager, *nativeStartWorkspaceFixture) {
 	t.Helper()
 	reg := probeFixture(t)
-	p := &nativeStartWorkspacePlan{binding: reg.Workspace, expiry: time.Now().Add(30 * time.Second), size: 128 * 1024}
+	p := &nativeStartWorkspacePlan{binding: reg.Workspace, expiry: time.Now().Add(30 * time.Second), size: 128 * 1024, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}}
 	w := &nativeStartWorkspaceFixture{binding: reg.Workspace, plan: p}
 	return reg, New(w), w
 }
@@ -115,7 +121,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	before := startFixtureRegistration(t, reg)
 	guards := 0
 	p := prepareNativeStart(t, m, reg, func(context.Context, func() error) error { guards++; return nil })
-	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
+	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
 		t.Fatal("bad retained metadata")
 	}
 	preview := p.Preview()

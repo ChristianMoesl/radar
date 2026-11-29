@@ -3,6 +3,8 @@ package workspace
 import (
 	"context"
 	"slices"
+
+	"radar/internal/integration"
 )
 
 // Private effective commands, including the empty policy of every member whose
@@ -12,6 +14,27 @@ import (
 type workspaceStartSetupPolicy struct {
 	Repository, Path string
 	Commands         []string
+}
+
+// Project only the original effective setup, not public change summaries or
+// newly read configuration. Full private plan comparison remains authority.
+func workspaceStartSetupPreview(plan ReconcileWorkspacePlan) integration.AgentStartSetupPreview {
+	preview := integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}
+	for _, policy := range plan.setup {
+		if len(policy.Commands) == 0 {
+			continue
+		}
+		if preview.Commands > 1024*1024-len(policy.Commands) {
+			return integration.AgentStartSetupPreview{}
+		}
+		preview.Members++
+		preview.Commands += len(policy.Commands)
+		preview.Location = integration.AgentStartSetupHost
+		if plan.group.Sandbox != nil {
+			preview.Location = integration.AgentStartSetupSandbox
+		}
+	}
+	return preview
 }
 
 // Reuse the native bounded/no-follow repository read and decoder. Inspection
