@@ -112,6 +112,10 @@ func (s Source) PrepareAgentWorkspace(ctx context.Context, req integration.Agent
 }
 
 func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOptions, req integration.AgentWorkspaceRequest, autoConfirm bool) (protocol.AgentWorkspaceBinding, integration.WorkspaceReconcilePlan, error) {
+	return prepareAgentWorkspaceRetained(ctx, runner, options, req, autoConfirm, nil)
+}
+
+func prepareAgentWorkspaceRetained(ctx context.Context, runner Runner, options CreateOptions, req integration.AgentWorkspaceRequest, autoConfirm bool, retained *agentWorkspaceStartCapture) (protocol.AgentWorkspaceBinding, integration.WorkspaceReconcilePlan, error) {
 	fail := func(err error) (protocol.AgentWorkspaceBinding, integration.WorkspaceReconcilePlan, error) {
 		return protocol.AgentWorkspaceBinding{}, integration.WorkspaceReconcilePlan{}, err
 	}
@@ -120,7 +124,16 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 	}
 	intentPath := filepath.Join(req.DataDir, "workspace.json")
 	var intent agentWorkspaceIntent
-	data, err := readAgentWorkspaceIntent(intentPath)
+	var data []byte
+	var err error
+	if retained != nil {
+		if !retained.current(ctx) {
+			return fail(agentWorkspaceStartUnavailable())
+		}
+		data, err = readAgentWorkspaceIntentBounded(intentPath, agentWorkspaceStartLimit)
+	} else {
+		data, err = readAgentWorkspaceIntent(intentPath)
+	}
 	owned := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
@@ -129,7 +142,7 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 	// observations can outlive the first ownership read; never recapture a
 	// changed file as fresh authority or repair it from the decoded intent.
 	checkIntent := func() error {
-		if unchangedAgentWorkspaceIntent(intentPath, data) {
+		if (retained == nil || retained.current(ctx)) && unchangedAgentWorkspaceIntent(intentPath, data) {
 			return nil
 		}
 		return fmt.Errorf("agent workspace ownership intent changed or unavailable; refusing preparation")
@@ -265,12 +278,15 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 		return checkIntent()
 	}
 	if req.Preview {
-		plan, _, err := planCreate(ctx, runner, options)
+		plan, request, err := planCreate(ctx, runner, options)
 		if err != nil {
 			return fail(err)
 		}
 		if err := admit(plan); err != nil {
 			return fail(err)
+		}
+		if retained != nil {
+			retained.native = creationPlanCapture{plan: plan, request: request}
 		}
 		return binding, public, nil
 	}
@@ -323,7 +339,11 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 	}
 	// Plan and accept once, apply the SAME native plan/request, and finish
 	// resumption/verification without dropping native locks or bundle leases.
-	if _, err := createWithAdmission(ctx, runner, options, admit, complete); err != nil {
+	var expected *creationPlanCapture
+	if retained != nil {
+		expected = &retained.native
+	}
+	if _, err := createWithRetainedAdmission(ctx, runner, options, expected, admit, complete); err != nil {
 		return fail(err)
 	}
 	return binding, public, nil
@@ -333,6 +353,12 @@ func prepareAgentWorkspace(ctx context.Context, runner Runner, options CreateOpt
 // dangling one mistaken for absent ownership) or wait on a special file. Bound
 // this snapshot by its initial size, without introducing a persisted size limit.
 func readAgentWorkspaceIntent(path string) ([]byte, error) {
+	return readAgentWorkspaceIntentBounded(path, 0)
+}
+
+// A nonzero bound belongs only to retained admission, never the persisted
+// ownership schema or ordinary preparation/read-only inspection.
+func readAgentWorkspaceIntentBounded(path string, limit int64) ([]byte, error) {
 	unavailable := func() ([]byte, error) {
 		return nil, fmt.Errorf("agent workspace ownership intent unavailable; preserve agent data")
 	}
@@ -346,7 +372,7 @@ func readAgentWorkspaceIntent(path string) ([]byte, error) {
 	file := os.NewFile(uintptr(fd), path)
 	defer file.Close()
 	before, err := file.Stat()
-	if err != nil || !before.Mode().IsRegular() || before.Size() < 0 || before.Size() == 1<<63-1 {
+	if err != nil || !before.Mode().IsRegular() || before.Size() < 0 || before.Size() == 1<<63-1 || (limit > 0 && before.Size() > limit) {
 		return unavailable()
 	}
 	data, err := io.ReadAll(io.LimitReader(file, before.Size()+1))

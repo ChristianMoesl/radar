@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"time"
@@ -230,6 +231,18 @@ func Create(ctx context.Context, runner Runner, options CreateOptions) (Workspac
 // stay in this call; acceptance never reconstructs them from a public digest.
 // Successful completion also stays inside the original locks and bundle leases.
 func createWithAdmission(ctx context.Context, runner Runner, options CreateOptions, admit func(ReconcileWorkspacePlan) error, complete func(context.Context, ReconcileWorkspacePlan) error) (Workspace, error) {
+	return createWithRetainedAdmission(ctx, runner, options, nil, admit, complete)
+}
+
+// Native plans are retained in-process only, including all private fields. At
+// apply, replan under the existing locks solely to reject drift, then execute the
+// ORIGINAL plan/request. A matching public digest never substitutes for equality.
+type creationPlanCapture struct {
+	plan    ReconcileWorkspacePlan
+	request ReconcileWorkspaceRequest
+}
+
+func createWithRetainedAdmission(ctx context.Context, runner Runner, options CreateOptions, expected *creationPlanCapture, admit func(ReconcileWorkspacePlan) error, complete func(context.Context, ReconcileWorkspacePlan) error) (Workspace, error) {
 	logger, logFile, _, err := logging.New()
 	if err != nil {
 		return Workspace{}, fmt.Errorf("open workspace creation log: %w", err)
@@ -254,18 +267,24 @@ func createWithAdmission(ctx context.Context, runner Runner, options CreateOptio
 	err = workspacegroup.WithNoteLock(root, func() error {
 		noteLockDone()
 		var err error
-		result, err = createWorkspace(ctx, runner, options, logger, admit, complete)
+		result, err = createWorkspace(ctx, runner, options, logger, expected, admit, complete)
 		return err
 	})
 	return result, err
 }
 
-func createWorkspace(ctx context.Context, runner Runner, options CreateOptions, logger *slog.Logger, admit func(ReconcileWorkspacePlan) error, complete func(context.Context, ReconcileWorkspacePlan) error) (Workspace, error) {
+func createWorkspace(ctx context.Context, runner Runner, options CreateOptions, logger *slog.Logger, expected *creationPlanCapture, admit func(ReconcileWorkspacePlan) error, complete func(context.Context, ReconcileWorkspacePlan) error) (Workspace, error) {
 	planningDone := phasetiming.Start(ctx, "workspace_planning")
 	plan, request, err := planCreate(ctx, runner, options)
 	planningDone()
 	if err != nil {
 		return Workspace{}, err
+	}
+	if expected != nil {
+		if workspaceStartExpired(ctx) || !reflect.DeepEqual(expected.plan, plan) || !reflect.DeepEqual(expected.request, request) {
+			return Workspace{}, agentWorkspaceStartUnavailable()
+		}
+		plan, request = expected.plan, expected.request
 	}
 	if options.ExpectedPlanID != "" && options.ExpectedPlanID != plan.PlanID && !(options.PrepareOnly && !plan.create && len(plan.Changes) == 0) {
 		return Workspace{}, fmt.Errorf("workspace creation plan changed; review it again")

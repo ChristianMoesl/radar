@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"radar/internal/protocol"
+	"time"
 )
 
 type WorkspaceExecutor interface {
@@ -41,4 +42,24 @@ type AgentWorkspaceRequest struct {
 type AgentWorkspaceManager interface {
 	AgentWorkspace(context.Context, string) (protocol.AgentWorkspaceBinding, error)
 	PrepareAgentWorkspace(context.Context, AgentWorkspaceRequest) (protocol.AgentWorkspaceBinding, WorkspaceReconcilePlan, error)
+}
+
+// AgentWorkspaceStartPlan is a private native workspace prerequisite, NOT agent
+// startup authority, transport, consent or a verified resource outcome. It only
+// supports an existing owned workspace and retains its full original native
+// preparation plan/request. Copies share one-use admission and monotonic expiry.
+// Consumers must retain this in their bounded plan state, budget their own
+// closures, bind original agent/owner evidence and authorization, and wrap the
+// entire Execute in fresh trusted caller admission. No client selector is added.
+// The trusted completion must run synchronously inside native bundle admission.
+type AgentWorkspaceStartPlan interface {
+	Binding() protocol.AgentWorkspaceBinding
+	ExpiresAt() time.Time
+	RetainedBytes() int
+	Execute(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)
+}
+
+// Separate from generic workspace dispatch; no fallback or public control.
+type AgentWorkspaceStartPlanner interface {
+	PrepareAgentWorkspaceStart(context.Context, AgentWorkspaceRequest) (AgentWorkspaceStartPlan, error)
 }

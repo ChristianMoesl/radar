@@ -474,3 +474,15 @@ func TestDocumentationNativeStartupAbsoluteExpiry(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationGuardedAgentStartupPrerequisite(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"runtime_controls:false", "not an enabled agent/runtime control", "all private plan/request fields", "original retained native plan/request", "not a persisted schema limit", "own one-use admission", "outcomes remain unknown", "serialize as `{}`"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing startup prerequisite boundary %q", want)
+		}
+	}
+}
