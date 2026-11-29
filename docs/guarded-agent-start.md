@@ -35,13 +35,35 @@ that same native admission. Native/continuation failure, cancellation, late expi
 or panic never restores admission or implies rollback or safe retry. Unknown
 outcomes remain unknown; success is not proof of agent readiness or completed work.
 
+## Retained native agent startup admission
+
+`Manager.PrepareStart` now retains one existing stopped registration, exact raw
+registration/owner hashes and stable leaf/root/instance identities, absent-listener
+evidence and the original trusted caller guard together with that workspace plan.
+It refuses live/unknown owners and any existing listener, including an unreachable
+one. Capture is effect-free; it does not invoke the guard or native executor.
+Metadata is copied, retained native bytes are bounded at 16 MiB (the trusted caller
+budgets its own guard graph), and `StartPlan` serializes as `{}`.
+
+Every Execute consumes before refusal, preserving the earliest original native
+expiry, caller deadline and 15-second cap. The original guard covers the entire
+existing native preparation/startup sequence. There is no generic Handle replay,
+public-digest authority, replacement guard or second launcher. The full retained
+workspace plan runs through the shipped synchronous startup continuation. Exact
+registration/owner/listener evidence is checked again before desired persistence;
+after its own accepted write the native executor retains writer-owned registration
+continuity and checks original owner/listener evidence immediately before launch.
+A newly running peer is refused, never adopted or stopped for recovery. Accepted
+resource/intent/runner effects are not rolled back, and errors, panic, cancellation
+or expiry never restore retry authority. Native completion is not an independently
+grounded readiness observation. Ordinary lifecycle/supervision paths are unchanged.
+No persisted format, cache, public selector, migration or reset is introduced.
+
 ## Still required before enabling start/restart
 
-The agent service must retain exact registration/owner/listener evidence and the
-original trusted caller guard, bind scope/publication/explicit approval, consume
-its own one-use admission and connect its existing startup continuation to this
-workspace prerequisite. No generic Handle replay, digest-only authority, alternate
-runner executor or automatic retry is allowed. Restart additionally requires its
+The typed adapter must bind scope/publication/explicit approval to this private
+native admission and provide independently grounded outcomes. No generic Handle
+replay, digest-only authority, alternate runner executor or automatic retry is allowed. Restart additionally requires its
 own shutdown/partial-failure design; this prerequisite does not make restart
 atomic. Runtime lifetime/PID incarnation, filesystem reservation and restored
 change detection are not attested here. CLI/daemon/Pi capabilities must remain

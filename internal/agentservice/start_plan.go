@@ -1,0 +1,181 @@
+package agentservice
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"radar/internal/integration"
+	"radar/internal/protocol"
+)
+
+// StartPlan is private retained admission for one existing stopped registration,
+// not transport, user consent, a restart transaction or an outcome observation.
+// Copies share consumption; only immutable public metadata escapes. Typed callers
+// must additionally bind scope/publication/approval and budget their own guard
+// graph. No native cache, executable client selector or public control is added.
+type StartPlan struct{ capture *startCapture }
+type StartGuard func(context.Context, func() error) error
+type StartPreview struct {
+	ID      string `json:"id"`
+	Desired bool   `json:"desired"`
+}
+type startCapture struct {
+	mu        sync.Mutex
+	consumed  bool
+	manager   *Manager
+	guard     StartGuard
+	expires   time.Time
+	files     stopFiles
+	reg       Registration
+	workspace integration.AgentWorkspaceStartPlan
+	bytes     int
+}
+
+const startPlanRetainedLimit = 16 * 1024 * 1024
+
+func startPlanUnavailable() error {
+	return errors.New("exact native agent startup unavailable or changed; outcome may be partial or unknown, do not replay or automatically retry")
+}
+func (p StartPlan) Preview() StartPreview {
+	if p.capture == nil {
+		return StartPreview{}
+	}
+	return StartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired}
+}
+func (p StartPlan) ExpiresAt() time.Time {
+	if p.capture == nil {
+		return time.Time{}
+	}
+	return p.capture.expires
+}
+func (p StartPlan) RetainedBytes() int {
+	if p.capture == nil {
+		return 0
+	}
+	return p.capture.bytes
+}
+
+// PrepareStart retains the ORIGINAL trusted guard, exact registration/owner and
+// absent-listener evidence, and the shipped full native workspace prerequisite.
+// It never prepares resources, persists intent, launches, stops or acquires a
+// bundle lease. Busy/unsafe/unknown evidence and already-running registrations
+// refuse; initial add, explicit bindings and restart are not supported here.
+func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol.AgentWorkspaceBinding, guard StartGuard) (StartPlan, error) {
+	fail := func() (StartPlan, error) { return StartPlan{}, startPlanUnavailable() }
+	if guard == nil || removalContextError(ctx) != nil || !validID.MatchString(id) || expected.ID == "" || !filepath.IsAbs(expected.Path) || filepath.Clean(expected.Path) != expected.Path || m.workspace == nil || !m.mu.TryLock() {
+		return fail()
+	}
+	defer m.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	planner, ok := m.workspace.(integration.AgentWorkspaceStartPlanner)
+	if !ok {
+		return fail()
+	}
+	files, reg, err := captureStopFiles(id)
+	if err != nil || reg.Workspace != expected || files.socket != nil {
+		return fail()
+	}
+	c := &startCapture{manager: m, guard: guard, expires: time.Now().Add(30 * time.Second), files: files, reg: reg}
+	if !c.current(ctx) {
+		return fail()
+	}
+	dir, err := instanceDir(id)
+	if err != nil {
+		return fail()
+	}
+	expectedCopy := reg.Workspace
+	native, err := planner.PrepareAgentWorkspaceStart(ctx, integration.AgentWorkspaceRequest{ID: reg.ID, DataDir: dir, Path: reg.Workspace.Path, Expected: &expectedCopy})
+	if err != nil || native == nil || native.Binding() != reg.Workspace || !c.current(ctx) {
+		return fail()
+	}
+	// The workspace plan's ORIGINAL deadline can only shorten this admission.
+	expiry, bytes := native.ExpiresAt(), native.RetainedBytes()
+	overhead := stopCaptureBytes(reg, files)
+	if removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes > startPlanRetainedLimit-overhead {
+		return fail()
+	}
+	if expiry.Before(c.expires) {
+		c.expires = expiry
+	}
+	c.workspace, c.bytes = native, overhead+bytes
+	return StartPlan{capture: c}, nil
+}
+
+// Recheck original leaf bytes/identities and absent listener before accepting
+// desired intent. After our own write only registration continuity advances in
+// the existing startup executor; original owner/socket/directory evidence remains
+// authoritative until child launch. These are point-in-time checks, not a
+// filesystem reservation, restored-change detector or PID-incarnation attestation.
+func (c *startCapture) current(ctx context.Context) bool      { return c.evidence(ctx, true) }
+func (c *startCapture) ownerCurrent(ctx context.Context) bool { return c.evidence(ctx, false) }
+func (c *startCapture) evidence(ctx context.Context, registration bool) bool {
+	if removalContextError(ctx) != nil || !time.Now().Before(c.expires) {
+		return false
+	}
+	binding, err := c.manager.workspace.AgentWorkspace(ctx, c.reg.Workspace.Path)
+	if err != nil || binding != c.reg.Workspace {
+		return false
+	}
+	before, _, err := captureStopFiles(c.reg.ID)
+	if err != nil || !c.sameOwners(before) || registration && !sameStopLeaf(c.files.registration, before.registration) {
+		return false
+	}
+	alive, err := ownerAlive(c.reg)
+	if err != nil || alive {
+		return false
+	}
+	after, _, err := captureStopFiles(c.reg.ID)
+	return err == nil && before.same(after) && removalContextError(ctx) == nil && time.Now().Before(c.expires)
+}
+func (c *startCapture) sameOwners(f stopFiles) bool {
+	return c.files.rootPath == f.rootPath && c.files.socketPath == f.socketPath && sameStopFile(c.files.root, f.root) && sameStopFile(c.files.instance, f.instance) && sameStopFile(c.files.socket, f.socket) && sameStopLeaf(c.files.owner, f.owner)
+}
+
+// Execute consumes BEFORE every cancellation/expiry/busy/drift/guard refusal.
+// The original caller guard wraps the entire existing preparation/startup path.
+// Native preparation uses the retained workspace plan, never generic Handle,
+// replanning from a digest or a parallel launcher. Errors/panic/lost response do
+// not restore authority or roll back accepted intent/resource/runner effects.
+// A nil return is not independently grounded readiness or completed agent work.
+func (p StartPlan) Execute(ctx context.Context) (result error) {
+	if p.capture == nil {
+		return startPlanUnavailable()
+	}
+	c := p.capture
+	c.mu.Lock()
+	if c.consumed {
+		c.mu.Unlock()
+		return startPlanUnavailable()
+	}
+	c.consumed = true
+	c.mu.Unlock()
+	m := c.manager
+	if removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !m.mu.TryLock() {
+		return startPlanUnavailable()
+	}
+	defer m.mu.Unlock()
+	deadline := time.Now().Add(15 * time.Second)
+	if c.expires.Before(deadline) {
+		deadline = c.expires
+	}
+	ctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
+	defer func() {
+		if result != nil || removalContextError(ctx) != nil || !time.Now().Before(c.expires) {
+			result = startPlanUnavailable()
+		}
+	}()
+	if !c.current(ctx) {
+		return startPlanUnavailable()
+	}
+	return runNativeGuard(ctx, c.guard, func() error {
+		if !c.current(ctx) {
+			return startPlanUnavailable()
+		}
+		return m.startWithRetainedWorkspace(ctx, c.reg, protocol.AgentRequest{}, c)
+	})
+}

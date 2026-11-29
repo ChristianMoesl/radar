@@ -259,7 +259,13 @@ func (m *Manager) status(ctx context.Context, reg Registration) protocol.AgentSt
 	return result
 }
 
-func (m *Manager) start(ctx context.Context, reg Registration, request protocol.AgentRequest) (result error) {
+func (m *Manager) start(ctx context.Context, reg Registration, request protocol.AgentRequest) error {
+	return m.startWithRetainedWorkspace(ctx, reg, request, nil)
+}
+
+// Retained startup reuses this exact native executor and completion lifetime.
+// Ordinary lifecycle/supervision keep their original preparation/recovery path.
+func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registration, request protocol.AgentRequest, retained *startCapture) (result error) {
 	// Timer notification may lag an absolute deadline. Accepted effects remain,
 	// but a late successful preparation cannot certify startup success.
 	registration, err := captureStartRegistration(ctx, reg)
@@ -280,6 +286,9 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 		}
 		if !registration.current(ctx, reg) {
 			return startRegistrationUnavailable()
+		}
+		if retained != nil && !retained.current(ctx) {
+			return startPlanUnavailable()
 		}
 		var written stopFile
 		desired, err := m.setDesiredWithEvidence(reg, true, &written)
@@ -305,8 +314,13 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 			return err
 		}
 		if observed.Running {
+			if retained != nil {
+				return startPlanUnavailable()
+			}
 			return persistDesired(ctx)
 		}
+	} else if retained != nil {
+		return startPlanUnavailable() // Never stop a changed peer to recover a retained target.
 	} else if err := stop(ctx, reg); err != nil {
 		return err
 	}
@@ -339,6 +353,9 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 			return err
 		}
 		if observed.Running {
+			if retained != nil {
+				return startPlanUnavailable()
+			}
 			return nil
 		}
 		if alive, err := ownerAlive(reg); err != nil {
@@ -380,6 +397,11 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 		if err := removalContextError(ctx); err != nil {
 			return err
 		}
+		if retained != nil && !retained.ownerCurrent(ctx) {
+			return startPlanUnavailable()
+		}
+		// Retained owner/workspace reads must not open a new gap after the
+		// writer-owned registration's final native continuity check.
 		if !registration.current(ctx, reg) {
 			return startRegistrationUnavailable()
 		}
@@ -435,6 +457,10 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 		// Keep failure sticky if the provider recovers a startup panic. Only a
 		// normal return from the original sequence can establish its result.
 		completionErr = fmt.Errorf("agent workspace runner completion interrupted; refusing fallback")
+		if retained != nil && !retained.current(ctx) {
+			completionErr = startPlanUnavailable()
+			return completionErr
+		}
 		err := finishStartup(ctx, binding)
 		completionErr = err
 		return err
@@ -442,10 +468,18 @@ func (m *Manager) start(ctx context.Context, reg Registration, request protocol.
 	if err := removalContextError(ctx); err != nil {
 		return err
 	}
-	binding, _, err := m.workspace.PrepareAgentWorkspace(ctx, integration.AgentWorkspaceRequest{
-		ID: reg.ID, DataDir: dir, Path: reg.Workspace.Path, Expected: &reg.Workspace,
-		PlanID: request.PlanID, Note: request.PreparedNote, Complete: complete,
-	})
+	var binding protocol.AgentWorkspaceBinding
+	if retained != nil {
+		if !retained.current(ctx) {
+			return startPlanUnavailable()
+		}
+		binding, err = retained.workspace.Execute(ctx, complete)
+	} else {
+		binding, _, err = m.workspace.PrepareAgentWorkspace(ctx, integration.AgentWorkspaceRequest{
+			ID: reg.ID, DataDir: dir, Path: reg.Workspace.Path, Expected: &reg.Workspace,
+			PlanID: request.PlanID, Note: request.PreparedNote, Complete: complete,
+		})
+	}
 	closeCompletion()
 	if err != nil {
 		return err

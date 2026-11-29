@@ -480,9 +480,21 @@ func TestDocumentationGuardedAgentStartupPrerequisite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"runtime_controls:false", "not an enabled agent/runtime control", "all private plan/request fields", "original retained native plan/request", "not a persisted schema limit", "own one-use admission", "outcomes remain unknown", "serialize as `{}`"} {
+	for _, want := range []string{"runtime_controls:false", "not an enabled agent/runtime control", "all private plan/request fields", "original retained native plan/request", "not a persisted schema limit", "original trusted caller guard", "outcomes remain unknown", "serialize as `{}`"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing startup prerequisite boundary %q", want)
+		}
+	}
+}
+
+func TestDocumentationRetainedNativeAgentStartup(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Manager.PrepareStart", "Every Execute consumes before refusal", "absent-listener", "including an unreachable", "original trusted caller guard", "at 16 MiB", "not an independently", "Ordinary lifecycle/supervision paths are unchanged", "typed adapter must bind scope/publication/explicit approval", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing retained native startup boundary %q", want)
 		}
 	}
 }
