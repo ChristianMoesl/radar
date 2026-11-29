@@ -183,6 +183,31 @@ effects and actual fresh user approval still need their own complete disclosure
 before any public startup control. There is no public transport, capability,
 schema, persisted format or new executor in this increment.
 
+## Original sandbox lifetime before native admission
+
+The original native reconciliation plan now privately retains the observed
+sandbox lifetime ID, presence/absence and running/stopped state. A replacement at
+the same name with identical mounts, ports and public changes is not the original
+target. These private facts participate in full retained-plan comparison and byte
+accounting, never public plan digests, JSON previews or approval payloads.
+
+Capture independently rechecks that original observation after policy/metadata
+reads and budgeting. Apply compares the full native plan and independently checks
+the original lifetime again under native bundle admission, after registration and
+environment-file preflight and before resource execution. Both reads reuse the
+native identity-bound complete-list reader: missing, renamed, duplicate, invalid
+or replaced lifetimes, changed state, and unavailable/expired evidence refuse.
+Original absence cannot adopt a runtime that appeared at the reusable name.
+Local workspaces perform no sandbox-provider I/O. Refusal consumes apply admission
+and never restores it; capture never adopts a later observation as its baseline.
+
+This binds point-in-time admission, not a runtime reservation or proof of sandbox
+ownership, loaded code or OS incarnation. External actors do not share native
+locks and can change state after the final check. Later native effects may still
+be partial or unknown; a newly created runtime after accepted native preparation
+is not independently attributed or attested by this prerequisite. Ordinary native
+reconciliation/recovery and the public unsupported startup contract are unchanged.
+
 ## Still required before enabling start/restart
 
 Public transport/client approval remains required: bind the complete finite exact

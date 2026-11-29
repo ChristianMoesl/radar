@@ -106,6 +106,7 @@ type ReconcileWorkspacePlan struct {
 	// reconciliation keeps its existing configuration-loading behavior.
 	setup                []workspaceStartSetupPolicy
 	retainedAgentStartup bool
+	startupSandbox       workspaceStartSandboxEvidence
 }
 
 type ReconcileWorkspaceResult struct {
@@ -544,6 +545,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 		NextRevision: nextRevision, PlanID: planID, EffectiveMountCount: effectiveMountCount,
 		Changes: changes, Warnings: warnings,
 		root: root, group: candidate, current: group, registered: registered, additions: additions, removals: removals, noteAdded: noteAdded, startSession: startSession, prepareOnly: request.prepareOnly, setup: setup,
+		startupSandbox: workspaceStartSandboxEvidence{Present: observation.found, ID: observation.actual.ID, Status: observation.actual.Status},
 	}, nil
 }
 

@@ -528,7 +528,7 @@ func TestDocumentationRetainedAgentStartupSetupPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Retained effective repository setup policy", "content and order", "including\nan empty policy", "same-count replacements and reordering", "1 MiB capture accounting", "64 KiB/no-follow", "before/after each setup command", "before\nthe startup continuation", "never added to native/public JSON previews", "Returned command slices are copied", "without rollback", "referenced by a captured shell command", "not user consent", "runtime_controls:false", "Finite prospective setup disclosure", "none/host/sandbox", "complete exact-target consent", "Inspection performs no I/O or refresh"} {
+	for _, want := range []string{"Retained effective repository setup policy", "content and order", "including\nan empty policy", "same-count replacements and reordering", "1 MiB capture accounting", "64 KiB/no-follow", "before/after each setup command", "before\nthe startup continuation", "never added to native/public JSON previews", "Returned command slices are copied", "without rollback", "referenced by a captured shell command", "not user consent", "runtime_controls:false", "Finite prospective setup disclosure", "none/host/sandbox", "complete exact-target consent", "Inspection performs no I/O or refresh", "Original sandbox lifetime before native admission", "same name with identical mounts, ports and public changes", "native identity-bound complete-list reader", "not a runtime reservation", "Local workspaces perform no sandbox-provider I/O"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing retained setup boundary %q", want)
 		}
