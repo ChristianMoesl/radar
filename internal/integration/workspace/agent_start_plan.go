@@ -160,6 +160,16 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	}
 	c.binding = binding
 	c.options = options
+	// The native planner's exact effective setup is retained even when its
+	// public changes/digest only say "run repository setup". Admit only policies
+	// independently available through the existing bounded/no-follow reader.
+	setupPlan := c.native.plan
+	setupPlan.retainedAgentStartup = true
+	for _, policy := range setupPlan.setup {
+		if _, err := retainedWorkspaceStartSetup(ctx, setupPlan, policy.Repository, policy.Path); err != nil {
+			return fail()
+		}
+	}
 	// Full data-only private plan/request accounting includes fields deliberately
 	// omitted by public JSON, such as registry recipes and worktree setup plans.
 	evidence, err := json.Marshal(struct {
@@ -169,8 +179,9 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 		Current, Desired       workspacegroup.Workspace
 		Additions              []WorktreePlan
 		Removals               []reconcileRemovalEvidence
+		Setup                  []workspaceStartSetupPolicy
 		Root, DataDir, AgentID string
-	}{Options: withoutWorkspaceStartAuthor(options), Request: withoutWorkspaceStartRequestAuthor(c.native.request), Plan: c.native.plan, Current: c.native.plan.current, Desired: c.native.plan.group, Additions: workspaceStartAdditions(c.native.plan), Removals: workspaceStartRemovals(c.native.plan), Root: c.native.plan.root, DataDir: req.DataDir, AgentID: req.ID})
+	}{Options: withoutWorkspaceStartAuthor(options), Request: withoutWorkspaceStartRequestAuthor(c.native.request), Plan: c.native.plan, Current: c.native.plan.current, Desired: c.native.plan.group, Additions: workspaceStartAdditions(c.native.plan), Removals: workspaceStartRemovals(c.native.plan), Setup: c.native.plan.setup, Root: c.native.plan.root, DataDir: req.DataDir, AgentID: req.ID})
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}

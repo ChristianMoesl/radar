@@ -522,3 +522,15 @@ func TestDocumentationPrivateDaemonStartupAdmission(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationRetainedAgentStartupSetupPolicy(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Retained effective repository setup policy", "content and order", "including\nan empty policy", "same-count replacements and reordering", "1 MiB capture accounting", "64 KiB/no-follow", "before/after each setup command", "before\nthe startup continuation", "never added to native/public JSON previews", "Returned command slices are copied", "without rollback", "referenced by a captured shell command", "not user consent", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing retained setup boundary %q", want)
+		}
+	}
+}

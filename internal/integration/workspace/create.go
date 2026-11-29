@@ -285,6 +285,7 @@ func createWorkspace(ctx context.Context, runner Runner, options CreateOptions, 
 			return Workspace{}, agentWorkspaceStartUnavailable()
 		}
 		plan, request = expected.plan, expected.request
+		plan.retainedAgentStartup = true
 	}
 	if options.ExpectedPlanID != "" && options.ExpectedPlanID != plan.PlanID && !(options.PrepareOnly && !plan.create && len(plan.Changes) == 0) {
 		return Workspace{}, fmt.Errorf("workspace creation plan changed; review it again")
@@ -321,6 +322,15 @@ func createWorkspace(ctx context.Context, runner Runner, options CreateOptions, 
 	// original bundle and outer creation/note locks are still held. Never run
 	// completion on a native error or during panic unwinding.
 	created, err := applyCreationPlan(ctx, runner, options, logger, plan, request)
+	if err == nil && plan.retainedAgentStartup {
+		// Resource preparation may have run callbacks or repository commands.
+		// Recheck every captured setup policy before the startup continuation.
+		for _, policy := range plan.setup {
+			if _, err = retainedWorkspaceStartSetup(ctx, plan, policy.Repository, policy.Path); err != nil {
+				break
+			}
+		}
+	}
 	if err == nil && complete != nil {
 		err = complete(ctx, plan)
 	}

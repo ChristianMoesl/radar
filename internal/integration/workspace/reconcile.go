@@ -101,6 +101,11 @@ type ReconcileWorkspacePlan struct {
 	startSession bool
 	forkSession  string
 	switchClient bool
+	// Effective setup is part of the private native plan, not the public digest.
+	// Only retained agent startup executes these captured commands; ordinary
+	// reconciliation keeps its existing configuration-loading behavior.
+	setup                []workspaceStartSetupPolicy
+	retainedAgentStartup bool
 }
 
 type ReconcileWorkspaceResult struct {
@@ -488,6 +493,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 
 	startSession := false
 	sessionChecked := false
+	setup := make([]workspaceStartSetupPolicy, 0, len(candidate.Members))
 	for _, member := range candidate.Members {
 		if member.SetupScheduled {
 			continue
@@ -496,6 +502,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 		if err != nil {
 			return ReconcileWorkspacePlan{}, err
 		}
+		setup = append(setup, workspaceStartSetupPolicy{Repository: member.Repository, Path: member.Path, Commands: append([]string(nil), config.Setup...)})
 		if len(config.Setup) == 0 {
 			continue
 		}
@@ -536,7 +543,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 		WorkspaceID: group.ID, WorkspaceName: group.Name, Revision: revision,
 		NextRevision: nextRevision, PlanID: planID, EffectiveMountCount: effectiveMountCount,
 		Changes: changes, Warnings: warnings,
-		root: root, group: candidate, current: group, registered: registered, additions: additions, removals: removals, noteAdded: noteAdded, startSession: startSession, prepareOnly: request.prepareOnly,
+		root: root, group: candidate, current: group, registered: registered, additions: additions, removals: removals, noteAdded: noteAdded, startSession: startSession, prepareOnly: request.prepareOnly, setup: setup,
 	}, nil
 }
 
@@ -794,7 +801,18 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 		if member.SetupScheduled {
 			continue
 		}
-		config, configErr := loadRepoConfig(member.Repository)
+		var config RepoConfig
+		var configErr error
+		if plan.retainedAgentStartup {
+			// Never substitute a newly loaded command for retained admission.
+			// The bounded native reader refuses changed/unavailable policy.
+			config.Setup, configErr = retainedWorkspaceStartSetup(ctx, plan, member.Repository, member.Path)
+			if configErr != nil {
+				return result, configErr
+			}
+		} else {
+			config, configErr = loadRepoConfig(member.Repository)
+		}
 		if configErr != nil {
 			warnings = append(warnings, fmt.Sprintf("workspace setup for %s could not be read: %v", member.Path, configErr))
 			continue
@@ -812,6 +830,11 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 		}
 		if plan.prepareOnly {
 			for _, command := range config.Setup {
+				if plan.retainedAgentStartup {
+					if _, err := retainedWorkspaceStartSetup(ctx, plan, member.Repository, member.Path); err != nil {
+						return result, err
+					}
+				}
 				var setupErr error
 				if plan.group.Sandbox != nil {
 					_, setupErr = sbxclient.New(runner).Run(ctx, member.Path, "exec", "--workdir", member.Path, sandboxName(plan.group), "sh", "-lc", command)
@@ -820,6 +843,11 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 				}
 				if setupErr != nil {
 					return result, fmt.Errorf("workspace setup failed: %w", setupErr)
+				}
+				if plan.retainedAgentStartup {
+					if _, err := retainedWorkspaceStartSetup(ctx, plan, member.Repository, member.Path); err != nil {
+						return result, err
+					}
 				}
 			}
 			plan.group.Members[memberIndex].SetupScheduled = true

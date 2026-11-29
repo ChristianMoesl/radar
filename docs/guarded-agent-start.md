@@ -131,6 +131,36 @@ publication without suppressing the panic, rolling back accepted effects or
 permitting replay. This private adapter has no transport/client/CLI/Pi entry point;
 its trusted approval hook alone is not proof an interactive user consented.
 
+## Retained effective repository setup policy
+
+The original native workspace planner now retains the effective setup command
+content and order for every member whose setup is not already scheduled, including
+an empty policy. A public plan ID/change summary that only says "run repository
+setup" does not bind those commands. Full retained-plan comparison now catches
+same-count replacements and reordering before the original executor is admitted.
+The private commands are included in the existing 1 MiB capture accounting; they
+are never added to native/public JSON previews, diagnostics or approval payloads.
+
+Only retained agent startup uses the captured commands. The existing bounded
+64 KiB/no-follow repository configuration reader and native decoder independently
+check the effective policy at capture, before/after each setup command, and before
+the startup continuation. Unavailable, changed or expired evidence refuses rather
+than executing freshly loaded commands. Returned command slices are copied.
+Formatting-only changes and unrelated settings are not new setup authority.
+Ordinary preparation/reconciliation keeps its existing execution behavior; the
+64 KiB bound belongs to this private policy admission, not a persisted format.
+Other native planning/configuration reads retain their existing behavior and
+cooperative deadlines.
+
+An earlier original command or resource effect may already have run before a
+later policy refusal. Completion/startup is then withheld without rollback or
+restoring one-use admission. These point-in-time checks are not a filesystem
+reservation, restored-change detection, or attestation of executables/scripts
+referenced by a captured shell command. Captured setup is not user consent, a
+complete public effect disclosure, or independently verified resource success.
+No public startup transport/capability, new executor, cache, schema or persisted
+format is introduced.
+
 ## Still required before enabling start/restart
 
 Public transport/client approval remains required: bind the complete finite exact
