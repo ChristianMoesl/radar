@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -131,27 +132,34 @@ func TestNativeRemovePlanExecutionKeepsEarliestDeadline(t *testing.T) {
 }
 
 func TestNativeRemovePlanLateAbsoluteExpiryWithholdsObservation(t *testing.T) {
-	for _, expired := range []bool{false, true} {
-		t.Run(map[bool]string{false: "allowed", true: "expired_after_effects"}[expired], func(t *testing.T) {
+	for _, kind := range []string{"allowed", "expired_after_effects", "expired_after_delayed_admission"} {
+		t.Run(kind, func(t *testing.T) {
 			reg, m := removePlanFixture(t)
 			writeRemovalSchedule(t, reg)
-			deadline := time.Now().Add(time.Hour)
+			var expired atomic.Bool
+			calls := 0
 			plan, err := m.PrepareRemove(context.Background(), reg.ID, reg.Workspace, func(_ context.Context, execute func() error) error {
-				err := execute()
-				if expired {
-					time.Sleep(max(time.Until(deadline), 0) + time.Millisecond)
+				calls++
+				if kind == "expired_after_delayed_admission" {
+					time.Sleep(50 * time.Millisecond)
 				}
+				err := execute()
+				if err != nil {
+					t.Fatal("fixture did not complete native removal effects", err)
+				}
+				expired.Store(kind != "allowed")
 				return err
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if expired {
-				deadline = time.Now().Add(20 * time.Millisecond)
-			}
-			ctx := delayedDeadlineContext{Context: context.Background(), deadline: deadline}
+			// Select absolute expiry only after both effects, not after 20ms
+			// of unrelated admission/filesystem latency. The live parent bound
+			// precedes the unchanged native 5s cap so its Deadline stays visible
+			// through WithDeadline; Err deliberately has no timer notification.
+			ctx := startAbsoluteContext{Context: context.Background(), expired: expired.Load, liveUntil: time.Now().Add(4 * time.Second)}
 			err = plan.Execute(ctx)
-			if expired {
+			if kind != "allowed" {
 				requireRemovalRefusal(t, err)
 				if plan.Observation() != (integration.AgentRemoveObservation{}) {
 					t.Fatal("expired caller retained usable postconditions", plan.Observation())
@@ -159,10 +167,13 @@ func TestNativeRemovePlanLateAbsoluteExpiryWithholdsObservation(t *testing.T) {
 			} else if err != nil || plan.Observation().Registration != integration.AgentRemoveRegistrationAbsent {
 				t.Fatal("own deferred cancellation discarded healthy observations", err, plan.Observation())
 			}
-			if ctx.Err() != nil {
-				t.Fatal("fixture did not isolate absolute deadline")
+			if ctx.Err() != nil || calls != 1 {
+				t.Fatal("fixture did not isolate absolute deadline after one execution", ctx.Err(), calls)
 			}
 			requireRemovalRefusal(t, plan.Execute(context.Background()))
+			if calls != 1 {
+				t.Fatal("consumed removal plan replayed its guard", calls)
+			}
 			if _, err := load(reg.ID); !os.IsNotExist(err) || savedSchedule(t, reg).Enabled {
 				t.Fatal("expiry restored registration, schedules or admission", err)
 			}
