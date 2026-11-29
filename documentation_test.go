@@ -492,7 +492,7 @@ func TestDocumentationRetainedNativeAgentStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Manager.PrepareStart", "Every Execute consumes before refusal", "absent-listener", "including an unreachable", "original trusted caller guard", "at 16 MiB", "not an independently", "Ordinary lifecycle/supervision paths are unchanged", "typed adapter must bind scope/publication/explicit approval", "runtime_controls:false"} {
+	for _, want := range []string{"Manager.PrepareStart", "Every Execute consumes before refusal", "absent-listener", "including an unreachable", "original trusted caller guard", "at 16 MiB", "not an independently", "Ordinary lifecycle/supervision paths are unchanged", "Public transport/client approval remains required", "runtime_controls:false"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing retained native startup boundary %q", want)
 		}
@@ -504,9 +504,21 @@ func TestDocumentationNativeStartupProviderAndObservations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Registry.AgentStartDiagnostics", "exactly one explicit provider", "original `AgentStartGuard`", "private\nin-process capability", "immutable, independently read", "separately from\nits handler error", "performs no I/O", "five-second cap", "even before timer notification", "original raw registration", "matching_desired_definition", "matching_listener_present", "no_listener_and_no_live_observed_owner", "not\nresource outcomes", "No cache, public schema/capability or persisted format changes", "typed adapter must bind scope/publication/explicit approval"} {
+	for _, want := range []string{"Registry.AgentStartDiagnostics", "exactly one explicit provider", "original `AgentStartGuard`", "private\nin-process capability", "immutable, independently read", "separately from\nits handler error", "performs no I/O", "five-second cap", "even before timer notification", "original raw registration", "matching_desired_definition", "matching_listener_present", "no_listener_and_no_live_observed_owner", "not\nresource outcomes", "No cache, public schema/capability or persisted format changes", "Public transport/client approval remains required"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing typed startup provider/observation boundary %q", want)
+		}
+	}
+}
+
+func TestDocumentationPrivateDaemonStartupAdmission(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"prepareDiagnosticAgentStart", "cleanupPlans", "16-plan capacity", "1 MiB budget", "Apply consumes", "trusted approval callback", "returning a PlanID is never consent", "AFTER approval and native reads", "Panic unwinding", "no transport/client/CLI/Pi entry point", "not proof an interactive user consented", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing private startup admission boundary %q", want)
 		}
 	}
 }

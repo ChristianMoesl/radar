@@ -57,7 +57,7 @@ func validDiagnosticAgentStopRequest(q protocol.DiagnosticMaintenanceRequest, id
 
 // Bind the exact current production task/ref and the complete registration
 // observation. A task's unrelated in-scope ref cannot authorize a different
-// agent. Shared by stop and removal; neither operation broadens this selection.
+// agent. Shared by startup, stop and removal; no operation broadens this selection.
 // No native runner, checkpoint, token, lease or workspace preparation is
 // read here; each typed native provider owns its identity/runtime capture.
 func (s *Server) captureDiagnosticAgentScope(ctx context.Context, q protocol.DiagnosticMaintenanceRequest, id string) (diagnosticAgentScope, error) {
@@ -234,10 +234,10 @@ func (s *Server) applyDiagnosticAgentStop(ctx context.Context, q protocol.Diagno
 			view.problem = "cancelled_or_timed_out"
 		}
 	}
-	if stopObservationInputsLive(ctx, p.expires) {
+	if agentObservationInputsLive(ctx, p.expires) {
 		view.observation = projectAgentStopObservation(p.native.Observation(), started, p.expires)
 	}
-	if !stopObservationInputsLive(ctx, p.expires) {
+	if !agentObservationInputsLive(ctx, p.expires) {
 		view.problem, view.outcome = "cancelled_or_timed_out", "unverified_may_be_partial"
 		view.observation = protocol.UnknownDiagnosticAgentStopObservation()
 	}

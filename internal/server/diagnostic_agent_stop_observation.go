@@ -8,7 +8,7 @@ import (
 	"radar/internal/protocol"
 )
 
-func stopObservationInputsLive(ctx context.Context, expires time.Time) bool {
+func agentObservationInputsLive(ctx context.Context, expires time.Time) bool {
 	if ctx.Err() != nil || !time.Now().Before(expires) {
 		return false
 	}

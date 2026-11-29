@@ -26,6 +26,7 @@ type nativeCleanupPlan struct {
 	diagnostic  []byte                    // Optional immutable typed adapter context; shares this one-use plan.
 	retirement  *diagnosticRetirementPlan // Private native preparation, never transport or client supplied.
 	expiry      *diagnosticExpiryPlan
+	agentStart  *diagnosticAgentStartPlan  // Private exact native startup, not consent or transport.
 	agentStop   *diagnosticAgentStopPlan   // Private exact native stop; not a cleanup bundle.
 	agentRemove *diagnosticAgentRemovePlan // Private exact registration removal, not cleanup.
 }
@@ -107,7 +108,7 @@ func (s *Server) issueBoundNativeCleanupPlan(ctx context.Context, preview protoc
 	return preview, nil
 }
 
-// One bounded per-task retention mechanism for native maintenance. Stop/removal
+// One bounded per-task retention mechanism for native maintenance. Startup/stop/removal
 // share supersession/capacity with cleanup, but never fabricate cleanup targets.
 // Build is local and effect-free. Failed admission must not replace a live plan.
 func (s *Server) retainCleanupPlan(ctx context.Context, taskID int, revision int64, build func(time.Time) (nativeCleanupPlan, error)) error {
@@ -175,7 +176,7 @@ func (s *Server) takeCleanupPlan(preview *protocol.CleanupPreview) (protocol.Cle
 	// Consume before every remaining check/dispatch. A changed request, lost
 	// reply, cancellation, partial failure or successful reread cannot replay it.
 	delete(s.cleanupPlans, preview.TaskID)
-	if plan.agentStop != nil || plan.agentRemove != nil || len(plan.diagnostic) != 0 || !time.Now().Before(plan.expires) || plan.revision != s.store.Revision() || !bytes.Equal(raw, plan.payload) {
+	if plan.agentStart != nil || plan.agentStop != nil || plan.agentRemove != nil || len(plan.diagnostic) != 0 || !time.Now().Before(plan.expires) || plan.revision != s.store.Revision() || !bytes.Equal(raw, plan.payload) {
 		return protocol.CleanupPreview{}, changed
 	}
 	var bound protocol.CleanupPreview

@@ -135,13 +135,13 @@ func (stopObservationExpiredContext) Deadline() (time.Time, bool) {
 	return time.Now().Add(-time.Second), true
 }
 func TestDiagnosticAgentStopObservationAbsoluteDeadline(t *testing.T) {
-	if stopObservationInputsLive(stopObservationExpiredContext{context.Background()}, time.Now().Add(time.Second)) {
+	if agentObservationInputsLive(stopObservationExpiredContext{context.Background()}, time.Now().Add(time.Second)) {
 		t.Fatal("expired caller admitted before timer")
 	}
-	if stopObservationInputsLive(context.Background(), time.Now().Add(-time.Nanosecond)) {
+	if agentObservationInputsLive(context.Background(), time.Now().Add(-time.Nanosecond)) {
 		t.Fatal("expired native capture admitted")
 	}
-	if !stopObservationInputsLive(context.Background(), time.Now().Add(time.Second)) {
+	if !agentObservationInputsLive(context.Background(), time.Now().Add(time.Second)) {
 		t.Fatal("live evidence refused")
 	}
 }

@@ -97,10 +97,45 @@ resource outcomes, an atomic snapshot, lease release or workspace/sandbox absenc
 No private paths, PID, snapshot payload, registration or native errors are exposed
 in these finite facts. No cache, public schema/capability or persisted format changes.
 
+## Private daemon scope and approval admission
+
+`prepareDiagnosticAgentStart` now retains the original explicit native provider
+plan in the existing bounded per-task `cleanupPlans` machinery. Startup, stop,
+removal and cleanup share supersession and the 16-plan capacity; no second cache,
+serialized native authority or fabricated cleanup target is introduced. The daemon
+counts the original native bytes and full private scope/request closure against
+its existing 1 MiB budget, even though native admission can support more.
+Failed capture/retention preserves a prior valid plan and never extends the
+original native monotonic expiry.
+
+The shared exact task/ref, registered workspace and feedback relation capture is
+reused without broadening origin, feedback or installation scope. Apply consumes
+before validation and requires a non-nil synchronous trusted approval callback
+with the exact by-value preview. Missing/denied approval, changed targets, busy
+admission, cancellation and expiry never restore authority. Approval sees no native
+plan or execution callback and is not retained. The caller must actually obtain
+fresh exact-target user consent; returning a PlanID is never consent. Approval
+and native execution share the earliest original expiry/caller deadline and a
+cooperative 15-second cap. Absolute deadline expiry is checked even before timer
+notification. The original native guard rechecks scope and resource publication
+AFTER approval and native reads, before entering the original startup sequence.
+
+Native handler status and finite independently read registration/listener facts
+remain separate. Unknown provider enums or stale/future observations are withheld,
+not exposed as private payloads or refreshed by another read. Cancellation/expiry
+withholds observations even when triggered during inspection. Once the original
+callback is entered, accepted partial effects invalidate resource publication;
+managed operation status records handler completion/failure, not verified startup
+or resource success. Panic unwinding closes admission and records failure/pending
+publication without suppressing the panic, rolling back accepted effects or
+permitting replay. This private adapter has no transport/client/CLI/Pi entry point;
+its trusted approval hook alone is not proof an interactive user consented.
+
 ## Still required before enabling start/restart
 
-The typed adapter must bind scope/publication/explicit approval to this private
-native admission and provide independently grounded outcomes. No generic Handle
+Public transport/client approval remains required: bind the complete finite exact
+startup disclosure, fresh user consent and independently grounded outcomes to the
+private admission before enabling any public control. No generic Handle
 replay, digest-only authority, alternate runner executor or automatic retry is allowed. Restart additionally requires its
 own shutdown/partial-failure design; this prerequisite does not make restart
 atomic. Runtime lifetime/PID incarnation, filesystem reservation and restored
