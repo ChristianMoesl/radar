@@ -57,6 +57,7 @@ type AgentWorkspaceStartPlan interface {
 	SetupPreview() AgentStartSetupPreview         // Immutable original facts; no I/O.
 	SandboxPreview() AgentStartSandboxPreview     // Original target/effect; no I/O.
 	ReadinessPreview() AgentStartReadinessPreview // Original optional sandbox argv/directory/timeout; no I/O.
+	WorktreePreview() AgentStartWorktreePreview   // Original ordered addition requests and branch/copy policy; no I/O.
 	MountPreview() AgentStartMountPreview         // Immutable original ordered targets/access; no I/O.
 	PortPreview() AgentStartPortPreview           // Original desired IPv4 localhost policy; no I/O.
 	ExpiresAt() time.Time

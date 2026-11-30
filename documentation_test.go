@@ -618,3 +618,15 @@ func TestDocumentationOriginalAgentStartupReadiness(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupWorktrees(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original ordered worktree addition requests", "WorktreePreview()", "EnsureWorktree", "Worktree(i)", "local tracking branch from origin", "not frozen Git argv", "detached copy-file slices", "Known empty differs from missing", "4,096 additions", "combined workspace/Manager/daemon", "Unexpected removal plans refuse", "leave an accepted local branch", "Remaining note/registry effects", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original worktree boundary %q", want)
+		}
+	}
+}

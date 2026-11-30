@@ -24,6 +24,7 @@ type AgentStartPreview struct {
 	Setup        AgentStartSetupPreview
 	Sandbox      AgentStartSandboxPreview
 	Readiness    AgentStartReadinessPreview
+	Worktrees    AgentStartWorktreePreview
 	Mounts       AgentStartMountPreview
 	DesiredPorts AgentStartPortPreview
 }

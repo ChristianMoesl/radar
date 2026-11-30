@@ -472,3 +472,50 @@ attestation, user consent or safe retry. Remaining note/worktree/branch/registry
 effects, strict public client validation and actual fresh approval/outcome binding
 are still required before public startup. Restart needs its separate shutdown and
 partial-failure design. Schema44 and `runtime_controls:false` are unchanged.
+
+
+## Original ordered worktree addition requests
+
+`WorktreePreview()` carries original native `EnsureWorktree` requests, in native
+addition order, through Manager/provider and explicit private trusted approval.
+Each indexed `Worktree(i)` discloses its source repository, exact destination,
+requested new/existing branch mode, branch and base selector, original existing
+checkout observation and ordered configured copy-file names, including repeats.
+Known empty differs from missing evidence and binds the original workspace anchor.
+Already registered members are retained, not presented as new additions.
+
+Existing branch mode may create a local tracking branch from origin when needed;
+new mode selects its requested base. An existing checkout is an observation, not
+a reservation. Native branch admission and Git/configuration revalidation still
+run in the existing executor. Configured copies skip existing destinations and
+missing sources, refuse nonregular sources, and do not overwrite existing files.
+The disclosure is original requested policy, not frozen Git argv, immutable ref
+objects, file-content attestation or independently verified creation/copy effects.
+Original full private plan/options comparison remains mandatory. Late changes and
+partial native effects do not authorize replay or imply complete rollback.
+
+The snapshot copies all string backing and nested slices. Indexed returns have
+detached copy-file slices; caller/provider/approval mutations cannot change the
+retained original. Its paths/branches/copy policy stay outside JSON and default
+diagnostics; the private snapshot serializes as `{}`. Capture and inspection
+perform no new Git/configuration reads or effects. Missing/wrong-anchor snapshots,
+unsafe paths/strings, duplicate destinations or repository/branch pairs, unknown
+branch modes, inconsistent bases, more than4,096 additions or copy names per
+addition, fields above4 KiB and total lexical payload above1 MiB refuse private
+admission. Copied bytes join combined workspace/Manager/daemon retention budgets.
+Underreported/overbudget evidence cannot supersede an existing valid daemon plan.
+These limits are not persisted-format or ordinary worktree behavior changes.
+
+Retained startup preserves every current member and can add missing requested
+members. Unexpected removal plans refuse rather than silently omitting deletion
+or turning addition disclosure into branch/worktree removal authority. Ordinary
+reconciliation/removal behavior is unchanged. Tests exercise real disposable Git
+worktrees and configured copies through the original native executor, changed
+policy refusal and a copy failure that can leave an accepted local branch while
+withholding startup completion. No second executor or public control is added.
+
+This is not actual user consent, a filesystem/ref reservation or complete public
+startup acceptance. Remaining note/registry effects, exact branch/copy freshness
+and approval/outcome binding, strict public client validation and actual fresh
+user consent still precede public startup. Restart needs its separate shutdown
+and partial-failure design. Schema44/`runtime_controls:false` remains unchanged.
