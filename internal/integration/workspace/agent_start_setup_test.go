@@ -51,6 +51,14 @@ func startSetupFixture(t *testing.T, commands []string) (*CreateOptions, integra
 	t.Helper()
 	options, req, _ := agentWorkspaceFixture(t)
 	options.Sandbox = false
+	// Git records physical checkout paths. Use the same physical workspace
+	// parent before provisioning, including macOS's /var -> /private/var alias,
+	// so native existing-checkout containment compares the same root spelling.
+	parent, err := filepath.EvalSymlinks(filepath.Dir(options.WorkspaceRoot))
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.WorkspaceRoot = filepath.Join(parent, filepath.Base(options.WorkspaceRoot))
 	repo, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
