@@ -51,6 +51,9 @@ type nativeStartWorkspacePlan struct {
 	setup        integration.AgentStartSetupPreview
 	sandbox      integration.AgentStartSandboxPreview
 	sandboxReads atomic.Int32
+	mounts       integration.AgentStartMountPreview
+	mountReads   atomic.Int32
+	onMount      func()
 	onSandbox    func()
 	reads        atomic.Int32
 	expiry       time.Time
@@ -72,6 +75,13 @@ func (p *nativeStartWorkspacePlan) SandboxPreview() integration.AgentStartSandbo
 		p.onSandbox()
 	}
 	return p.sandbox
+}
+func (p *nativeStartWorkspacePlan) MountPreview() integration.AgentStartMountPreview {
+	p.mountReads.Add(1)
+	if p.onMount != nil {
+		p.onMount()
+	}
+	return p.mounts
 }
 func (p *nativeStartWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.calls.Add(1)

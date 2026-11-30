@@ -28,6 +28,7 @@ type startCapture struct {
 	workspace   integration.AgentWorkspaceStartPlan
 	setup       integration.AgentStartSetupPreview
 	sandbox     integration.AgentStartSandboxPreview
+	mounts      integration.AgentStartMountPreview
 	bytes       int
 	observation integration.AgentStartObservation
 }
@@ -41,7 +42,7 @@ func (p StartPlan) Preview() integration.AgentStartPreview {
 	if p.capture == nil {
 		return integration.AgentStartPreview{}
 	}
-	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox}
+	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Mounts: p.capture.mounts}
 }
 func (p StartPlan) ExpiresAt() time.Time {
 	if p.capture == nil {
@@ -94,14 +95,15 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	expiry, bytes := native.ExpiresAt(), native.RetainedBytes()
 	setup := native.SetupPreview()
 	sandbox := native.SandboxPreview()
+	mounts := native.MountPreview()
 	overhead := stopCaptureBytes(reg, files)
-	if !setup.Valid() || !sandbox.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes > startPlanRetainedLimit-overhead {
+	if !setup.Valid() || !sandbox.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < mounts.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}
 	if expiry.Before(c.expires) {
 		c.expires = expiry
 	}
-	c.workspace, c.bytes, c.setup, c.sandbox = native, overhead+bytes, setup, sandbox
+	c.workspace, c.bytes, c.setup, c.sandbox, c.mounts = native, overhead+bytes, setup, sandbox, mounts
 	return StartPlan{capture: c}, nil
 }
 

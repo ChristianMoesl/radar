@@ -23,7 +23,7 @@ is **not a persisted schema limit** and does not change ordinary preparation or
 inspection. RetainedBytes conservatively budgets private data and fixed metadata;
 the eventual caller must additionally budget its own closures and authorization.
 Plans serialize as `{}`, and expose an immutable binding, retention data and the
-finite prospective setup and original sandbox disclosures below.
+finite prospective setup, original sandbox and exact mount disclosures below.
 There is no cache, client token, migration or new persisted format.
 
 Apply rechecks original ownership file/root/instance evidence and effective
@@ -257,3 +257,51 @@ note/worktree/branch/registry effects still require complete disclosure before
 public startup can be enabled. Public transport/client approval remains required;
 schema44/`runtime_controls:false`, ordinary lifecycle and persisted formats stay
 unchanged. No new cache, executor, migration or reset is introduced.
+
+
+## Exact original sandbox mounts and access
+
+`MountPreview()` exposes an immutable data-only snapshot of all original effective
+same-path sandbox CLI bindings and their read-only/read-write access, not just
+explicit mount changes. Capture reuses `sandboxPrimaryMounts` over the original
+full native plan: the exact writable primary workspace is first, followed by the
+native ordered bindings, including implicit note/shared/Git directories, ancestor
+mounts and more-specific access overlays. Public summaries, PlanID and later
+configuration are never mount authority. These are planned arguments, not proof
+of actual OS access, ownership or independently verified resource outcomes.
+
+The snapshot has no executor, native plan, provider or read callback. `Count()`
+and indexed `Mount(i)` return immutable facts/by-value entries without I/O;
+there is no writable slice. Constructor input slices and string backing are
+copied. Snapshot equality means the same immutable data, never execution authority
+or content equivalence. Its JSON representation is `{}`; exact paths are available
+only through explicit private indexed inspection for trusted approval, not added
+to public protocol, logs or default diagnostics. No command, env-file content,
+runtime lifetime ID or private provider response is disclosed.
+
+The empty list is valid only for a known local no-sandbox binding. Sandbox
+admission requires the exact original writable primary path and safe target name.
+Unknown/missing, wrong-primary, read-only-primary, duplicate/conflicting,
+noncanonical, control-bearing, remapped or ambiguous mount evidence refuses;
+it is never repaired or silently reinterpreted. Private construction is bounded
+to 4,096 entries, 4,096 bytes per path and a 1 MiB lexical payload budget, with
+conservative copied-data retention accounting added to the existing native and
+daemon admission budgets. These limits do not change ordinary native mount
+semantics or persisted formats. Existing native execution and full private-plan
+comparison remain the only authority; there is no second cache or executor.
+
+Manager snapshots once and revalidates original registration/owner evidence after
+metadata reads. The same immutable snapshot reaches the private daemon's exact
+trusted approval, with no refresh after input changes, refusal, original execution
+or partial native failure. Missing/invalid/underreported evidence preserves an
+existing valid daemon plan. Mutation of input/returned values or the approval
+copy cannot change retained data or restore consumed admission. Local native
+capture performs no sandbox-provider I/O.
+
+This is exact mount/access disclosure inside the private prerequisite, not
+complete workspace disclosure or actual fresh user consent. Ports, readiness and
+setup execution, remaining note/worktree/branch/registry effects, strict public
+client validation and approval/outcome binding still precede public startup.
+Schema44/`runtime_controls:false`, ordinary lifecycle and storage remain unchanged.
+Point-in-time admission is not a runtime/filesystem reservation; later external
+drift and partial/unknown effects still imply no rollback or safe retry.

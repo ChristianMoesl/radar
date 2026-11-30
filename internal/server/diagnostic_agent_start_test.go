@@ -22,6 +22,7 @@ type startAdapterWorkspace struct {
 	binding           protocol.AgentWorkspaceBinding
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
+	mounts            integration.AgentStartMountPreview
 	captures, effects int
 	complete          bool
 }
@@ -34,7 +35,7 @@ func (*startAdapterWorkspace) PrepareAgentWorkspace(context.Context, integration
 }
 func (w *startAdapterWorkspace) PrepareAgentWorkspaceStart(context.Context, integration.AgentWorkspaceRequest) (integration.AgentWorkspaceStartPlan, error) {
 	w.captures++
-	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox}, nil
+	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, mounts: w.mounts}, nil
 }
 
 type startAdapterWorkspacePlan struct {
@@ -42,6 +43,7 @@ type startAdapterWorkspacePlan struct {
 	expires time.Time
 	setup   integration.AgentStartSetupPreview
 	sandbox integration.AgentStartSandboxPreview
+	mounts  integration.AgentStartMountPreview
 }
 
 func (p startAdapterWorkspacePlan) Binding() protocol.AgentWorkspaceBinding          { return p.w.binding }
@@ -51,6 +53,7 @@ func (p startAdapterWorkspacePlan) SetupPreview() integration.AgentStartSetupPre
 func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandboxPreview {
 	return p.sandbox
 }
+func (p startAdapterWorkspacePlan) MountPreview() integration.AgentStartMountPreview { return p.mounts }
 func (p startAdapterWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.w.effects++
 	if p.w.complete {

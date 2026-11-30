@@ -546,3 +546,15 @@ func TestDocumentationOriginalSandboxStartupDisclosure(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationExactOriginalStartupMountDisclosure(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Exact original sandbox mounts and access", "sandboxPrimaryMounts", "read-only/read-write access", "Count()", "Mount(i)", "no writable slice", "string backing", "explicit private indexed inspection", "wrong-primary", "duplicate/conflicting", "remapped or ambiguous", "4,096 entries", "1 MiB lexical payload budget", "retention accounting", "revalidates original registration/owner evidence", "underreported evidence preserves", "not\ncomplete workspace disclosure", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original exact mount disclosure boundary %q", want)
+		}
+	}
+}

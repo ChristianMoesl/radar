@@ -18,6 +18,11 @@ func TestNativeStartPlanSandboxPreviewOriginalSnapshotAndRefusal(t *testing.T) {
 					t.Fatal(err)
 				}
 				w.binding, w.plan.binding = reg.Workspace, reg.Workspace
+				mounts, mountErr := integration.NewAgentStartMountPreview([]integration.AgentStartMount{{Path: reg.Workspace.Path}})
+				if mountErr != nil {
+					t.Fatal(mountErr)
+				}
+				w.plan.mounts = mounts
 			}
 			w.plan.sandbox = integration.AgentStartSandboxPreview{Effect: effect, Name: reg.Workspace.Sandbox}
 			want := w.plan.sandbox
@@ -58,6 +63,11 @@ func TestNativeStartPlanSandboxPreviewTargetAndPostReadEvidence(t *testing.T) {
 					t.Fatal(err)
 				}
 				w.binding, w.plan.binding = reg.Workspace, reg.Workspace
+				mounts, mountErr := integration.NewAgentStartMountPreview([]integration.AgentStartMount{{Path: reg.Workspace.Path}})
+				if mountErr != nil {
+					t.Fatal(mountErr)
+				}
+				w.plan.mounts = mounts
 			}
 			if kind == "changed_registration_during_read" {
 				// Setup/sandbox metadata reads are untrusted provider calls; original native

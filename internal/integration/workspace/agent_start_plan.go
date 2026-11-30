@@ -33,6 +33,7 @@ type agentWorkspaceStartCapture struct {
 	binding           protocol.AgentWorkspaceBinding
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
+	mounts            integration.AgentStartMountPreview
 	rootPath, dirPath string
 	root, dir, leaf   os.FileInfo
 	intent            [32]byte
@@ -69,6 +70,12 @@ func (p agentWorkspaceStartPlan) SandboxPreview() integration.AgentStartSandboxP
 		return integration.AgentStartSandboxPreview{}
 	}
 	return p.capture.sandbox
+}
+func (p agentWorkspaceStartPlan) MountPreview() integration.AgentStartMountPreview {
+	if p.capture == nil {
+		return integration.AgentStartMountPreview{}
+	}
+	return p.capture.mounts
 }
 func (p agentWorkspaceStartPlan) RetainedBytes() int {
 	if p.capture == nil {
@@ -186,7 +193,8 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	}
 	c.setup = workspaceStartSetupPreview(c.native.plan)
 	c.sandbox = workspaceStartSandboxPreview(c.native.plan)
-	if !c.setup.Valid() || !c.sandbox.ValidFor(binding) {
+	c.mounts, err = workspaceStartMountPreview(c.native.plan)
+	if err != nil || !c.setup.Valid() || !c.sandbox.ValidFor(binding) || !c.mounts.ValidFor(binding) {
 		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
@@ -206,7 +214,7 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}
-	c.bytes = 64*1024 + 4*(len(evidence)+len(data))
+	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.mounts.RetainedBytes()
 	// Bind the original planner observation, never adopt a newer lifetime at
 	// the reusable sandbox name after metadata/configuration reads.
 	if !workspaceStartSandboxCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {

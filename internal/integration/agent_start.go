@@ -23,6 +23,7 @@ type AgentStartPreview struct {
 	Desired bool
 	Setup   AgentStartSetupPreview
 	Sandbox AgentStartSandboxPreview
+	Mounts  AgentStartMountPreview
 }
 
 // AgentStartSetupPreview is a finite prospective effect of the ORIGINAL retained
