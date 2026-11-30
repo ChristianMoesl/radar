@@ -7,7 +7,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	workspacegroup "radar/internal/integration/workspace/group"
 	"radar/internal/protocol"
 )
 
@@ -41,6 +40,8 @@ type agentStartSharedDirectoryData struct {
 
 // NewAgentStartSharedDirectoryPreview projects only the recorded target and
 // native fixed permission requirement. An empty target never invents a path.
+// The trusted workspace provider must validate its resource ownership/identity
+// rule before constructing this data-only capability; core imports no provider.
 func NewAgentStartSharedDirectoryPreview(anchor, path string) (AgentStartSharedDirectoryPreview, error) {
 	fail := func() (AgentStartSharedDirectoryPreview, error) {
 		return AgentStartSharedDirectoryPreview{}, errors.New("exact original startup shared directory disclosure unavailable")
@@ -48,7 +49,7 @@ func NewAgentStartSharedDirectoryPreview(anchor, path string) (AgentStartSharedD
 	validPath := func(s string) bool {
 		return len(s) <= 4096 && utf8.ValidString(s) && strings.IndexFunc(s, unicode.IsControl) < 0 && filepath.IsAbs(s) && filepath.Clean(s) == s
 	}
-	if !validPath(anchor) || path != "" && (!validPath(path) || workspacegroup.ValidateSharedDirectory(anchor, path) != nil) {
+	if !validPath(anchor) || path != "" && (!validPath(path) || path == anchor || filepath.Dir(path) == path) {
 		return fail()
 	}
 	directory := AgentStartSharedDirectory{Effect: AgentStartSharedDirectoryNone}

@@ -58,7 +58,7 @@ func TestAgentStartSharedDirectoryUnsafeOrOversizedPolicy(t *testing.T) {
 		{"", ""}, {"relative", ""}, {"/private/../workspace", ""}, {"/private\nworkspace", ""}, {"/" + string([]byte{0xff}), ""}, {"/" + strings.Repeat("x", 4096), ""},
 		{anchor, "relative"}, {anchor, path + "/.."}, {anchor, "/private\nexchange/radar-workspaces/" + workspacegroup.ID(anchor)}, {anchor, "/" + string([]byte{0xff})},
 		{anchor, filepath.Join("/"+strings.Repeat("x", 4096), "radar-workspaces", workspacegroup.ID(anchor))},
-		{anchor, filepath.Join("/private/exchange", "wrong-parent", workspacegroup.ID(anchor))}, {anchor, filepath.Join("/private/exchange", "radar-workspaces", workspacegroup.ID("/private/other"))},
+		{anchor, "/"}, {anchor, anchor},
 	} {
 		p, err := NewAgentStartSharedDirectoryPreview(bad.anchor, bad.path)
 		if err == nil || p.RetainedBytes() != 0 || p.ValidFor(protocol.AgentWorkspaceBinding{Mode: "sbx", Sandbox: "fixture", Path: bad.anchor}) || strings.Contains(err.Error(), "private") {

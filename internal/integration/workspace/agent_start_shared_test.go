@@ -136,6 +136,20 @@ func TestAgentWorkspaceStartSharedDirectoryOriginalNotDisplayOrProbe(t *testing.
 	if got != want || len(r.calls) != calls {
 		t.Fatal("display became policy authority")
 	}
+	// The native provider, not core integration metadata, owns this identity
+	// rule. Do not weaken it to satisfy the concrete-import architecture gate.
+	for _, path := range []string{
+		filepath.Join("/private/exchange", "wrong-parent", req.Expected.ID),
+		filepath.Join("/private/exchange", workspacegroup.SharedDirectoryParent, workspacegroup.ID("/private/other")),
+	} {
+		bad := plan
+		sandbox := *plan.group.Sandbox
+		sandbox.SharedDirectory = path
+		bad.group.Sandbox = &sandbox
+		if workspaceStartSharedDirectoryPreview(bad).ValidFor(*req.Expected) {
+			t.Fatal("native provider admitted wrong shared ownership")
+		}
+	}
 	var zero agentWorkspaceStartPlan
 	if zero.SharedDirectoryPreview().ValidFor(*req.Expected) {
 		t.Fatal("zero capture claimed known none")
