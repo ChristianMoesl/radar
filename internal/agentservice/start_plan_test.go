@@ -51,6 +51,9 @@ type nativeStartWorkspacePlan struct {
 	setup          integration.AgentStartSetupPreview
 	sandbox        integration.AgentStartSandboxPreview
 	readiness      integration.AgentStartReadinessPreview
+	note           integration.AgentStartNotePreview
+	noteReads      atomic.Int32
+	onNote         func()
 	worktrees      integration.AgentStartWorktreePreview
 	worktreeReads  atomic.Int32
 	onWorktree     func()
@@ -96,6 +99,13 @@ func (p *nativeStartWorkspacePlan) ReadinessPreview() integration.AgentStartRead
 	}
 	return p.readiness
 }
+func (p *nativeStartWorkspacePlan) NotePreview() integration.AgentStartNotePreview {
+	p.noteReads.Add(1)
+	if p.onNote != nil {
+		p.onNote()
+	}
+	return p.note
+}
 func (p *nativeStartWorkspacePlan) WorktreePreview() integration.AgentStartWorktreePreview {
 	p.worktreeReads.Add(1)
 	if p.onWorktree != nil {
@@ -130,6 +140,7 @@ func nativeStartPlanFixture(t *testing.T) (Registration, *Manager, *nativeStartW
 	p := &nativeStartWorkspacePlan{binding: reg.Workspace, expiry: time.Now().Add(30 * time.Second), size: 128 * 1024, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}}
 	p.sandbox = integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}
 	p.readiness, _ = integration.NewAgentStartReadinessPreview("", "", nil, 0)
+	p.note, _ = integration.NewAgentStartNotePreview(reg.Workspace.Path, integration.AgentStartNote{Effect: integration.AgentStartNoteNone})
 	p.worktrees, _ = integration.NewAgentStartWorktreePreview(reg.Workspace.Path, nil)
 	w := &nativeStartWorkspaceFixture{binding: reg.Workspace, plan: p}
 	return reg, New(w), w
@@ -178,7 +189,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	before := startFixtureRegistration(t, reg)
 	guards := 0
 	p := prepareNativeStart(t, m, reg, func(context.Context, func() error) error { guards++; return nil })
-	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup, Sandbox: w.plan.sandbox, Readiness: w.plan.readiness, Worktrees: w.plan.worktrees}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
+	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup, Sandbox: w.plan.sandbox, Readiness: w.plan.readiness, Note: w.plan.note, Worktrees: w.plan.worktrees}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
 		t.Fatal("bad retained metadata")
 	}
 	preview := p.Preview()

@@ -519,3 +519,40 @@ startup acceptance. Remaining note/registry effects, exact branch/copy freshness
 and approval/outcome binding, strict public client validation and actual fresh
 user consent still precede public startup. Restart needs its separate shutdown
 and partial-failure design. Schema44/`runtime_controls:false` remains unchanged.
+
+
+## Original canonical note policy
+
+`NotePreview()` retains the original private native canonical-note policy for
+Manager/provider and explicit trusted approval. Its detached `Note()` value
+includes the exact target, managed `notes.md` link path, source linking identity
+and retain/attach/create-and-attach effect. Create-and-attach also retains the
+original prepared title for the original trusted note author; attaching an
+existing note does not invoke its creation method. Known none differs from unavailable.
+
+Retain means preserving an already registered association, not reading note
+contents or repairing a missing/wrong managed link. Native retained startup does
+not call the note/link executor for that case. For a pending attachment, the
+original native sequence validates the note, invokes creation when requested,
+ensures the managed link, then persists the association. A failed link/registry
+step may leave the canonical note behind. No success, rollback or safe retry is
+inferred from the original policy or native dispatch.
+
+Capture projects only original private full-plan note facts, never generic change
+summaries or newly read filesystem contents. Missing/inconsistent attachment
+requests, wrong anchors, unsafe/noncanonical paths, invalid effects, inappropriate
+titles, control/invalid UTF-8 and fields above 4 KiB refuse private admission.
+Copied string backing joins combined workspace/Manager/daemon retention budgets.
+Default diagnostics/JSON contain no note path, title, source identity or link;
+the private preview serializes as `{}`. Inspection performs no new I/O, effect or
+admission renewal. Native full-plan/options/ownership/lifetime checks and executor
+remain unchanged, including no note author after changed intent and no replay
+following denial or partial failure. Tests exercise original real note creation,
+attachment and persistence through native retained startup, and partial creation
+when link attachment fails, without invoking a second executor.
+
+This is not note-content/file/link attestation, complete registry/shared-directory
+disclosure, actual user consent, verified effects or public startup acceptance.
+Those remaining policies, strict public validation and fresh approval/outcome
+binding still precede public startup; restart requires its separate shutdown and
+partial-failure design. Schema 44/`runtime_controls:false` remains unchanged.

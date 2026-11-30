@@ -630,3 +630,15 @@ func TestDocumentationOriginalAgentStartupWorktrees(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupNote(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original canonical note policy", "NotePreview()", "Note()", "retain/attach/create-and-attach", "Known none differs from unavailable", "not reading note", "original prepared title", "canonical note behind", "combined workspace/Manager/daemon", "no note author after changed intent", "partial creation", "not note-content/file/link attestation", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original note policy boundary %q", want)
+		}
+	}
+}

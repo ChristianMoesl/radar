@@ -82,8 +82,13 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				return
 			}
 			noReadiness, _ := integration.NewAgentStartReadinessPreview("", "", nil, 0)
-			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness, Worktrees: plan.Preview().Worktrees}) || !plan.Preview().Worktrees.ValidFor(added.Workspace) || plan.Preview().Worktrees.Count() != 0 || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
+			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness, Note: plan.Preview().Note, Worktrees: plan.Preview().Worktrees}) || !plan.Preview().Note.ValidFor(added.Workspace) || !plan.Preview().Worktrees.ValidFor(added.Workspace) || plan.Preview().Worktrees.Count() != 0 || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
 				t.Fatal("bad/effectful source capture", err)
+			}
+			note, known := plan.Preview().Note.Note()
+			owned, noteErr := workspace.AgentWorkspaceNote(added.ID, added.DataDir, added.Workspace)
+			if !known || noteErr != nil || owned == nil || note.Effect != integration.AgentStartNoteRetain || note.Path != owned.Path || note.LinkingKey != owned.LinkingKey || note.LinkPath != filepath.Join(added.Workspace.Path, "notes.md") || note.Title != "" {
+				t.Fatal("provider lost original registered canonical note", noteErr)
 			}
 			raw, _ := json.Marshal(plan)
 			if string(raw) != "{}" {
