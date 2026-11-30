@@ -54,7 +54,8 @@ type AgentWorkspaceManager interface {
 // The trusted completion must run synchronously inside native bundle admission.
 type AgentWorkspaceStartPlan interface {
 	Binding() protocol.AgentWorkspaceBinding
-	SetupPreview() AgentStartSetupPreview // Immutable original facts; no I/O.
+	SetupPreview() AgentStartSetupPreview     // Immutable original facts; no I/O.
+	SandboxPreview() AgentStartSandboxPreview // Original target/effect; no I/O.
 	ExpiresAt() time.Time
 	RetainedBytes() int
 	Execute(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)

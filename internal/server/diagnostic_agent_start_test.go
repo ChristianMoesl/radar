@@ -21,6 +21,7 @@ import (
 type startAdapterWorkspace struct {
 	binding           protocol.AgentWorkspaceBinding
 	setup             integration.AgentStartSetupPreview
+	sandbox           integration.AgentStartSandboxPreview
 	captures, effects int
 	complete          bool
 }
@@ -33,19 +34,23 @@ func (*startAdapterWorkspace) PrepareAgentWorkspace(context.Context, integration
 }
 func (w *startAdapterWorkspace) PrepareAgentWorkspaceStart(context.Context, integration.AgentWorkspaceRequest) (integration.AgentWorkspaceStartPlan, error) {
 	w.captures++
-	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup}, nil
+	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox}, nil
 }
 
 type startAdapterWorkspacePlan struct {
 	w       *startAdapterWorkspace
 	expires time.Time
 	setup   integration.AgentStartSetupPreview
+	sandbox integration.AgentStartSandboxPreview
 }
 
 func (p startAdapterWorkspacePlan) Binding() protocol.AgentWorkspaceBinding          { return p.w.binding }
 func (p startAdapterWorkspacePlan) ExpiresAt() time.Time                             { return p.expires }
 func (p startAdapterWorkspacePlan) RetainedBytes() int                               { return 128 * 1024 }
 func (p startAdapterWorkspacePlan) SetupPreview() integration.AgentStartSetupPreview { return p.setup }
+func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandboxPreview {
+	return p.sandbox
+}
 func (p startAdapterWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.w.effects++
 	if p.w.complete {
@@ -134,7 +139,7 @@ func startAdapterFixture(t *testing.T, target string) (*Server, *manualAdapterSo
 			binding.Path = g.Path
 		}
 	}
-	w := &startAdapterWorkspace{binding: binding, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}}
+	w := &startAdapterWorkspace{binding: binding, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}}
 	p := &startAdapterSource{Source: agentsource.NewSource(w)}
 	s.integrations = integration.NewRegistry(groups, p)
 	q.Operation = "agent_start"

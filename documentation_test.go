@@ -534,3 +534,15 @@ func TestDocumentationRetainedAgentStartupSetupPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalSandboxStartupDisclosure(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original exact sandbox target and prospective effect", "none/retain/resume/create/recreate", "replacing it interrupts processes", "SandboxPreview()", "performs no I/O or refresh", "private original observation and native mount decision", "exact original workspace mode/name", "rechecks original", "without superseding an existing valid daemon plan", "serialize as `{}`", "remaining\nnote/worktree/branch/registry effects", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original sandbox disclosure boundary %q", want)
+		}
+	}
+}

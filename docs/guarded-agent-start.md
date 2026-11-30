@@ -23,7 +23,7 @@ is **not a persisted schema limit** and does not change ordinary preparation or
 inspection. RetainedBytes conservatively budgets private data and fixed metadata;
 the eventual caller must additionally budget its own closures and authorization.
 Plans serialize as `{}`, and expose an immutable binding, retention data and the
-finite prospective setup disclosure below.
+finite prospective setup and original sandbox disclosures below.
 There is no cache, client token, migration or new persisted format.
 
 Apply rechecks original ownership file/root/instance evidence and effective
@@ -222,3 +222,38 @@ outcome contract is implemented and qualified.
 
 See [durable agents](durable-agents.md) for the shipped native lifecycle and
 [Pi diagnostics](integrations/pi-diagnostics.md) for the supported typed surface.
+
+
+## Original exact sandbox target and prospective effect
+
+The original native workspace planner captures the exact reusable sandbox name
+and finite `none/retain/resume/create/recreate` prospective runtime effect.
+`none` is known no sandbox for a local workspace, not absent/unknown evidence.
+`retain` keeps an originally running runtime with matching planned mounts;
+`resume` keeps an originally stopped lifetime. `create` means the original native
+observation found no runtime. `recreate` means an originally present runtime has
+incompatible mounts: replacing it interrupts processes inside that runtime.
+These facts come from the private original observation and native mount decision,
+not public change summaries, a digest, later configuration or a new SBX read.
+
+`SandboxPreview()` performs no I/O or refresh. The full private plan includes the
+original effect in comparison and retention accounting. Manager snapshots once,
+validates against the exact original workspace mode/name and rechecks original
+registration/owner evidence after metadata reads. The explicit provider carries
+that same by-value snapshot to private daemon retention and trusted approval.
+Unknown effects, unsafe/different names, missing evidence and inconsistent local
+or sandbox modes refuse without superseding an existing valid daemon plan.
+Returned copies, approval mutations, refusal and accepted partial effects cannot
+change the retained original disclosure or restore one-use admission.
+
+Only the reusable name and finite prospective effect escape this private
+projection: no runtime lifetime ID, paths, commands or provider output. Native
+plans and the daemon approval view still serialize as `{}`. These are not new
+public protocol fields, actual user consent or independently verified effects.
+A retained/resumed lifetime is not proof of ownership or a runtime reservation;
+external changes after point-in-time admission can still cause partial/unknown
+outcomes. Exact mount paths/access, ports, readiness/setup execution and remaining
+note/worktree/branch/registry effects still require complete disclosure before
+public startup can be enabled. Public transport/client approval remains required;
+schema44/`runtime_controls:false`, ordinary lifecycle and persisted formats stay
+unchanged. No new cache, executor, migration or reset is introduced.

@@ -22,6 +22,7 @@ type AgentStartPreview struct {
 	ID      string
 	Desired bool
 	Setup   AgentStartSetupPreview
+	Sandbox AgentStartSandboxPreview
 }
 
 // AgentStartSetupPreview is a finite prospective effect of the ORIGINAL retained

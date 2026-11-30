@@ -47,13 +47,16 @@ func (w *nativeStartWorkspaceFixture) PrepareAgentWorkspaceStart(ctx context.Con
 }
 
 type nativeStartWorkspacePlan struct {
-	binding protocol.AgentWorkspaceBinding
-	setup   integration.AgentStartSetupPreview
-	reads   atomic.Int32
-	expiry  time.Time
-	size    int
-	calls   atomic.Int32
-	execute func(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)
+	binding      protocol.AgentWorkspaceBinding
+	setup        integration.AgentStartSetupPreview
+	sandbox      integration.AgentStartSandboxPreview
+	sandboxReads atomic.Int32
+	onSandbox    func()
+	reads        atomic.Int32
+	expiry       time.Time
+	size         int
+	calls        atomic.Int32
+	execute      func(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)
 }
 
 func (p *nativeStartWorkspacePlan) Binding() protocol.AgentWorkspaceBinding { return p.binding }
@@ -62,6 +65,13 @@ func (p *nativeStartWorkspacePlan) RetainedBytes() int                      { re
 func (p *nativeStartWorkspacePlan) SetupPreview() integration.AgentStartSetupPreview {
 	p.reads.Add(1)
 	return p.setup
+}
+func (p *nativeStartWorkspacePlan) SandboxPreview() integration.AgentStartSandboxPreview {
+	p.sandboxReads.Add(1)
+	if p.onSandbox != nil {
+		p.onSandbox()
+	}
+	return p.sandbox
 }
 func (p *nativeStartWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.calls.Add(1)
@@ -74,6 +84,7 @@ func nativeStartPlanFixture(t *testing.T) (Registration, *Manager, *nativeStartW
 	t.Helper()
 	reg := probeFixture(t)
 	p := &nativeStartWorkspacePlan{binding: reg.Workspace, expiry: time.Now().Add(30 * time.Second), size: 128 * 1024, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}}
+	p.sandbox = integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}
 	w := &nativeStartWorkspaceFixture{binding: reg.Workspace, plan: p}
 	return reg, New(w), w
 }
@@ -121,7 +132,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	before := startFixtureRegistration(t, reg)
 	guards := 0
 	p := prepareNativeStart(t, m, reg, func(context.Context, func() error) error { guards++; return nil })
-	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
+	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup, Sandbox: w.plan.sandbox}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
 		t.Fatal("bad retained metadata")
 	}
 	preview := p.Preview()

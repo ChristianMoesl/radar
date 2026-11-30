@@ -32,6 +32,7 @@ type agentWorkspaceStartCapture struct {
 	native            creationPlanCapture
 	binding           protocol.AgentWorkspaceBinding
 	setup             integration.AgentStartSetupPreview
+	sandbox           integration.AgentStartSandboxPreview
 	rootPath, dirPath string
 	root, dir, leaf   os.FileInfo
 	intent            [32]byte
@@ -62,6 +63,12 @@ func (p agentWorkspaceStartPlan) SetupPreview() integration.AgentStartSetupPrevi
 		return integration.AgentStartSetupPreview{}
 	}
 	return p.capture.setup
+}
+func (p agentWorkspaceStartPlan) SandboxPreview() integration.AgentStartSandboxPreview {
+	if p.capture == nil {
+		return integration.AgentStartSandboxPreview{}
+	}
+	return p.capture.sandbox
 }
 func (p agentWorkspaceStartPlan) RetainedBytes() int {
 	if p.capture == nil {
@@ -178,7 +185,8 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 		}
 	}
 	c.setup = workspaceStartSetupPreview(c.native.plan)
-	if !c.setup.Valid() {
+	c.sandbox = workspaceStartSandboxPreview(c.native.plan)
+	if !c.setup.Valid() || !c.sandbox.ValidFor(binding) {
 		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
@@ -192,8 +200,9 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 		Removals               []reconcileRemovalEvidence
 		Setup                  []workspaceStartSetupPolicy
 		Sandbox                workspaceStartSandboxEvidence
+		SandboxEffect          integration.AgentStartSandboxEffect
 		Root, DataDir, AgentID string
-	}{Options: withoutWorkspaceStartAuthor(options), Request: withoutWorkspaceStartRequestAuthor(c.native.request), Plan: c.native.plan, Current: c.native.plan.current, Desired: c.native.plan.group, Additions: workspaceStartAdditions(c.native.plan), Removals: workspaceStartRemovals(c.native.plan), Setup: c.native.plan.setup, Sandbox: c.native.plan.startupSandbox, Root: c.native.plan.root, DataDir: req.DataDir, AgentID: req.ID})
+	}{Options: withoutWorkspaceStartAuthor(options), Request: withoutWorkspaceStartRequestAuthor(c.native.request), Plan: c.native.plan, Current: c.native.plan.current, Desired: c.native.plan.group, Additions: workspaceStartAdditions(c.native.plan), Removals: workspaceStartRemovals(c.native.plan), Setup: c.native.plan.setup, Sandbox: c.native.plan.startupSandbox, SandboxEffect: c.native.plan.startupSandboxEffect, Root: c.native.plan.root, DataDir: req.DataDir, AgentID: req.ID})
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}

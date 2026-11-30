@@ -107,6 +107,7 @@ type ReconcileWorkspacePlan struct {
 	setup                []workspaceStartSetupPolicy
 	retainedAgentStartup bool
 	startupSandbox       workspaceStartSandboxEvidence
+	startupSandboxEffect integration.AgentStartSandboxEffect
 }
 
 type ReconcileWorkspaceResult struct {
@@ -518,6 +519,23 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 	if startSession {
 		changes = append(changes, WorkspaceChange{Action: "open", Resource: "session", Summary: "start workspace session for repository setup"})
 	}
+	// Capture the prospective runtime effect at the original native planning
+	// observation, not later inspection or a generic public change summary.
+	sandboxEffect := integration.AgentStartSandboxNone
+	if candidate.Sandbox != nil {
+		switch {
+		case recreateSandbox && observation.found:
+			sandboxEffect = integration.AgentStartSandboxRecreate
+		case recreateSandbox:
+			sandboxEffect = integration.AgentStartSandboxCreate
+		case observation.actual.Status == "stopped":
+			sandboxEffect = integration.AgentStartSandboxResume
+		case observation.actual.Status == "running":
+			sandboxEffect = integration.AgentStartSandboxRetain
+		default:
+			sandboxEffect = "" // Unknown remains unavailable to retained startup.
+		}
+	}
 	nextRevision, err := workspaceRevision(candidate, sandboxPorts(candidate))
 	if err != nil {
 		return ReconcileWorkspacePlan{}, err
@@ -545,7 +563,8 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 		NextRevision: nextRevision, PlanID: planID, EffectiveMountCount: effectiveMountCount,
 		Changes: changes, Warnings: warnings,
 		root: root, group: candidate, current: group, registered: registered, additions: additions, removals: removals, noteAdded: noteAdded, startSession: startSession, prepareOnly: request.prepareOnly, setup: setup,
-		startupSandbox: workspaceStartSandboxEvidence{Present: observation.found, ID: observation.actual.ID, Status: observation.actual.Status},
+		startupSandbox:       workspaceStartSandboxEvidence{Present: observation.found, ID: observation.actual.ID, Status: observation.actual.Status},
+		startupSandboxEffect: sandboxEffect,
 	}, nil
 }
 
