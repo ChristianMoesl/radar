@@ -53,6 +53,9 @@ type nativeStartWorkspacePlan struct {
 	sandboxReads atomic.Int32
 	mounts       integration.AgentStartMountPreview
 	mountReads   atomic.Int32
+	ports        integration.AgentStartPortPreview
+	portReads    atomic.Int32
+	onPort       func()
 	onMount      func()
 	onSandbox    func()
 	reads        atomic.Int32
@@ -82,6 +85,13 @@ func (p *nativeStartWorkspacePlan) MountPreview() integration.AgentStartMountPre
 		p.onMount()
 	}
 	return p.mounts
+}
+func (p *nativeStartWorkspacePlan) PortPreview() integration.AgentStartPortPreview {
+	p.portReads.Add(1)
+	if p.onPort != nil {
+		p.onPort()
+	}
+	return p.ports
 }
 func (p *nativeStartWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.calls.Add(1)

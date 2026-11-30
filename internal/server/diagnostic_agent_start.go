@@ -27,6 +27,7 @@ type diagnosticAgentStartView struct {
 	setup                                                                     integration.AgentStartSetupPreview
 	sandbox                                                                   integration.AgentStartSandboxPreview
 	mounts                                                                    integration.AgentStartMountPreview
+	desiredPorts                                                              integration.AgentStartPortPreview
 }
 type diagnosticAgentStartPlan struct {
 	request                     protocol.DiagnosticMaintenanceRequest
@@ -96,7 +97,7 @@ func (s *Server) prepareDiagnosticAgentStart(ctx context.Context, q protocol.Dia
 	p.native = native
 	preview, expires, nativeBytes := native.Preview(), native.ExpiresAt(), native.RetainedBytes()
 	p.expires = expires
-	if preview.ID != id || !preview.Setup.Valid() || !preview.Sandbox.ValidFor(before.workspace) || !preview.Mounts.ValidFor(before.workspace) || nativeBytes < 1 || nativeBytes < preview.Mounts.RetainedBytes() || nativeBytes > maxCleanupPlanBytes || expires.IsZero() || expires.After(time.Now().Add(30*time.Second)) {
+	if preview.ID != id || !preview.Setup.Valid() || !preview.Sandbox.ValidFor(before.workspace) || !preview.Mounts.ValidFor(before.workspace) || !preview.DesiredPorts.ValidFor(before.workspace) || nativeBytes < 1 || nativeBytes < preview.Mounts.RetainedBytes()+preview.DesiredPorts.RetainedBytes() || nativeBytes > maxCleanupPlanBytes || expires.IsZero() || expires.After(time.Now().Add(30*time.Second)) {
 		return fail()
 	}
 	after, err := s.captureDiagnosticAgentScope(ctx, q, id)
@@ -119,7 +120,7 @@ func (s *Server) prepareDiagnosticAgentStart(ctx context.Context, q protocol.Dia
 		return fail()
 	}
 	p.view = diagnosticAgentStartView{scope: q.Scope, agent: id, record: before.cleanup.RecordID, taskID: before.cleanup.TaskID, feedback: before.cleanup.FeedbackID, workspace: before.workspace.ID, revision: before.cleanup.Revision, desired: preview.Desired, planID: hex.EncodeToString(token[:]), expiresAt: expires.UTC().Format(time.RFC3339Nano), mode: "preview", problem: "none", outcome: "native_exact_start_plan_not_consent"}
-	p.view.setup, p.view.sandbox, p.view.mounts = preview.Setup, preview.Sandbox, preview.Mounts
+	p.view.setup, p.view.sandbox, p.view.mounts, p.view.desiredPorts = preview.Setup, preview.Sandbox, preview.Mounts, preview.DesiredPorts
 	err = s.retainCleanupPlan(ctx, p.view.taskID, p.view.revision, func(now time.Time) (nativeCleanupPlan, error) {
 		if !now.Before(expires) {
 			return nativeCleanupPlan{}, diagnosticAgentStartUnavailable()

@@ -23,7 +23,7 @@ is **not a persisted schema limit** and does not change ordinary preparation or
 inspection. RetainedBytes conservatively budgets private data and fixed metadata;
 the eventual caller must additionally budget its own closures and authorization.
 Plans serialize as `{}`, and expose an immutable binding, retention data and the
-finite prospective setup, original sandbox and exact mount disclosures below.
+finite prospective setup, sandbox, exact mount and desired port disclosures below.
 There is no cache, client token, migration or new persisted format.
 
 Apply rechecks original ownership file/root/instance evidence and effective
@@ -305,3 +305,39 @@ client validation and approval/outcome binding still precede public startup.
 Schema44/`runtime_controls:false`, ordinary lifecycle and storage remain unchanged.
 Point-in-time admission is not a runtime/filesystem reservation; later external
 drift and partial/unknown effects still imply no rollback or safe retry.
+
+
+## Original desired sandbox port policy
+
+`PortPreview()` carries the original full native desired IPv4 TCP localhost
+policy (`127.0.0.1`/`tcp4`) into Manager/provider `DesiredPorts` and private daemon
+trusted approval. `Count()` and indexed `Port(i)` disclose exact host/sandbox port
+pairs in native normalized order, including an explicit empty sandbox policy.
+This is desired policy, **not a complete list of port mutations**, an observed
+exposure, binding success or user consent. Removal of existing bindings, cleanup
+of incompatible address/protocol exposures and late native reconciliation still
+need complete disclosure and independently grounded outcomes before public startup.
+
+The bounded immutable data-only snapshot copies its input slice and returns
+by-value entries, with no provider/read/execution callback or writable slice.
+Inspection performs no I/O or refresh after mutation, refusal, original native
+execution or partial failure; equality is snapshot identity, not authority.
+It serializes as `{}` and adds no public protocol fields or default diagnostics.
+Missing sandbox evidence differs from an explicit empty policy; local no-sandbox
+has no ports and performs no sandbox-provider I/O. Unknown mode, unsafe sandbox
+name, invalid/out-of-range pairs, conflicting host ports, unsorted evidence and
+more than 4,096 pairs refuse rather than normalize or repair private admission.
+Copied-data bytes join existing native and daemon retention budgets; combined
+mount/port underreporting refuses without superseding a prior valid daemon plan.
+Manager rechecks original registration/owner evidence after all metadata reads.
+
+The original full native plan/options comparison remains execution authority,
+never public changes, PlanID, this snapshot or freshly read configuration. Tests
+compare disclosed desired pairs to actual native publish arguments and cover
+changed-policy refusal and accepted partial port errors without continuation or
+restored retry. These checks are not a reservation: external drift after admission
+can still affect native reconciliation. Complete port effects, readiness/setup,
+note/worktree/branch/registry disclosure, strict public client validation and fresh
+approval/outcome binding remain required. Schema44/`runtime_controls:false`,
+ordinary native lifecycle and persisted formats are unchanged. No new executor,
+cache, rollback, automatic retry or public startup control is introduced.

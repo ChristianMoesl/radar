@@ -34,6 +34,7 @@ type agentWorkspaceStartCapture struct {
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
 	mounts            integration.AgentStartMountPreview
+	ports             integration.AgentStartPortPreview
 	rootPath, dirPath string
 	root, dir, leaf   os.FileInfo
 	intent            [32]byte
@@ -76,6 +77,12 @@ func (p agentWorkspaceStartPlan) MountPreview() integration.AgentStartMountPrevi
 		return integration.AgentStartMountPreview{}
 	}
 	return p.capture.mounts
+}
+func (p agentWorkspaceStartPlan) PortPreview() integration.AgentStartPortPreview {
+	if p.capture == nil {
+		return integration.AgentStartPortPreview{}
+	}
+	return p.capture.ports
 }
 func (p agentWorkspaceStartPlan) RetainedBytes() int {
 	if p.capture == nil {
@@ -194,7 +201,11 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	c.setup = workspaceStartSetupPreview(c.native.plan)
 	c.sandbox = workspaceStartSandboxPreview(c.native.plan)
 	c.mounts, err = workspaceStartMountPreview(c.native.plan)
-	if err != nil || !c.setup.Valid() || !c.sandbox.ValidFor(binding) || !c.mounts.ValidFor(binding) {
+	if err != nil {
+		return fail()
+	}
+	c.ports, err = workspaceStartPortPreview(c.native.plan)
+	if err != nil || !c.setup.Valid() || !c.sandbox.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
 		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
@@ -214,7 +225,7 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}
-	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.mounts.RetainedBytes()
+	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
 	// Bind the original planner observation, never adopt a newer lifetime at
 	// the reusable sandbox name after metadata/configuration reads.
 	if !workspaceStartSandboxCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {

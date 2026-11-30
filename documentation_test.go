@@ -558,3 +558,15 @@ func TestDocumentationExactOriginalStartupMountDisclosure(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalDesiredStartupPortPolicy(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original desired sandbox port policy", "PortPreview()", "DesiredPorts", "127.0.0.1", "tcp4", "Port(i)", "not a complete list of port mutations", "explicit empty policy", "4,096 pairs", "combined", "after all metadata reads", "partial port errors", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing desired port policy boundary %q", want)
+		}
+	}
+}

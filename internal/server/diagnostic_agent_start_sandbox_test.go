@@ -69,6 +69,7 @@ func configureStartAdapterSandbox(t *testing.T, s *Server, groups *manualAdapter
 		t.Fatal(mountErr)
 	}
 	w.mounts = mounts
+	w.ports, _ = integration.NewAgentStartPortPreview(nil)
 	var reg agentservice.Registration
 	raw, _ := os.ReadFile(file)
 	if json.Unmarshal(raw, &reg) != nil {

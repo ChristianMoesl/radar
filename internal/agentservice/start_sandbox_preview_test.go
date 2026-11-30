@@ -23,6 +23,7 @@ func TestNativeStartPlanSandboxPreviewOriginalSnapshotAndRefusal(t *testing.T) {
 					t.Fatal(mountErr)
 				}
 				w.plan.mounts = mounts
+				w.plan.ports, _ = integration.NewAgentStartPortPreview(nil)
 			}
 			w.plan.sandbox = integration.AgentStartSandboxPreview{Effect: effect, Name: reg.Workspace.Sandbox}
 			want := w.plan.sandbox
@@ -68,6 +69,7 @@ func TestNativeStartPlanSandboxPreviewTargetAndPostReadEvidence(t *testing.T) {
 					t.Fatal(mountErr)
 				}
 				w.plan.mounts = mounts
+				w.plan.ports, _ = integration.NewAgentStartPortPreview(nil)
 			}
 			if kind == "changed_registration_during_read" {
 				// Setup/sandbox metadata reads are untrusted provider calls; original native
@@ -82,6 +84,7 @@ func TestNativeStartPlanSandboxPreviewTargetAndPostReadEvidence(t *testing.T) {
 				}
 			} else {
 				w.plan.sandbox = integration.AgentStartSandboxPreview{Name: "other", Effect: integration.AgentStartSandboxResume}
+				w.plan.ports, _ = integration.NewAgentStartPortPreview(nil)
 			}
 			p, err := m.PrepareStart(context.Background(), reg.ID, reg.Workspace, allowStartGuard)
 			requireStartRefusal(t, err)

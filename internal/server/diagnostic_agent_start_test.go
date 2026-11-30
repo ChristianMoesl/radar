@@ -23,6 +23,7 @@ type startAdapterWorkspace struct {
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
 	mounts            integration.AgentStartMountPreview
+	ports             integration.AgentStartPortPreview
 	captures, effects int
 	complete          bool
 }
@@ -35,7 +36,7 @@ func (*startAdapterWorkspace) PrepareAgentWorkspace(context.Context, integration
 }
 func (w *startAdapterWorkspace) PrepareAgentWorkspaceStart(context.Context, integration.AgentWorkspaceRequest) (integration.AgentWorkspaceStartPlan, error) {
 	w.captures++
-	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, mounts: w.mounts}, nil
+	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, mounts: w.mounts, ports: w.ports}, nil
 }
 
 type startAdapterWorkspacePlan struct {
@@ -44,6 +45,7 @@ type startAdapterWorkspacePlan struct {
 	setup   integration.AgentStartSetupPreview
 	sandbox integration.AgentStartSandboxPreview
 	mounts  integration.AgentStartMountPreview
+	ports   integration.AgentStartPortPreview
 }
 
 func (p startAdapterWorkspacePlan) Binding() protocol.AgentWorkspaceBinding          { return p.w.binding }
@@ -54,6 +56,7 @@ func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandbo
 	return p.sandbox
 }
 func (p startAdapterWorkspacePlan) MountPreview() integration.AgentStartMountPreview { return p.mounts }
+func (p startAdapterWorkspacePlan) PortPreview() integration.AgentStartPortPreview   { return p.ports }
 func (p startAdapterWorkspacePlan) Execute(ctx context.Context, complete func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error) {
 	p.w.effects++
 	if p.w.complete {
