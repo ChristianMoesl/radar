@@ -205,7 +205,7 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 		return fail()
 	}
 	c.ports, err = workspaceStartPortPreview(c.native.plan)
-	if err != nil || !c.setup.Valid() || !c.sandbox.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
+	if err != nil || !c.setup.ValidFor(binding) || !c.sandbox.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
 		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
@@ -226,7 +226,7 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}
-	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
+	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.setup.RetainedBytes() + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
 	// Bind the original planner observation, never adopt a newer lifetime at
 	// the reusable sandbox name after metadata/configuration reads.
 	if !workspaceStartPortsCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {

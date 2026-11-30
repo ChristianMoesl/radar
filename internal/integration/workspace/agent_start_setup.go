@@ -19,20 +19,25 @@ type workspaceStartSetupPolicy struct {
 // Project only the original effective setup, not public change summaries or
 // newly read configuration. Full private plan comparison remains authority.
 func workspaceStartSetupPreview(plan ReconcileWorkspacePlan) integration.AgentStartSetupPreview {
-	preview := integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}
+	location := integration.AgentStartSetupNone
+	var commands []integration.AgentStartSetupCommand
 	for _, policy := range plan.setup {
-		if len(policy.Commands) == 0 {
-			continue
+		for _, command := range policy.Commands {
+			if len(commands) >= 4096 {
+				return integration.AgentStartSetupPreview{}
+			}
+			commands = append(commands, integration.AgentStartSetupCommand{Repository: policy.Repository, Path: policy.Path, Command: command})
 		}
-		if preview.Commands > 1024*1024-len(policy.Commands) {
-			return integration.AgentStartSetupPreview{}
-		}
-		preview.Members++
-		preview.Commands += len(policy.Commands)
-		preview.Location = integration.AgentStartSetupHost
+	}
+	if len(commands) > 0 {
+		location = integration.AgentStartSetupHost
 		if plan.group.Sandbox != nil {
-			preview.Location = integration.AgentStartSetupSandbox
+			location = integration.AgentStartSetupSandbox
 		}
+	}
+	preview, err := integration.NewAgentStartSetupPreview(location, commands)
+	if err != nil {
+		return integration.AgentStartSetupPreview{}
 	}
 	return preview
 }

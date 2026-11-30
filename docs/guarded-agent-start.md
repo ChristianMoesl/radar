@@ -140,7 +140,8 @@ an empty policy. A public plan ID/change summary that only says "run repository
 setup" does not bind those commands. Full retained-plan comparison now catches
 same-count replacements and reordering before the original executor is admitted.
 The private commands are included in the existing 1 MiB capture accounting; they
-are never added to native/public JSON previews, diagnostics or approval payloads.
+are never added to native/public JSON previews or default diagnostics. Exact
+commands now reach only the private explicit trusted approval snapshot below.
 
 Only retained agent startup uses the captured commands. The existing bounded
 64 KiB/no-follow repository configuration reader and native decoder independently
@@ -171,17 +172,43 @@ count, and a finite none/host/sandbox execution location. Empty policies are not
 counted as execution. Known `none` differs from missing evidence. The native
 manager snapshots this value at capture; its `AgentStartPreview.Setup` and the
 private daemon's by-value trusted approval view preserve that original snapshot.
-Unknown locations, inconsistent/negative or unbounded counts refuse admission;
-an invalid new capture cannot supersede an existing valid daemon plan.
+Unknown locations, inconsistent counts and missing original commands refuse
+admission; an invalid new capture cannot supersede an existing valid daemon plan.
+
+### Original exact setup-command disclosure
+
+The same immutable snapshot now exposes indexed by-value `Command(i)` values:
+original effective shell command, execution directory and repository policy source.
+The existing native executor invokes `sh -lc` with that exact string, in that
+worktree directory, on the host or in the separately disclosed sandbox. Member
+and command ordering are preserved, including repeated commands. Already-scheduled
+setup and members with an empty policy disclose no prospective command.
+
+`NewAgentStartSetupPreview` copies slices and all retained string backing. It
+refuses count-only authority, unknown or mismatched execution locations, invalid
+UTF-8, ambiguous/control-containing paths, blank/NUL/unsafe-control commands,
+interleaved members or conflicting repository sources, more than4,096 commands,
+commands larger than64 KiB and total retained disclosure above1 MiB before allocation
+overhead. Exact multiline/tabbed shell content is preserved, never normalized or
+evaluated. Conservative copied bytes join native capture, Manager and daemon
+retention budgets; underreported/oversized snapshots refuse before replacement.
+These are private admission limits, not persisted-format or ordinary setup changes.
 
 Inspection performs no I/O or refresh, including after refusal, expiry or partial
-effects. Returned values cannot mutate retained evidence. No command content,
-path, executable/script identity or repository data is exposed. Counts/location
-are prospective effects, never evidence that setup ran or finished, and never
-complete exact-target consent: note/worktree/branch/sandbox/mount/port/registry
-effects and actual fresh user approval still need their own complete disclosure
-before any public startup control. There is no public transport, capability,
-schema, persisted format or new executor in this increment.
+effects. Indexed values and changed metadata cannot mutate retained evidence or
+rebind its original location. Private command/path data is omitted from JSON;
+only the existing finite counts/location serialize. No new transport or public
+startup capability exposes it. Only an explicit trusted in-process approval hook
+receives the exact original command content. It is still untrusted repository
+content, never permission to expand the caller's authority or expose secrets.
+
+This is disclosure, not executable/script or environment attestation, evidence
+that setup ran or finished, or complete exact-target consent. Readiness commands,
+note/worktree/branch/registry effects, strict public validation and actual fresh
+user approval/outcome binding still need completion before public startup.
+Original policy guards and per-command native execution remain unchanged; earlier
+partial effects imply no rollback, safe retry or restored one-use admission.
+There is no new executor, cache, schema or persisted format in this increment.
 
 ## Original sandbox lifetime before native admission
 

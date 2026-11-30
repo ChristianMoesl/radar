@@ -27,34 +27,6 @@ type AgentStartPreview struct {
 	DesiredPorts AgentStartPortPreview
 }
 
-// AgentStartSetupPreview is a finite prospective effect of the ORIGINAL retained
-// workspace plan, not complete workspace disclosure, command content/attestation,
-// consent or evidence that any command ran. Members counts only members with at
-// least one effective unscheduled command. Inspection must perform no I/O.
-// The explicit none state distinguishes known no setup from missing evidence.
-type AgentStartSetupPreview struct {
-	Members, Commands int
-	Location          AgentStartSetupLocation
-}
-
-type AgentStartSetupLocation string
-
-const (
-	AgentStartSetupNone    AgentStartSetupLocation = "none"
-	AgentStartSetupHost    AgentStartSetupLocation = "host"
-	AgentStartSetupSandbox AgentStartSetupLocation = "sandbox"
-)
-
-// Valid refuses unknown/private strings, impossible counts and unbounded
-// metadata. This is private admission, not a persisted or public schema limit.
-func (p AgentStartSetupPreview) Valid() bool {
-	if p.Location == AgentStartSetupNone {
-		return p.Members == 0 && p.Commands == 0
-	}
-	return (p.Location == AgentStartSetupHost || p.Location == AgentStartSetupSandbox) &&
-		p.Members > 0 && p.Commands >= p.Members && p.Commands <= 1024*1024
-}
-
 // AgentStartObservation is independently read post-attempt native evidence,
 // not handler success, attribution, loaded-definition attestation or permission
 // to retry. Empty enum values/zero time mean unknown/not observed. Desired binds

@@ -594,3 +594,15 @@ func TestDocumentationOriginalOrderedStartupPortCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalExactStartupSetupCommands(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original exact setup-command disclosure", "Command(i)", "execution directory and repository policy source", "sh -lc", "copies slices and all retained string backing", "count-only authority", "mismatched execution locations", "more than4,096 commands", "64 KiB", "Exact multiline/tabbed shell content is preserved", "underreported/oversized snapshots refuse", "Private command/path data is omitted from JSON", "explicit trusted in-process approval hook", "Readiness commands"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing exact setup boundary %q", want)
+		}
+	}
+}

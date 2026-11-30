@@ -19,9 +19,18 @@ func TestAgentWorkspaceStartSetupPreviewOriginalFiniteEffects(t *testing.T) {
 			p := captureStartSetup(t, options, req, r)
 			want := integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}
 			if len(commands) > 0 {
-				want = integration.AgentStartSetupPreview{Location: integration.AgentStartSetupHost, Members: 1, Commands: len(commands)}
+				want = p.SetupPreview()
+				if want.Location != integration.AgentStartSetupHost || want.Members != 1 || want.Commands != len(commands) {
+					t.Fatal("lost original setup metadata")
+				}
+				for i, command := range commands {
+					got, ok := want.Command(i)
+					if !ok || got.Repository != repo || got.Path != p.capture.native.plan.setup[0].Path || got.Command != command {
+						t.Fatal("lost exact original shell command/directory")
+					}
+				}
 			}
-			if p.SetupPreview() != want || !want.Valid() || len(r.commands) != 0 {
+			if p.SetupPreview() != want || !want.Valid() || len(r.commands) != 0 || p.RetainedBytes() < want.RetainedBytes() {
 				t.Fatal("wrong/effectful setup preview", p.SetupPreview())
 			}
 			view := p.SetupPreview()
@@ -75,20 +84,69 @@ func TestAgentWorkspaceStartSetupPreviewAlreadyScheduledIsKnownNone(t *testing.T
 }
 
 func TestAgentWorkspaceStartSetupPreviewUsesPrivatePlanNotGenericChanges(t *testing.T) {
-	plan := ReconcileWorkspacePlan{setup: []workspaceStartSetupPolicy{{Repository: "private-a", Path: "private-a", Commands: []string{"private-1", "private-2"}}, {Repository: "private-b", Path: "private-b"}, {Repository: "private-c", Path: "private-c", Commands: []string{"private-3"}}}}
+	plan := ReconcileWorkspacePlan{setup: []workspaceStartSetupPolicy{{Repository: "/private-a", Path: "/private-a", Commands: []string{"private-1", "private-2"}}, {Repository: "/private-b", Path: "/private-b"}, {Repository: "/private-c", Path: "/private-c", Commands: []string{"private-3"}}}}
 	for _, sandbox := range []bool{false, true} {
 		location := integration.AgentStartSetupHost
 		if sandbox {
 			plan.group.Sandbox = &workspacegroup.Sandbox{Name: "private-sandbox"}
 			location = integration.AgentStartSetupSandbox
 		}
-		want := integration.AgentStartSetupPreview{Location: location, Members: 2, Commands: 3}
-		if got := workspaceStartSetupPreview(plan); got != want {
+		want := workspaceStartSetupPreview(plan)
+		if !want.Valid() || want.Location != location || want.Members != 2 || want.Commands != 3 {
+			t.Fatal("lost original command projection")
+		}
+		if got := workspaceStartSetupPreview(plan); !sameSetupCommands(got, want) {
 			t.Fatal("lost full effective setup", got)
 		}
 		plan.Changes = []WorkspaceChange{{Action: "private-unknown", Summary: "private-not-authority"}}
-		if got := workspaceStartSetupPreview(plan); got != want {
+		if got := workspaceStartSetupPreview(plan); !sameSetupCommands(got, want) {
 			t.Fatal("generic public changes became setup authority", got)
 		}
+	}
+}
+
+func sameSetupCommands(a, b integration.AgentStartSetupPreview) bool {
+	if a.Location != b.Location || a.Members != b.Members || a.Commands != b.Commands {
+		return false
+	}
+	for i := 0; i < a.Commands; i++ {
+		x, ok := a.Command(i)
+		y, other := b.Command(i)
+		if !ok || !other || x != y {
+			return false
+		}
+	}
+	return true
+}
+func TestAgentWorkspaceStartSetupCommandsOriginalExecutionAndBounds(t *testing.T) {
+	original := []string{"printf original-first", "printf original-second"}
+	options, req, r, repo := startSetupFixture(t, original)
+	p := captureStartSetup(t, options, req, r)
+	view := p.SetupPreview()
+	for i, command := range original {
+		c, ok := view.Command(i)
+		if !ok || c.Command != command || c.Repository != repo {
+			t.Fatal("lost original command")
+		}
+		c.Command = "private mutation"
+	}
+	// Formatting changes do not replace effective command authority.
+	writeStartSetup(t, repo, original)
+	completed := 0
+	if _, err := p.Execute(context.Background(), func(context.Context, protocol.AgentWorkspaceBinding) error { completed++; return nil }); err != nil || completed != 1 || len(r.commands) != len(original) {
+		t.Fatal("stable native setup failed", err)
+	}
+	for i, want := range original {
+		c, _ := view.Command(i)
+		if c.Command != want || r.commands[i] != want || r.directories[i] != c.Path {
+			t.Fatal("disclosure and original native executor diverged")
+		}
+	}
+	if p.SetupPreview() != view {
+		t.Fatal("execution replaced disclosure")
+	}
+	tooMany := ReconcileWorkspacePlan{setup: []workspaceStartSetupPolicy{{Repository: "/repository", Path: "/worktree", Commands: make([]string, 4097)}}}
+	if workspaceStartSetupPreview(tooMany).Valid() {
+		t.Fatal("unbounded original policy disclosed")
 	}
 }

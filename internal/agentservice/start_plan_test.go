@@ -56,6 +56,7 @@ type nativeStartWorkspacePlan struct {
 	ports        integration.AgentStartPortPreview
 	portReads    atomic.Int32
 	onPort       func()
+	onSetup      func()
 	onMount      func()
 	onSandbox    func()
 	reads        atomic.Int32
@@ -70,6 +71,9 @@ func (p *nativeStartWorkspacePlan) ExpiresAt() time.Time                    { re
 func (p *nativeStartWorkspacePlan) RetainedBytes() int                      { return p.size }
 func (p *nativeStartWorkspacePlan) SetupPreview() integration.AgentStartSetupPreview {
 	p.reads.Add(1)
+	if p.onSetup != nil {
+		p.onSetup()
+	}
 	return p.setup
 }
 func (p *nativeStartWorkspacePlan) SandboxPreview() integration.AgentStartSandboxPreview {

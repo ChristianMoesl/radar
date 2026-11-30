@@ -21,13 +21,15 @@ import (
 // setup intercepted. No fixture command or external sandbox is launched.
 type startSetupRunner struct {
 	Runner
-	commands   []string
-	afterSetup func()
+	commands    []string
+	directories []string
+	afterSetup  func()
 }
 
 func (r *startSetupRunner) Run(ctx context.Context, cwd, name string, args ...string) (string, error) {
 	if name == "sh" && len(args) == 2 && args[0] == "-lc" {
 		r.commands = append(r.commands, args[1])
+		r.directories = append(r.directories, cwd)
 		if r.afterSetup != nil {
 			r.afterSetup()
 		}
@@ -73,6 +75,7 @@ func startSetupFixture(t *testing.T, commands []string) (*CreateOptions, integra
 	}
 	req.Path, req.Expected = binding.Path, &binding
 	runner.commands = nil
+	runner.directories = nil
 	return &options, req, runner, repo
 }
 func captureStartSetup(t *testing.T, options *CreateOptions, req integration.AgentWorkspaceRequest, r *startSetupRunner) agentWorkspaceStartPlan {

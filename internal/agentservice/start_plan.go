@@ -99,7 +99,7 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	mounts := native.MountPreview()
 	ports := native.PortPreview()
 	overhead := stopCaptureBytes(reg, files)
-	if !setup.Valid() || !sandbox.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
+	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}
 	if expiry.Before(c.expires) {

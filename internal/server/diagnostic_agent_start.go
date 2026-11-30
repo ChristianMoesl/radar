@@ -97,7 +97,7 @@ func (s *Server) prepareDiagnosticAgentStart(ctx context.Context, q protocol.Dia
 	p.native = native
 	preview, expires, nativeBytes := native.Preview(), native.ExpiresAt(), native.RetainedBytes()
 	p.expires = expires
-	if preview.ID != id || !preview.Setup.Valid() || !preview.Sandbox.ValidFor(before.workspace) || !preview.Mounts.ValidFor(before.workspace) || !preview.DesiredPorts.ValidFor(before.workspace) || nativeBytes < 1 || nativeBytes < preview.Mounts.RetainedBytes()+preview.DesiredPorts.RetainedBytes() || nativeBytes > maxCleanupPlanBytes || expires.IsZero() || expires.After(time.Now().Add(30*time.Second)) {
+	if preview.ID != id || !preview.Setup.ValidFor(before.workspace) || !preview.Sandbox.ValidFor(before.workspace) || !preview.Mounts.ValidFor(before.workspace) || !preview.DesiredPorts.ValidFor(before.workspace) || nativeBytes < 1 || nativeBytes < preview.Setup.RetainedBytes()+preview.Mounts.RetainedBytes()+preview.DesiredPorts.RetainedBytes() || nativeBytes > maxCleanupPlanBytes || expires.IsZero() || expires.After(time.Now().Add(30*time.Second)) {
 		return fail()
 	}
 	after, err := s.captureDiagnosticAgentScope(ctx, q, id)
