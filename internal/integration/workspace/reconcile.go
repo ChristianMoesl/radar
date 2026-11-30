@@ -108,6 +108,7 @@ type ReconcileWorkspacePlan struct {
 	retainedAgentStartup bool
 	startupSandbox       workspaceStartSandboxEvidence
 	startupSandboxEffect integration.AgentStartSandboxEffect
+	startupPorts         workspaceStartPortEvidence
 }
 
 type ReconcileWorkspaceResult struct {
@@ -565,6 +566,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 		root: root, group: candidate, current: group, registered: registered, additions: additions, removals: removals, noteAdded: noteAdded, startSession: startSession, prepareOnly: request.prepareOnly, setup: setup,
 		startupSandbox:       workspaceStartSandboxEvidence{Present: observation.found, ID: observation.actual.ID, Status: observation.actual.Status},
 		startupSandboxEffect: sandboxEffect,
+		startupPorts:         captureWorkspaceStartPorts(observation),
 	}, nil
 }
 
@@ -1251,9 +1253,11 @@ func observedSandboxPortState(ctx context.Context, runner Runner, group workspac
 const sandboxObservationTimeout = 10 * time.Second
 
 type sandboxObservation struct {
-	actual listedSandbox
-	found  bool
-	err    error
+	actual            listedSandbox
+	found             bool
+	err               error
+	portBindingsKnown bool
+	portBindings      []sandboxPortBinding
 }
 
 func observeSandbox(ctx context.Context, runner Runner, group workspacegroup.Workspace) sandboxObservation {
@@ -1264,8 +1268,10 @@ func observeSandbox(ctx context.Context, runner Runner, group workspacegroup.Wor
 	return sandboxObservation{actual: actual, found: found, err: err}
 }
 
-func (o sandboxObservation) ports(ctx context.Context, runner Runner, group workspacegroup.Workspace) ([]workspacegroup.SandboxPort, []workspacegroup.SandboxPort, error) {
+func (o *sandboxObservation) ports(ctx context.Context, runner Runner, group workspacegroup.Workspace) ([]workspacegroup.SandboxPort, []workspacegroup.SandboxPort, error) {
+	o.portBindingsKnown, o.portBindings = false, nil
 	if group.Sandbox == nil {
+		o.portBindingsKnown = true
 		return []workspacegroup.SandboxPort{}, []workspacegroup.SandboxPort{}, nil
 	}
 	if o.err != nil {
@@ -1273,6 +1279,7 @@ func (o sandboxObservation) ports(ctx context.Context, runner Runner, group work
 	}
 	if !o.found {
 		ports, normalizeErr := normalizeSandboxPorts(group.Sandbox.Ports)
+		o.portBindingsKnown = normalizeErr == nil // Original absence has no actual bindings.
 		return ports, []workspacegroup.SandboxPort{}, normalizeErr
 	}
 	bindings, err := listSandboxPortBindings(ctx, runner, group.Sandbox.Name)
@@ -1283,6 +1290,7 @@ func (o sandboxObservation) ports(ctx context.Context, runner Runner, group work
 	if err != nil {
 		return nil, nil, err
 	}
+	o.portBindingsKnown, o.portBindings = true, bindings
 	return ports, incompatibleSandboxPorts(bindings), nil
 }
 

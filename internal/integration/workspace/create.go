@@ -318,7 +318,7 @@ func createWorkspace(ctx context.Context, runner Runner, options CreateOptions, 
 			return Workspace{}, err
 		}
 	}
-	if plan.retainedAgentStartup && !workspaceStartSandboxCurrent(ctx, runner, plan) {
+	if plan.retainedAgentStartup && !workspaceStartPortsCurrent(ctx, runner, plan) {
 		return Workspace{}, agentWorkspaceStartUnavailable()
 	}
 	// The single native effect sequence returns before completion, while the

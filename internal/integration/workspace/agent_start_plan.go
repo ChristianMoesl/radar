@@ -220,15 +220,16 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 		Setup                  []workspaceStartSetupPolicy
 		Sandbox                workspaceStartSandboxEvidence
 		SandboxEffect          integration.AgentStartSandboxEffect
+		Ports                  workspaceStartPortEvidence
 		Root, DataDir, AgentID string
-	}{Options: withoutWorkspaceStartAuthor(options), Request: withoutWorkspaceStartRequestAuthor(c.native.request), Plan: c.native.plan, Current: c.native.plan.current, Desired: c.native.plan.group, Additions: workspaceStartAdditions(c.native.plan), Removals: workspaceStartRemovals(c.native.plan), Setup: c.native.plan.setup, Sandbox: c.native.plan.startupSandbox, SandboxEffect: c.native.plan.startupSandboxEffect, Root: c.native.plan.root, DataDir: req.DataDir, AgentID: req.ID})
+	}{Options: withoutWorkspaceStartAuthor(options), Request: withoutWorkspaceStartRequestAuthor(c.native.request), Plan: c.native.plan, Current: c.native.plan.current, Desired: c.native.plan.group, Additions: workspaceStartAdditions(c.native.plan), Removals: workspaceStartRemovals(c.native.plan), Setup: c.native.plan.setup, Sandbox: c.native.plan.startupSandbox, SandboxEffect: c.native.plan.startupSandboxEffect, Ports: c.native.plan.startupPorts, Root: c.native.plan.root, DataDir: req.DataDir, AgentID: req.ID})
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}
 	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
 	// Bind the original planner observation, never adopt a newer lifetime at
 	// the reusable sandbox name after metadata/configuration reads.
-	if !workspaceStartSandboxCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {
+	if !workspaceStartPortsCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {
 		return fail()
 	}
 	c.expires = time.Now().Add(30 * time.Second)

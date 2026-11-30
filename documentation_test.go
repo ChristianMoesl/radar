@@ -570,3 +570,15 @@ func TestDocumentationOriginalDesiredStartupPortPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalObservedStartupPortBindingAdmission(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original observed port-binding admission", "host addresses, protocols and multiplicity", "original planner's", "response reordering", "native bundle admission", "bracketed by original lifetime checks", "at most4,096 observed rows", "valid unzoned IP addresses", "DesiredPorts", "not an atomic reservation", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing observed port-binding boundary %q", want)
+		}
+	}
+}

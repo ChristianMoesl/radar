@@ -341,3 +341,33 @@ note/worktree/branch/registry disclosure, strict public client validation and fr
 approval/outcome binding remain required. Schema44/`runtime_controls:false`,
 ordinary native lifecycle and persisted formats are unchanged. No new executor,
 cache, rollback, automatic retry or public startup control is introduced.
+
+## Original observed port-binding admission
+
+Retained startup now privately binds the original complete observed port rows,
+including host addresses, protocols and multiplicity, not only logical port pairs
+or a generic `replace` summary. Two different IPv6/UDP exposures can otherwise
+have the same logical pairs, revisions and public changes. The original planner's
+port read is retained with the full private plan and its byte budget; a later
+metadata/provider read never becomes the original baseline. Canonical row order
+ignores response reordering but preserves exact address/protocol strings.
+
+Capture rechecks this original evidence after metadata reads; apply compares the
+full private plan and independently checks again under native bundle admission,
+after registration/environment preflight and before resource effects. The
+name-based port read is bracketed by original lifetime checks. Changed, missing,
+duplicate, conflicting, unsafe, unknown or unavailable evidence refuses without
+port mutation or the startup continuation and never restores one-use admission.
+Private retention accepts at most4,096 observed rows, valid unzoned IP addresses
+and finite TCP/UDP protocol variants; these limits do not change ordinary native
+port execution or persisted formats. Known local/no-runtime absence has an empty
+actual binding set; local capture performs no sandbox-provider I/O.
+
+Original raw exposures remain absent from public JSON, digests, approval/default
+diagnostics and logs. The existing `DesiredPorts` snapshot is still desired IPv4
+localhost policy only, not the complete mutations/disclosure required for public
+startup. Ordinary reconciliation and its executor are unchanged. Bracketed reads
+are point-in-time admission, not an atomic reservation, ownership or binding
+success; external drift after admission and accepted partial effects remain
+possible, without rollback or safe retry. Schema44/`runtime_controls:false` and
+all remaining exact-target consent/outcome gates are unchanged.
