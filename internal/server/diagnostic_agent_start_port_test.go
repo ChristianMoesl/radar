@@ -16,7 +16,7 @@ func TestDiagnosticAgentStartPrivateOriginalPortDisclosureAndApproval(t *testing
 			configureStartAdapterSandbox(t, s, groups, w, file)
 			w.sandbox = integration.AgentStartSandboxPreview{Name: w.binding.Sandbox, Effect: integration.AgentStartSandboxRecreate}
 			source := []integration.AgentStartPort{{HostPort: 3000, SandboxPort: 8080}, {HostPort: 9000, SandboxPort: 9001}}
-			ports, err := integration.NewAgentStartPortPreview(source)
+			ports, err := integration.NewAgentStartPortPreview(source, []integration.AgentStartPortChange{{HostPort: 3000, SandboxPort: 8080, Protocol: "tcp6"}, {Publish: true, HostPort: 3000, SandboxPort: 8080, Protocol: "tcp4"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -30,9 +30,14 @@ func TestDiagnosticAgentStartPrivateOriginalPortDisclosureAndApproval(t *testing
 			approvals := 0
 			got, err := s.applyDiagnosticAgentStart(context.Background(), startApply(q, v), "worker", func(_ context.Context, shown diagnosticAgentStartView) error {
 				approvals++
-				if shown != v || shown.desiredPorts != ports || shown.desiredPorts.Count() != 2 || w.effects != 0 {
+				if shown != v || shown.desiredPorts != ports || shown.desiredPorts.Count() != 2 || shown.desiredPorts.ChangeCount() != 2 || w.effects != 0 {
 					t.Fatal("approval did not receive original exact desired port-policy snapshot")
 				}
+				change, ok := shown.desiredPorts.Change(0)
+				if !ok || change.Protocol != "tcp6" || change.Publish {
+					t.Fatal("approval lost unpublication target")
+				}
+				change.Protocol = "private"
 				m, ok := shown.desiredPorts.Port(1)
 				if !ok || m.HostPort != 9000 || m.SandboxPort != 9001 {
 					t.Fatal("lost exact desired port pair")
@@ -80,7 +85,7 @@ func TestDiagnosticAgentStartPrivateRejectsWrongPortDisclosure(t *testing.T) {
 			}
 			v := mustStartPreview(t, s, q)
 			ports := []integration.AgentStartPort{{HostPort: 3000, SandboxPort: 8080}}
-			bad, err := integration.NewAgentStartPortPreview(ports)
+			bad, err := integration.NewAgentStartPortPreview(ports, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

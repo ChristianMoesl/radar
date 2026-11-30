@@ -313,10 +313,10 @@ drift and partial/unknown effects still imply no rollback or safe retry.
 policy (`127.0.0.1`/`tcp4`) into Manager/provider `DesiredPorts` and private daemon
 trusted approval. `Count()` and indexed `Port(i)` disclose exact host/sandbox port
 pairs in native normalized order, including an explicit empty sandbox policy.
-This is desired policy, **not a complete list of port mutations**, an observed
-exposure, binding success or user consent. Removal of existing bindings, cleanup
-of incompatible address/protocol exposures and late native reconciliation still
-need complete disclosure and independently grounded outcomes before public startup.
+`Port(i)` alone is desired policy, **not a complete list of port mutations**,
+an observed exposure, binding success or user consent. The same immutable snapshot
+now also carries original ordered command selectors as described below. Actual
+fresh approval and independently grounded outcomes remain required for public startup.
 
 The bounded immutable data-only snapshot copies its input slice and returns
 by-value entries, with no provider/read/execution callback or writable slice.
@@ -364,10 +364,48 @@ port execution or persisted formats. Known local/no-runtime absence has an empty
 actual binding set; local capture performs no sandbox-provider I/O.
 
 Original raw exposures remain absent from public JSON, digests, approval/default
-diagnostics and logs. The existing `DesiredPorts` snapshot is still desired IPv4
-localhost policy only, not the complete mutations/disclosure required for public
-startup. Ordinary reconciliation and its executor are unchanged. Bracketed reads
+diagnostics and logs. The `DesiredPorts` snapshot contains desired IPv4 localhost
+policy and the original ordered command selectors below, not verified effects or
+complete workspace consent. Ordinary reconciliation keeps its existing executor. Bracketed reads
 are point-in-time admission, not an atomic reservation, ownership or binding
 success; external drift after admission and accepted partial effects remain
 possible, without rollback or safe retry. Schema44/`runtime_controls:false` and
 all remaining exact-target consent/outcome gates are unchanged.
+
+
+## Original ordered native port command disclosure
+
+The existing immutable `DesiredPorts` snapshot now includes `ChangeCount()` and
+indexed by-value `Change(i)`: original ordered publish/unpublish host/sandbox port
+pairs and finite protocols. Publish means IPv4 TCP localhost. Unpublish targets
+ALL address bindings for that exact host/sandbox/protocol selector, not one IP.
+It includes incompatible protocol/address cleanup, compatible unwanted removals
+and desired publication, even when public changes only say `replace`.
+
+Both disclosure and the shipped port executor use `plannedSandboxPortUpdates`,
+the same pure native selection/order rules: sorted incompatible selectors first,
+then unwanted compatible bindings, then missing desired IPv4 publications. This
+is not a second planner/executor, cached command runner or authority from public
+summaries/PlanID. Retain/resume projects the original full observed bindings;
+create/recreate starts from empty post-runtime bindings because runtime replacement
+already drops the original exposures. The separately disclosed sandbox effect
+continues to describe that interruption. No new provider read occurs on inspection.
+
+Construction copies change slices and protocol string backing. It refuses invalid,
+duplicate, inconsistent or non-native ordering, unknown protocols, publication
+outside the original desired policy and more than4,096 changes, as well as the
+existing desired-policy bounds. Removal precedes publication. Conservative copied
+bytes join the existing native/daemon budgets; an oversized/underreported capture
+refuses without replacing prior valid admission. Local no-sandbox requires both
+lists empty. JSON stays `{}`; explicit trusted approval sees immutable values only.
+Manager/provider/daemon carry the original snapshot through denied approval,
+partial native error and replay refusal without refresh or restored authority.
+
+These are prospective command selectors, not proof of execution, actual port
+exposure, ownership or fresh user consent. Original observed-binding/lifetime
+admission remains required. Later external drift can still change native effects;
+no reservation, rollback or safe retry is implied. Full readiness/setup and
+note/worktree/branch/registry disclosure, strict public client validation and actual
+fresh approval/outcome binding still precede public startup; restart keeps its
+separate shutdown/partial-failure design. Schema44/`runtime_controls:false` and
+persisted formats remain unchanged.

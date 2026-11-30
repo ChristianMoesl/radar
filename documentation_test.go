@@ -582,3 +582,15 @@ func TestDocumentationOriginalObservedStartupPortBindingAdmission(t *testing.T) 
 		}
 	}
 }
+
+func TestDocumentationOriginalOrderedStartupPortCommands(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original ordered native port command disclosure", "ChangeCount()", "Change(i)", "ALL address bindings", "plannedSandboxPortUpdates", "empty post-runtime bindings", "protocol string backing", "outside the original desired policy", "more than4,096 changes", "Removal precedes publication", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original port command boundary %q", want)
+		}
+	}
+}

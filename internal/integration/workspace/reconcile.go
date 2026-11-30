@@ -1424,30 +1424,58 @@ func reconcileSandboxPortsChecked(ctx context.Context, runner Runner, name strin
 	if err != nil {
 		return 0, 0, err
 	}
-	actual, err := logicalSandboxPorts(bindings)
+	changes, err := plannedSandboxPortUpdates(bindings, desired)
 	if err != nil {
 		return 0, 0, err
 	}
 	client := sbxclient.New(runner)
-	update := func(flag, spec string) error {
+	published, unpublished := 0, 0
+	for _, change := range changes {
 		if check != nil {
 			if err := check(); err != nil {
-				return err
+				return published, unpublished, err
 			}
 		}
-		_, err := client.Run(ctx, "", "ports", name, flag, spec)
-		return sbxCommandError(err)
+		flag := "--unpublish"
+		if change.publish {
+			flag = "--publish"
+		}
+		_, err := client.Run(ctx, "", "ports", name, flag, protocolPortKey(change.port, change.protocol))
+		if err != nil {
+			return published, unpublished, sbxCommandError(err)
+		}
+		if change.publish {
+			published++
+		} else {
+			unpublished++
+		}
 	}
-	published, unpublished := 0, 0
+	return published, unpublished, nil
+}
+
+type sandboxPortUpdate struct {
+	publish  bool
+	port     workspacegroup.SandboxPort
+	protocol string
+}
+
+// Shared original native ordering/selection, with no I/O or execution authority.
+// Both ordinary reconciliation and private startup disclosure use these rules.
+func plannedSandboxPortUpdates(bindings []sandboxPortBinding, desired []workspacegroup.SandboxPort) ([]sandboxPortUpdate, error) {
+	actual, err := logicalSandboxPorts(bindings)
+	if err != nil {
+		return nil, err
+	}
+	var changes []sandboxPortUpdate
 	incompatible := portSet(incompatibleSandboxPorts(bindings))
 	cleaned := map[string]bool{}
-	unpublishSpecs := map[string]bool{}
+	unpublishSpecs := map[string]sandboxPortUpdate{}
 	for _, binding := range bindings {
 		key := portKey(binding.Port)
 		if !incompatible[key] {
 			continue
 		}
-		unpublishSpecs[protocolPortKey(binding.Port, binding.Protocol)] = true
+		unpublishSpecs[protocolPortKey(binding.Port, binding.Protocol)] = sandboxPortUpdate{port: binding.Port, protocol: binding.Protocol}
 		cleaned[key] = true
 	}
 	specs := make([]string, 0, len(unpublishSpecs))
@@ -1456,10 +1484,7 @@ func reconcileSandboxPortsChecked(ctx context.Context, runner Runner, name strin
 	}
 	sort.Strings(specs)
 	for _, spec := range specs {
-		if err := update("--unpublish", spec); err != nil {
-			return published, unpublished, err
-		}
-		unpublished++
+		changes = append(changes, unpublishSpecs[spec])
 	}
 	compatibleActual := make([]workspacegroup.SandboxPort, 0, len(actual))
 	for _, port := range actual {
@@ -1468,18 +1493,12 @@ func reconcileSandboxPortsChecked(ctx context.Context, runner Runner, name strin
 		}
 	}
 	for _, port := range portDifference(compatibleActual, desired) {
-		if err := update("--unpublish", ipv4PortKey(port)); err != nil {
-			return published, unpublished, err
-		}
-		unpublished++
+		changes = append(changes, sandboxPortUpdate{port: port, protocol: "tcp4"})
 	}
 	for _, port := range portDifference(desired, compatibleActual) {
-		if err := update("--publish", ipv4PortKey(port)); err != nil {
-			return published, unpublished, err
-		}
-		published++
+		changes = append(changes, sandboxPortUpdate{publish: true, port: port, protocol: "tcp4"})
 	}
-	return published, unpublished, nil
+	return changes, nil
 }
 
 func desiredReconciledSandboxMounts(ctx context.Context, runner Runner, group workspacegroup.Workspace, plans map[string]WorktreePlan, global []string, additional []workspacegroup.SandboxMount) ([]string, error) {

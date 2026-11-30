@@ -17,7 +17,7 @@ func TestNativeStartPlanMountPreviewOriginalImmutableSnapshot(t *testing.T) {
 	}
 	w.binding, w.plan.binding = reg.Workspace, reg.Workspace
 	w.plan.sandbox = integration.AgentStartSandboxPreview{Name: reg.Workspace.Sandbox, Effect: integration.AgentStartSandboxRecreate}
-	w.plan.ports, _ = integration.NewAgentStartPortPreview(nil)
+	w.plan.ports, _ = integration.NewAgentStartPortPreview(nil, nil)
 	original := []integration.AgentStartMount{{Path: reg.Workspace.Path}, {Path: "/fixture/read-only", ReadOnly: true}}
 	view, err := integration.NewAgentStartMountPreview(original)
 	if err != nil {
@@ -55,7 +55,7 @@ func TestNativeStartPlanMountPreviewRefusesWrongEvidence(t *testing.T) {
 				}
 				w.binding, w.plan.binding = reg.Workspace, reg.Workspace
 				w.plan.sandbox = integration.AgentStartSandboxPreview{Name: reg.Workspace.Sandbox, Effect: integration.AgentStartSandboxRetain}
-				w.plan.ports, _ = integration.NewAgentStartPortPreview(nil)
+				w.plan.ports, _ = integration.NewAgentStartPortPreview(nil, nil)
 			}
 			mounts := []integration.AgentStartMount{{Path: reg.Workspace.Path}}
 			switch kind {
