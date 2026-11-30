@@ -19,15 +19,16 @@ type AgentStartGuard func(context.Context, func() error) error
 // a transport contract, readiness or resource/work outcomes. Capture only admits
 // an existing stopped registration with its original full native workspace plan.
 type AgentStartPreview struct {
-	ID           string
-	Desired      bool
-	Setup        AgentStartSetupPreview
-	Sandbox      AgentStartSandboxPreview
-	Readiness    AgentStartReadinessPreview
-	Note         AgentStartNotePreview
-	Worktrees    AgentStartWorktreePreview
-	Mounts       AgentStartMountPreview
-	DesiredPorts AgentStartPortPreview
+	ID              string
+	Desired         bool
+	Setup           AgentStartSetupPreview
+	Sandbox         AgentStartSandboxPreview
+	Readiness       AgentStartReadinessPreview
+	Note            AgentStartNotePreview
+	SharedDirectory AgentStartSharedDirectoryPreview
+	Worktrees       AgentStartWorktreePreview
+	Mounts          AgentStartMountPreview
+	DesiredPorts    AgentStartPortPreview
 }
 
 // AgentStartObservation is independently read post-attempt native evidence,

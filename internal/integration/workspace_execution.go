@@ -54,13 +54,14 @@ type AgentWorkspaceManager interface {
 // The trusted completion must run synchronously inside native bundle admission.
 type AgentWorkspaceStartPlan interface {
 	Binding() protocol.AgentWorkspaceBinding
-	SetupPreview() AgentStartSetupPreview         // Immutable original facts; no I/O.
-	SandboxPreview() AgentStartSandboxPreview     // Original target/effect; no I/O.
-	ReadinessPreview() AgentStartReadinessPreview // Original optional sandbox argv/directory/timeout; no I/O.
-	NotePreview() AgentStartNotePreview           // Original canonical-note target/identity and retain/attach/create policy; no I/O.
-	WorktreePreview() AgentStartWorktreePreview   // Original ordered addition requests and branch/copy policy; no I/O.
-	MountPreview() AgentStartMountPreview         // Immutable original ordered targets/access; no I/O.
-	PortPreview() AgentStartPortPreview           // Original desired IPv4 localhost policy; no I/O.
+	SetupPreview() AgentStartSetupPreview                     // Immutable original facts; no I/O.
+	SandboxPreview() AgentStartSandboxPreview                 // Original target/effect; no I/O.
+	ReadinessPreview() AgentStartReadinessPreview             // Original optional sandbox argv/directory/timeout; no I/O.
+	NotePreview() AgentStartNotePreview                       // Original canonical-note target/identity and retain/attach/create policy; no I/O.
+	SharedDirectoryPreview() AgentStartSharedDirectoryPreview // Original recorded parent/child and native ensure-private permission policy; no I/O.
+	WorktreePreview() AgentStartWorktreePreview               // Original ordered addition requests and branch/copy policy; no I/O.
+	MountPreview() AgentStartMountPreview                     // Immutable original ordered targets/access; no I/O.
+	PortPreview() AgentStartPortPreview                       // Original desired IPv4 localhost policy; no I/O.
 	ExpiresAt() time.Time
 	RetainedBytes() int
 	Execute(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)

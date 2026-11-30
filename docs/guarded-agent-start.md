@@ -551,8 +551,42 @@ following denial or partial failure. Tests exercise original real note creation,
 attachment and persistence through native retained startup, and partial creation
 when link attachment fails, without invoking a second executor.
 
-This is not note-content/file/link attestation, complete registry/shared-directory
+This is not note-content/file/link attestation, complete registry
 disclosure, actual user consent, verified effects or public startup acceptance.
 Those remaining policies, strict public validation and fresh approval/outcome
 binding still precede public startup; restart requires its separate shutdown and
 partial-failure design. Schema 44/`runtime_controls:false` remains unchanged.
+
+## Original private shared-directory policy
+
+`SharedDirectoryPreview()` retains the original recorded native shared-directory
+target for Manager/provider and explicit trusted approval. Its detached
+`Directory()` value contains `none` or `ensure_private`, the exact parent/child
+paths and fixed `0700` permission requirement. Known none differs from missing;
+an empty recorded target never invents a temporary path. Only a sandbox binding
+may carry ensure-private policy. The production shared-directory identity rule
+validates the canonical recorded path against the exact workspace anchor.
+
+Ensure-private is not a claim that the directory is missing or already safe.
+The native executor may create the parent and workspace child, including when
+reusing a running sandbox. Existing directories must already be private `0700`
+directories, not symlinks; there is no chmod, content repair or removal. A later
+readiness failure can leave both directories created without completing startup.
+Partial effects are not rollback or permission to replay.
+
+Capture projects only original private plan facts, never display change summaries
+or fresh filesystem observations. Inspection performs no new I/O or admission
+renewal. Canonical absolute paths, valid UTF-8/control restrictions and a 4 KiB
+per-path bound are enforced; copied strings join combined workspace/Manager/daemon
+retention budgets. The private snapshot serializes as `{}`; default diagnostics
+gain no private paths. Missing/wrong-anchor/local-effect or underreported evidence
+refuses admission. Tests cover native creation/reuse, permission/symlink/file
+refusal, changed registry policy, partial readiness failure, denied approval and
+no replay. Native executor, full-plan/options/ownership/lifetime safeguards and
+original deadlines are unchanged.
+
+This is original policy, not filesystem/content/permission attestation, complete
+registry disclosure, actual user consent or verified effects. Remaining registry
+policy, strict public validation and fresh approval/outcome binding still precede
+public startup; restart requires separate shutdown/partial-failure design.
+Schema 44/`runtime_controls:false` remains unchanged.

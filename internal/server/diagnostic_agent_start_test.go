@@ -23,6 +23,7 @@ type startAdapterWorkspace struct {
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
 	readiness         integration.AgentStartReadinessPreview
+	sharedDirectory   integration.AgentStartSharedDirectoryPreview
 	note              integration.AgentStartNotePreview
 	worktrees         integration.AgentStartWorktreePreview
 	mounts            integration.AgentStartMountPreview
@@ -39,19 +40,20 @@ func (*startAdapterWorkspace) PrepareAgentWorkspace(context.Context, integration
 }
 func (w *startAdapterWorkspace) PrepareAgentWorkspaceStart(context.Context, integration.AgentWorkspaceRequest) (integration.AgentWorkspaceStartPlan, error) {
 	w.captures++
-	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, readiness: w.readiness, note: w.note, worktrees: w.worktrees, mounts: w.mounts, ports: w.ports}, nil
+	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, readiness: w.readiness, note: w.note, sharedDirectory: w.sharedDirectory, worktrees: w.worktrees, mounts: w.mounts, ports: w.ports}, nil
 }
 
 type startAdapterWorkspacePlan struct {
-	w         *startAdapterWorkspace
-	expires   time.Time
-	setup     integration.AgentStartSetupPreview
-	sandbox   integration.AgentStartSandboxPreview
-	readiness integration.AgentStartReadinessPreview
-	note      integration.AgentStartNotePreview
-	worktrees integration.AgentStartWorktreePreview
-	mounts    integration.AgentStartMountPreview
-	ports     integration.AgentStartPortPreview
+	w               *startAdapterWorkspace
+	expires         time.Time
+	setup           integration.AgentStartSetupPreview
+	sandbox         integration.AgentStartSandboxPreview
+	readiness       integration.AgentStartReadinessPreview
+	sharedDirectory integration.AgentStartSharedDirectoryPreview
+	note            integration.AgentStartNotePreview
+	worktrees       integration.AgentStartWorktreePreview
+	mounts          integration.AgentStartMountPreview
+	ports           integration.AgentStartPortPreview
 }
 
 func (p startAdapterWorkspacePlan) Binding() protocol.AgentWorkspaceBinding          { return p.w.binding }
@@ -63,6 +65,9 @@ func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandbo
 }
 func (p startAdapterWorkspacePlan) ReadinessPreview() integration.AgentStartReadinessPreview {
 	return p.readiness
+}
+func (p startAdapterWorkspacePlan) SharedDirectoryPreview() integration.AgentStartSharedDirectoryPreview {
+	return p.sharedDirectory
 }
 func (p startAdapterWorkspacePlan) NotePreview() integration.AgentStartNotePreview { return p.note }
 func (p startAdapterWorkspacePlan) WorktreePreview() integration.AgentStartWorktreePreview {
@@ -160,6 +165,7 @@ func startAdapterFixture(t *testing.T, target string) (*Server, *manualAdapterSo
 	}
 	w := &startAdapterWorkspace{binding: binding, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}}
 	w.readiness, _ = integration.NewAgentStartReadinessPreview("", "", nil, 0)
+	w.sharedDirectory, _ = integration.NewAgentStartSharedDirectoryPreview(binding.Path, "")
 	w.note, _ = integration.NewAgentStartNotePreview(binding.Path, integration.AgentStartNote{Effect: integration.AgentStartNoteNone})
 	w.worktrees, _ = integration.NewAgentStartWorktreePreview(binding.Path, nil)
 	p := &startAdapterSource{Source: agentsource.NewSource(w)}

@@ -35,6 +35,7 @@ type agentWorkspaceStartCapture struct {
 	sandbox           integration.AgentStartSandboxPreview
 	readiness         integration.AgentStartReadinessPreview
 	note              integration.AgentStartNotePreview
+	sharedDirectory   integration.AgentStartSharedDirectoryPreview
 	worktrees         integration.AgentStartWorktreePreview
 	mounts            integration.AgentStartMountPreview
 	ports             integration.AgentStartPortPreview
@@ -86,6 +87,12 @@ func (p agentWorkspaceStartPlan) NotePreview() integration.AgentStartNotePreview
 		return integration.AgentStartNotePreview{}
 	}
 	return p.capture.note
+}
+func (p agentWorkspaceStartPlan) SharedDirectoryPreview() integration.AgentStartSharedDirectoryPreview {
+	if p.capture == nil {
+		return integration.AgentStartSharedDirectoryPreview{}
+	}
+	return p.capture.sharedDirectory
 }
 func (p agentWorkspaceStartPlan) WorktreePreview() integration.AgentStartWorktreePreview {
 	if p.capture == nil {
@@ -223,13 +230,14 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	c.sandbox = workspaceStartSandboxPreview(c.native.plan)
 	c.readiness = workspaceStartReadinessPreview(c.native.plan)
 	c.note = workspaceStartNotePreview(c.native.plan)
+	c.sharedDirectory = workspaceStartSharedDirectoryPreview(c.native.plan)
 	c.worktrees = workspaceStartWorktreePreview(c.native.plan)
 	c.mounts, err = workspaceStartMountPreview(c.native.plan)
 	if err != nil {
 		return fail()
 	}
 	c.ports, err = workspaceStartPortPreview(c.native.plan)
-	if err != nil || !c.setup.ValidFor(binding) || !c.sandbox.ValidFor(binding) || !c.readiness.ValidFor(binding) || !c.note.ValidFor(binding) || !c.worktrees.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
+	if err != nil || !c.setup.ValidFor(binding) || !c.sandbox.ValidFor(binding) || !c.readiness.ValidFor(binding) || !c.note.ValidFor(binding) || !c.sharedDirectory.ValidFor(binding) || !c.worktrees.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
 		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
@@ -250,7 +258,7 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}
-	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.setup.RetainedBytes() + c.readiness.RetainedBytes() + c.note.RetainedBytes() + c.worktrees.RetainedBytes() + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
+	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.setup.RetainedBytes() + c.readiness.RetainedBytes() + c.note.RetainedBytes() + c.sharedDirectory.RetainedBytes() + c.worktrees.RetainedBytes() + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
 	// Bind the original planner observation, never adopt a newer lifetime at
 	// the reusable sandbox name after metadata/configuration reads.
 	if !workspaceStartPortsCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {

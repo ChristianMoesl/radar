@@ -18,23 +18,24 @@ import (
 // graph. No native cache, executable client selector or public control is added.
 type StartPlan struct{ capture *startCapture }
 type startCapture struct {
-	mu          sync.Mutex
-	consumed    bool
-	manager     *Manager
-	guard       integration.AgentStartGuard
-	expires     time.Time
-	files       stopFiles
-	reg         Registration
-	workspace   integration.AgentWorkspaceStartPlan
-	setup       integration.AgentStartSetupPreview
-	sandbox     integration.AgentStartSandboxPreview
-	readiness   integration.AgentStartReadinessPreview
-	note        integration.AgentStartNotePreview
-	worktrees   integration.AgentStartWorktreePreview
-	mounts      integration.AgentStartMountPreview
-	ports       integration.AgentStartPortPreview
-	bytes       int
-	observation integration.AgentStartObservation
+	mu              sync.Mutex
+	consumed        bool
+	manager         *Manager
+	guard           integration.AgentStartGuard
+	expires         time.Time
+	files           stopFiles
+	reg             Registration
+	workspace       integration.AgentWorkspaceStartPlan
+	setup           integration.AgentStartSetupPreview
+	sandbox         integration.AgentStartSandboxPreview
+	readiness       integration.AgentStartReadinessPreview
+	note            integration.AgentStartNotePreview
+	sharedDirectory integration.AgentStartSharedDirectoryPreview
+	worktrees       integration.AgentStartWorktreePreview
+	mounts          integration.AgentStartMountPreview
+	ports           integration.AgentStartPortPreview
+	bytes           int
+	observation     integration.AgentStartObservation
 }
 
 const startPlanRetainedLimit = 16 * 1024 * 1024
@@ -46,7 +47,7 @@ func (p StartPlan) Preview() integration.AgentStartPreview {
 	if p.capture == nil {
 		return integration.AgentStartPreview{}
 	}
-	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Readiness: p.capture.readiness, Note: p.capture.note, Worktrees: p.capture.worktrees, Mounts: p.capture.mounts, DesiredPorts: p.capture.ports}
+	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Readiness: p.capture.readiness, Note: p.capture.note, SharedDirectory: p.capture.sharedDirectory, Worktrees: p.capture.worktrees, Mounts: p.capture.mounts, DesiredPorts: p.capture.ports}
 }
 func (p StartPlan) ExpiresAt() time.Time {
 	if p.capture == nil {
@@ -101,17 +102,19 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	sandbox := native.SandboxPreview()
 	readiness := native.ReadinessPreview()
 	note := native.NotePreview()
+	sharedDirectory := native.SharedDirectoryPreview()
 	worktrees := native.WorktreePreview()
 	mounts := native.MountPreview()
 	ports := native.PortPreview()
 	overhead := stopCaptureBytes(reg, files)
-	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !readiness.ValidFor(reg.Workspace) || !note.ValidFor(reg.Workspace) || !worktrees.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+readiness.RetainedBytes()+note.RetainedBytes()+worktrees.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
+	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !readiness.ValidFor(reg.Workspace) || !note.ValidFor(reg.Workspace) || !sharedDirectory.ValidFor(reg.Workspace) || !worktrees.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+readiness.RetainedBytes()+note.RetainedBytes()+sharedDirectory.RetainedBytes()+worktrees.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}
 	if expiry.Before(c.expires) {
 		c.expires = expiry
 	}
 	c.workspace, c.bytes, c.setup, c.sandbox, c.readiness, c.note, c.worktrees, c.mounts, c.ports = native, overhead+bytes, setup, sandbox, readiness, note, worktrees, mounts, ports
+	c.sharedDirectory = sharedDirectory
 	return StartPlan{capture: c}, nil
 }
 

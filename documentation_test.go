@@ -642,3 +642,15 @@ func TestDocumentationOriginalAgentStartupNote(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupSharedDirectory(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original private shared-directory policy", "SharedDirectoryPreview()", "Directory()", "ensure_private", "Known none differs from missing", "never invents a temporary path", "no chmod", "readiness failure can leave both directories", "combined workspace/Manager/daemon", "changed registry policy", "no replay", "not filesystem/content/permission attestation", "Remaining registry", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original shared-directory boundary %q", want)
+		}
+	}
+}
