@@ -81,7 +81,8 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				}
 				return
 			}
-			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}}) || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
+			noReadiness, _ := integration.NewAgentStartReadinessPreview("", "", nil, 0)
+			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness}) || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
 				t.Fatal("bad/effectful source capture", err)
 			}
 			raw, _ := json.Marshal(plan)

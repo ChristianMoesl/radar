@@ -23,6 +23,7 @@ type AgentStartPreview struct {
 	Desired      bool
 	Setup        AgentStartSetupPreview
 	Sandbox      AgentStartSandboxPreview
+	Readiness    AgentStartReadinessPreview
 	Mounts       AgentStartMountPreview
 	DesiredPorts AgentStartPortPreview
 }

@@ -606,3 +606,15 @@ func TestDocumentationOriginalExactStartupSetupCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupReadiness(t *testing.T) {
+	document, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original exact sandbox readiness invocation", "ReadinessPreview()", "exact ordered argv", "60-second timeout", "without host shell evaluation", "Known no command differs from missing", "string backing", "Arg(i)", "4,096 arguments", "combined native/Manager/daemon", "without replacing an existing valid daemon plan", "Inspection performs no I/O", "cooperative15-second", "not a\nreadiness observation", "runtime_controls:false"} {
+		if !strings.Contains(document.Content, want) {
+			t.Errorf("missing private readiness boundary %q", want)
+		}
+	}
+}

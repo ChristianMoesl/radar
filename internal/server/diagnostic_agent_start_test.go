@@ -22,6 +22,7 @@ type startAdapterWorkspace struct {
 	binding           protocol.AgentWorkspaceBinding
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
+	readiness         integration.AgentStartReadinessPreview
 	mounts            integration.AgentStartMountPreview
 	ports             integration.AgentStartPortPreview
 	captures, effects int
@@ -36,16 +37,17 @@ func (*startAdapterWorkspace) PrepareAgentWorkspace(context.Context, integration
 }
 func (w *startAdapterWorkspace) PrepareAgentWorkspaceStart(context.Context, integration.AgentWorkspaceRequest) (integration.AgentWorkspaceStartPlan, error) {
 	w.captures++
-	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, mounts: w.mounts, ports: w.ports}, nil
+	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, readiness: w.readiness, mounts: w.mounts, ports: w.ports}, nil
 }
 
 type startAdapterWorkspacePlan struct {
-	w       *startAdapterWorkspace
-	expires time.Time
-	setup   integration.AgentStartSetupPreview
-	sandbox integration.AgentStartSandboxPreview
-	mounts  integration.AgentStartMountPreview
-	ports   integration.AgentStartPortPreview
+	w         *startAdapterWorkspace
+	expires   time.Time
+	setup     integration.AgentStartSetupPreview
+	sandbox   integration.AgentStartSandboxPreview
+	readiness integration.AgentStartReadinessPreview
+	mounts    integration.AgentStartMountPreview
+	ports     integration.AgentStartPortPreview
 }
 
 func (p startAdapterWorkspacePlan) Binding() protocol.AgentWorkspaceBinding          { return p.w.binding }
@@ -54,6 +56,9 @@ func (p startAdapterWorkspacePlan) RetainedBytes() int                          
 func (p startAdapterWorkspacePlan) SetupPreview() integration.AgentStartSetupPreview { return p.setup }
 func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandboxPreview {
 	return p.sandbox
+}
+func (p startAdapterWorkspacePlan) ReadinessPreview() integration.AgentStartReadinessPreview {
+	return p.readiness
 }
 func (p startAdapterWorkspacePlan) MountPreview() integration.AgentStartMountPreview { return p.mounts }
 func (p startAdapterWorkspacePlan) PortPreview() integration.AgentStartPortPreview   { return p.ports }
@@ -146,6 +151,7 @@ func startAdapterFixture(t *testing.T, target string) (*Server, *manualAdapterSo
 		}
 	}
 	w := &startAdapterWorkspace{binding: binding, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}}
+	w.readiness, _ = integration.NewAgentStartReadinessPreview("", "", nil, 0)
 	p := &startAdapterSource{Source: agentsource.NewSource(w)}
 	s.integrations = integration.NewRegistry(groups, p)
 	q.Operation = "agent_start"

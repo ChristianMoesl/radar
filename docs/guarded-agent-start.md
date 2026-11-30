@@ -203,9 +203,10 @@ receives the exact original command content. It is still untrusted repository
 content, never permission to expand the caller's authority or expose secrets.
 
 This is disclosure, not executable/script or environment attestation, evidence
-that setup ran or finished, or complete exact-target consent. Readiness commands,
-note/worktree/branch/registry effects, strict public validation and actual fresh
-user approval/outcome binding still need completion before public startup.
+that setup ran or finished, or complete exact-target consent. Readiness commands
+are disclosed below. Remaining note/worktree/branch/registry effects, strict public
+validation and actual fresh user approval/outcome binding still need completion
+before public startup.
 Original policy guards and per-command native execution remain unchanged; earlier
 partial effects imply no rollback, safe retry or restored one-use admission.
 There is no new executor, cache, schema or persisted format in this increment.
@@ -431,8 +432,43 @@ partial native error and replay refusal without refresh or restored authority.
 These are prospective command selectors, not proof of execution, actual port
 exposure, ownership or fresh user consent. Original observed-binding/lifetime
 admission remains required. Later external drift can still change native effects;
-no reservation, rollback or safe retry is implied. Full readiness/setup and
-note/worktree/branch/registry disclosure, strict public client validation and actual
-fresh approval/outcome binding still precede public startup; restart keeps its
+no reservation, rollback or safe retry is implied. Exact readiness/setup snapshots
+do not complete note/worktree/branch/registry disclosure, strict public client validation or actual
+fresh approval/outcome binding; these still precede public startup. Restart keeps its
 separate shutdown/partial-failure design. Schema44/`runtime_controls:false` and
 persisted formats remain unchanged.
+
+
+## Original exact sandbox readiness invocation
+
+`ReadinessPreview()` retains the original optional sandbox readiness invocation,
+including exact ordered argv, sandbox target, execution directory and native
+60-second timeout. The existing executor uses `sbx exec --workdir Path Sandbox`
+followed by those arguments, without host shell evaluation. Empty arguments,
+whitespace and repetitions are preserved. Known no command differs from missing
+readiness evidence, for both local workspaces and unconfigured sandboxes.
+
+The immutable private snapshot copies the slice and string backing. `Count()` and
+`Arg(i)` provide indexed inspection without a writable slice. Invalid UTF-8,
+blank executables, NUL/unsafe controls, unsafe or mismatched targets/directories,
+more than4,096 arguments, arguments larger than64 KiB and total lexical payload
+above1 MiB refuse private admission. These bounds do not change ordinary native
+readiness configuration or persisted formats. Public JSON contains none of the
+command, target or directory; the snapshot serializes as `{}`.
+
+The Manager/provider and private daemon trusted approval view retain this same
+original snapshot. Conservative copied bytes join combined native/Manager/daemon
+retention budgets; missing, tampered, underreported or overbudget evidence refuses
+without replacing an existing valid daemon plan. Inspection performs no I/O or
+refresh after refusal, expiry or partial effects. Full original private plan and
+option/registration admission remain authoritative; no new executor is added.
+
+The 60-second native cap is shortened by the original startup/caller deadline
+and its cooperative15-second execution cap; approval cannot extend either.
+Readiness failure withholds startup completion, retains possible runtime effects
+and never restores one-use admission. This discloses prospective policy, not a
+readiness observation, completed effects, executable/script or environment
+attestation, user consent or safe retry. Remaining note/worktree/branch/registry
+effects, strict public client validation and actual fresh approval/outcome binding
+are still required before public startup. Restart needs its separate shutdown and
+partial-failure design. Schema44 and `runtime_controls:false` are unchanged.

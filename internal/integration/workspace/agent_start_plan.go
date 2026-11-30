@@ -33,6 +33,7 @@ type agentWorkspaceStartCapture struct {
 	binding           protocol.AgentWorkspaceBinding
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
+	readiness         integration.AgentStartReadinessPreview
 	mounts            integration.AgentStartMountPreview
 	ports             integration.AgentStartPortPreview
 	rootPath, dirPath string
@@ -71,6 +72,12 @@ func (p agentWorkspaceStartPlan) SandboxPreview() integration.AgentStartSandboxP
 		return integration.AgentStartSandboxPreview{}
 	}
 	return p.capture.sandbox
+}
+func (p agentWorkspaceStartPlan) ReadinessPreview() integration.AgentStartReadinessPreview {
+	if p.capture == nil {
+		return integration.AgentStartReadinessPreview{}
+	}
+	return p.capture.readiness
 }
 func (p agentWorkspaceStartPlan) MountPreview() integration.AgentStartMountPreview {
 	if p.capture == nil {
@@ -200,12 +207,13 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	}
 	c.setup = workspaceStartSetupPreview(c.native.plan)
 	c.sandbox = workspaceStartSandboxPreview(c.native.plan)
+	c.readiness = workspaceStartReadinessPreview(c.native.plan)
 	c.mounts, err = workspaceStartMountPreview(c.native.plan)
 	if err != nil {
 		return fail()
 	}
 	c.ports, err = workspaceStartPortPreview(c.native.plan)
-	if err != nil || !c.setup.ValidFor(binding) || !c.sandbox.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
+	if err != nil || !c.setup.ValidFor(binding) || !c.sandbox.ValidFor(binding) || !c.readiness.ValidFor(binding) || !c.mounts.ValidFor(binding) || !c.ports.ValidFor(binding) {
 		return fail()
 	}
 	// Full data-only private plan/request accounting includes fields deliberately
@@ -226,7 +234,7 @@ func captureAgentWorkspaceStart(ctx context.Context, runner Runner, load func() 
 	if err != nil || len(evidence) > agentWorkspaceStartLimit {
 		return fail()
 	}
-	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.setup.RetainedBytes() + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
+	c.bytes = 64*1024 + 4*(len(evidence)+len(data)) + c.setup.RetainedBytes() + c.readiness.RetainedBytes() + c.mounts.RetainedBytes() + c.ports.RetainedBytes()
 	// Bind the original planner observation, never adopt a newer lifetime at
 	// the reusable sandbox name after metadata/configuration reads.
 	if !workspaceStartPortsCurrent(ctx, runner, c.native.plan) || !c.current(ctx) {

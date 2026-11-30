@@ -28,6 +28,7 @@ type startCapture struct {
 	workspace   integration.AgentWorkspaceStartPlan
 	setup       integration.AgentStartSetupPreview
 	sandbox     integration.AgentStartSandboxPreview
+	readiness   integration.AgentStartReadinessPreview
 	mounts      integration.AgentStartMountPreview
 	ports       integration.AgentStartPortPreview
 	bytes       int
@@ -43,7 +44,7 @@ func (p StartPlan) Preview() integration.AgentStartPreview {
 	if p.capture == nil {
 		return integration.AgentStartPreview{}
 	}
-	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Mounts: p.capture.mounts, DesiredPorts: p.capture.ports}
+	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Readiness: p.capture.readiness, Mounts: p.capture.mounts, DesiredPorts: p.capture.ports}
 }
 func (p StartPlan) ExpiresAt() time.Time {
 	if p.capture == nil {
@@ -96,16 +97,17 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	expiry, bytes := native.ExpiresAt(), native.RetainedBytes()
 	setup := native.SetupPreview()
 	sandbox := native.SandboxPreview()
+	readiness := native.ReadinessPreview()
 	mounts := native.MountPreview()
 	ports := native.PortPreview()
 	overhead := stopCaptureBytes(reg, files)
-	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
+	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !readiness.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+readiness.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}
 	if expiry.Before(c.expires) {
 		c.expires = expiry
 	}
-	c.workspace, c.bytes, c.setup, c.sandbox, c.mounts, c.ports = native, overhead+bytes, setup, sandbox, mounts, ports
+	c.workspace, c.bytes, c.setup, c.sandbox, c.readiness, c.mounts, c.ports = native, overhead+bytes, setup, sandbox, readiness, mounts, ports
 	return StartPlan{capture: c}, nil
 }
 
