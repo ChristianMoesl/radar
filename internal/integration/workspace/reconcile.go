@@ -641,6 +641,10 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 			return result, err
 		}
 	}
+	updateRegistry, err := workspacePlanRegistryUpdater(ctx, plan)
+	if err != nil {
+		return result, err
+	}
 	if !plan.prepareOnly && plan.group.SessionName != "" {
 		if _, err := session.probe(ctx, runner, plan.group.Path); err != nil {
 			return result, err
@@ -682,7 +686,7 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 			logReconciliationFailure(logger, plan.WorkspaceID, "note", result, attachErr)
 			return result, attachErr
 		}
-		if persistErr := persistAddedNote(plan.root, plan.WorkspaceID, plan.group.NotePath, plan.group.NoteLinkingKey); persistErr != nil {
+		if persistErr := persistAddedNote(updateRegistry, plan.WorkspaceID, plan.group.NotePath, plan.group.NoteLinkingKey); persistErr != nil {
 			removeManagedNoteLink(plan.group.Path)
 			logReconciliationFailure(logger, plan.WorkspaceID, "registry", result, persistErr)
 			return result, persistErr
@@ -702,7 +706,7 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 			return result, fmt.Errorf("created worktree %s is missing from planned workspace members", addition.plan.Path)
 		}
 		result.WorktreesAdded++
-		if persistErr := persistAddedMember(plan.root, plan.WorkspaceID, plan.group.Members[memberIndex]); persistErr != nil {
+		if persistErr := persistAddedMember(updateRegistry, plan.WorkspaceID, plan.group.Members[memberIndex]); persistErr != nil {
 			logReconciliationFailure(logger, plan.WorkspaceID, "registry", result, persistErr)
 			return result, persistErr
 		}
@@ -713,7 +717,7 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 			return result, removeErr
 		}
 		result.WorktreesRemoved++
-		if persistErr := persistRemovedMember(plan.root, plan.WorkspaceID, removal.member.Path); persistErr != nil {
+		if persistErr := persistRemovedMember(updateRegistry, plan.WorkspaceID, removal.member.Path); persistErr != nil {
 			logReconciliationFailure(logger, plan.WorkspaceID, "registry", result, persistErr)
 			return result, persistErr
 		}
@@ -723,7 +727,7 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 		logger.Info("workspace reconciliation worktrees completed", "workspace_id", plan.WorkspaceID,
 			"worktrees_added", result.WorktreesAdded, "worktrees_removed", result.WorktreesRemoved)
 	}
-	if err := workspacegroup.Update(plan.root, func(registry *workspacegroup.Registry) error {
+	if err := updateRegistry(func(registry *workspacegroup.Registry) error {
 		workspacegroup.Put(registry, plan.group)
 		return nil
 	}); err != nil {
@@ -882,7 +886,7 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 		}
 		plan.group.Members[memberIndex].SetupScheduled = true
 	}
-	if err := workspacegroup.Update(plan.root, func(registry *workspacegroup.Registry) error {
+	if err := updateRegistry(func(registry *workspacegroup.Registry) error {
 		workspacegroup.Put(registry, plan.group)
 		return nil
 	}); err != nil {
@@ -916,8 +920,8 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 	return result, nil
 }
 
-func persistAddedNote(root, workspaceID, notePath, linkingKey string) error {
-	return workspacegroup.Update(root, func(registry *workspacegroup.Registry) error {
+func persistAddedNote(update workspaceRegistryUpdate, workspaceID, notePath, linkingKey string) error {
+	return update(func(registry *workspacegroup.Registry) error {
 		group, found := workspacegroup.FindByID(*registry, workspaceID)
 		if !found {
 			return fmt.Errorf("workspace %s disappeared while attaching its note", workspaceID)
@@ -929,8 +933,8 @@ func persistAddedNote(root, workspaceID, notePath, linkingKey string) error {
 	})
 }
 
-func persistAddedMember(root, workspaceID string, member workspacegroup.Member) error {
-	return workspacegroup.Update(root, func(registry *workspacegroup.Registry) error {
+func persistAddedMember(update workspaceRegistryUpdate, workspaceID string, member workspacegroup.Member) error {
+	return update(func(registry *workspacegroup.Registry) error {
 		group, found := workspacegroup.FindByID(*registry, workspaceID)
 		if !found {
 			return fmt.Errorf("workspace %s disappeared while applying worktree addition", workspaceID)
@@ -943,8 +947,8 @@ func persistAddedMember(root, workspaceID string, member workspacegroup.Member) 
 	})
 }
 
-func persistRemovedMember(root, workspaceID, memberPath string) error {
-	return workspacegroup.Update(root, func(registry *workspacegroup.Registry) error {
+func persistRemovedMember(update workspaceRegistryUpdate, workspaceID, memberPath string) error {
+	return update(func(registry *workspacegroup.Registry) error {
 		group, found := workspacegroup.FindByID(*registry, workspaceID)
 		if !found {
 			return fmt.Errorf("workspace %s disappeared while applying worktree removal", workspaceID)

@@ -654,3 +654,15 @@ func TestDocumentationOriginalAgentStartupSharedDirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationRetainedAgentStartupRegistryCheckpoints(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Retained startup registry checkpoints", "same native registry", "only a successfully persisted own write advances", "concurrently removed registration", "Independent registrations remain editable", "Failed saves", "Ordinary reconciliation keeps its existing writer", "not continuously", "registry-content", "No transport, capability/schema or persisted", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing retained registry checkpoint boundary %q", want)
+		}
+	}
+}

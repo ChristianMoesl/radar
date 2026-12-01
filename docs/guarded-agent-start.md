@@ -590,3 +590,32 @@ registry disclosure, actual user consent or verified effects. Remaining registry
 policy, strict public validation and fresh approval/outcome binding still precede
 public startup; restart requires separate shutdown/partial-failure design.
 Schema 44/`runtime_controls:false` remains unchanged.
+
+## Retained startup registry checkpoints
+
+Retained native preparation conditionally persists an added note association,
+then each successful worktree addition, then the desired full registration before
+runtime reconciliation, and finally the full registration with setup markers.
+Each is a separate native write, not one transaction. A later failure may leave
+earlier resource and registry effects; it never completes startup or restores
+the consumed plan for replay.
+
+For retained startup only, each checkpoint compares the complete expected target
+registration and performs its existing mutation under the same native registry
+update lock. The initial expectation is a detached, normalized original record;
+only a successfully persisted own write advances it. This prevents a final
+full-record write from overwriting setup/runtime-time target edits or recreating
+a concurrently removed registration. Note/member checkpoints also refuse target
+drift. Independent registrations remain editable and preserved. Failed saves do
+not adopt unpersisted progress; cancellation/absolute expiry refuses admission.
+Ordinary reconciliation keeps its existing writer and behavior.
+
+Tests reproduce the former overwrite with real native setup, then verify changed
+session/member/removal preservation, runtime/note checkpoint conflicts, successful
+own progress, failed-save accounting, cancellation and no replay. Checks occur at
+registry checkpoints, not continuously between all resource effects. This is not
+a filesystem reservation, restored-change detector, rollback, registry-content
+approval disclosure or independent resource outcome. Remaining complete registry
+policy disclosure, strict public validation and actual fresh approval/outcome
+binding still precede public startup. No transport, capability/schema or persisted
+format changes; `runtime_controls:false` remains unchanged.
