@@ -730,3 +730,41 @@ approval remain necessary. Finite replies validate their representable identity
 fields; they do not echo private request paths or independently prove which path
 a peer resolved. No filesystem reads, new planner/executor, consent authority,
 public daemon/CLI/Pi startup routing, schema or persisted-format change is added.
+
+## Original preview binding at the client apply boundary
+
+Generic maintenance/RPC startup apply now refuses before socket I/O: a PlanID
+alone is insufficient. `ApplyDiagnosticAgentStart` is the single typed client
+apply path. It requires the complete original valid unexpired preview matching
+the exact canonical request and plan, not an apply result or a freshly fabricated
+digest-only disclosure. This is finite response binding, not native authority,
+private effect disclosure or fresh user consent. Public daemon/CLI/Pi startup
+remains unsupported; the helper does not enable a dispatcher or approval UI.
+
+Before sending, it validates the original preview and copies its limitations.
+The socket deadline cannot extend the original expiry, even for an omitted or
+negative caller timeout, and an expired preview never authorizes a write. The
+normal bounded complete-shape decoder and exact-request checks still run first.
+Apply then requires every immutable capture field to equal that original preview:
+record and task identities, agent, scope, workspace identities, evidence, plan,
+exact expiry, revision, desired/running-before and limitations. A numeric task
+selector cannot excuse a different record; a record selector cannot excuse a
+different task. Only finite mode, dispatch, handler, operation, refresh-pending and
+independent-observation fields may change, and their existing contract still
+applies. Comparing a late reply does not refresh or re-admit an expired preview.
+
+Handler failure/cancellation and independently read registration/listener facts
+remain separate; unknown observations never become success. Refusal errors stay
+sanitized. Changed capture, partial writes, missing replies and timeouts withhold
+success and warn against replay. There is no reconnect, replan, fallback or
+automatic retry. Native one-use admission remains the only execution authority;
+this client helper is not another cache or retained native plan.
+
+The finite original does not carry private request paths or complete setup,
+mount, note, registry or other effect policy. Equality is not registered-path,
+peer identity or resource-outcome attestation, nor proof that a caller retained
+an authentic preview or obtained fresh approval. The complete private admission,
+actual fresh exact-target effect consent and independently grounded resource
+outcomes still precede public startup. Restart still needs separate shutdown and
+partial-failure design. Native executors, schema44/`runtime_controls:false` and
+persisted formats are unchanged.

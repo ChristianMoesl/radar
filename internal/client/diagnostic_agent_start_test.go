@@ -116,6 +116,12 @@ func TestDiagnosticAgentStartClientExactRequestAndLostReplyNoReplay(t *testing.T
 	for _, kind := range []string{"valid", "apply_valid", "apply_plan", "parent", "agent", "scope", "mode", "lost_reply"} {
 		t.Run(kind, func(t *testing.T) {
 			q := protocol.DiagnosticMaintenanceRequest{Schema: protocol.DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", ParentID: "record", AgentID: "worker", Workspace: "/registered/origin", FeedbackWorkspace: "/registered/feedback"}
+			previewRaw := agentStartWireFixture()
+			var preview protocol.Response
+			if err := json.Unmarshal(previewRaw, &preview); err != nil {
+				t.Fatal(err)
+			}
+			original := *preview.DiagnosticAgentStart
 			switch kind {
 			case "parent":
 				q.ParentID = "other"
@@ -125,9 +131,6 @@ func TestDiagnosticAgentStartClientExactRequestAndLostReplyNoReplay(t *testing.T
 				q.Scope, q.Workspace = "feedback", q.FeedbackWorkspace
 			case "mode", "lost_reply", "apply_valid", "apply_plan":
 				q.Mode, q.PlanID = "apply", strings.Repeat("a", 64)
-			}
-			if kind == "apply_plan" {
-				q.PlanID = strings.Repeat("b", 64)
 			}
 			dir, err := os.MkdirTemp("", "asc-")
 			if err != nil {
@@ -160,7 +163,7 @@ func TestDiagnosticAgentStartClientExactRequestAndLostReplyNoReplay(t *testing.T
 					return
 				}
 				if kind != "lost_reply" {
-					raw := agentStartWireFixture()
+					raw := previewRaw
 					if kind == "apply_valid" || kind == "apply_plan" {
 						var reply protocol.Response
 						if err = json.Unmarshal(raw, &reply); err != nil {
@@ -169,6 +172,9 @@ func TestDiagnosticAgentStartClientExactRequestAndLostReplyNoReplay(t *testing.T
 						}
 						v := reply.DiagnosticAgentStart
 						v.Mode, v.OperationID, v.DispatchEvidence, v.ResourceRefreshPending, v.Outcome = "apply", "operation", "native_start_callback_entered_not_process_outcome", true, "native_handler_returned_unverified"
+						if kind == "apply_plan" {
+							v.PlanID = strings.Repeat("b", 64)
+						}
 						raw, err = json.Marshal(reply)
 						if err != nil {
 							done <- err
@@ -179,7 +185,12 @@ func TestDiagnosticAgentStartClientExactRequestAndLostReplyNoReplay(t *testing.T
 				}
 				done <- err
 			}()
-			v, err := MaintainDiagnostics(path, q, time.Second)
+			var v protocol.Response
+			if q.Mode == "apply" {
+				v, err = ApplyDiagnosticAgentStart(path, q, original, time.Second)
+			} else {
+				v, err = MaintainDiagnostics(path, q, time.Second)
+			}
 			if e := <-done; e != nil {
 				t.Fatal(e)
 			}

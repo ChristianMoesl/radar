@@ -69,11 +69,37 @@ func CallRequest(socketPath string, req protocol.Request) (protocol.Response, er
 }
 
 func callRequest(socketPath string, req protocol.Request, timeout time.Duration) (protocol.Response, error) {
+	return callRequestWithAgentStartPreview(socketPath, req, timeout, nil)
+}
+
+func callRequestWithAgentStartPreview(socketPath string, req protocol.Request, timeout time.Duration, original *protocol.DiagnosticAgentStart) (protocol.Response, error) {
 	agentStart := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_start"
 	if agentStart && (req != (protocol.Request{Method: "diagnostics-maintenance", Maintenance: req.Maintenance}) || !protocol.ValidDiagnosticAgentStartRequest(*req.Maintenance)) {
 		return protocol.Response{}, errors.New("exact canonical startup request required; no request sent")
 	}
+	var startupExpiry time.Time
+	if agentStart && req.Maintenance.Mode == "apply" {
+		previewRequest := *req.Maintenance
+		previewRequest.Mode, previewRequest.PlanID = "preview", ""
+		if original == nil || original.PlanID != req.Maintenance.PlanID || !protocol.ValidDiagnosticAgentStart(*original, previewRequest) {
+			return protocol.Response{}, errors.New("original valid unexpired startup preview required; no request sent")
+		}
+		retained := *original
+		retained.Limitations = append([]string(nil), original.Limitations...)
+		original = &retained
+		startupExpiry, _ = time.Parse(time.RFC3339Nano, original.ExpiresAt)
+		remaining := time.Until(startupExpiry)
+		if remaining <= 0 {
+			return protocol.Response{}, errors.New("original startup preview expired; no request sent")
+		}
+		if timeout <= 0 || timeout > remaining {
+			timeout = remaining
+		}
+	}
 	deadline := time.Now().Add(timeout)
+	if !startupExpiry.IsZero() && startupExpiry.Before(deadline) {
+		deadline = startupExpiry
+	}
 	dialTimeout := 500 * time.Millisecond
 	if timeout > 0 {
 		dialTimeout = min(dialTimeout, timeout)
@@ -89,7 +115,13 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 		}
 	}
 
+	if !startupExpiry.IsZero() && !time.Now().Before(startupExpiry) {
+		return protocol.Response{}, errors.New("original startup preview expired; no request sent")
+	}
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
+		if !startupExpiry.IsZero() {
+			return protocol.Response{}, errors.New("native agent-start request write failed; outcome may be partial or unknown, do not replay")
+		}
 		return protocol.Response{}, err
 	}
 
@@ -105,6 +137,9 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 	}
 	line, err := bufio.NewReader(reader).ReadBytes('\n')
 	if err != nil {
+		if !startupExpiry.IsZero() {
+			return protocol.Response{}, errors.New("native agent-start reply unavailable; outcome may be partial or unknown, do not replay")
+		}
 		return protocol.Response{}, err
 	}
 
@@ -112,6 +147,9 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 		response, err := decodeDiagnosticAgentStart(line)
 		if err == nil && response.OK && (response.DiagnosticAgentStart == nil || !protocol.ValidDiagnosticAgentStart(*response.DiagnosticAgentStart, *req.Maintenance)) {
 			return protocol.Response{}, errors.New("native agent-start response does not match exact request; outcome may be partial or unknown, do not replay")
+		}
+		if err == nil && response.OK && original != nil && !sameDiagnosticAgentStartCapture(*response.DiagnosticAgentStart, *original) {
+			return protocol.Response{}, errors.New("native agent-start response does not match original preview; outcome may be partial or unknown, do not replay")
 		}
 		return response, err
 	}

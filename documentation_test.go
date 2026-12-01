@@ -702,3 +702,15 @@ func TestDocumentationCanonicalAgentStartupRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupPreviewBinding(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original preview binding at the client apply boundary", "ApplyDiagnosticAgentStart", "before socket I/O", "complete original valid unexpired preview", "socket deadline cannot extend the original expiry", "every immutable capture field", "numeric task", "record selector", "Comparing a late reply does not refresh", "Handler failure/cancellation", "warn against replay", "no reconnect, replan, fallback", "not another cache", "not registered-path", "actual fresh exact-target effect consent", "persisted formats are unchanged"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original startup preview binding boundary %q", want)
+		}
+	}
+}
