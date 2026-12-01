@@ -23,6 +23,7 @@ type startAdapterWorkspace struct {
 	setup             integration.AgentStartSetupPreview
 	sandbox           integration.AgentStartSandboxPreview
 	readiness         integration.AgentStartReadinessPreview
+	registry          integration.AgentStartRegistryPreview
 	sharedDirectory   integration.AgentStartSharedDirectoryPreview
 	note              integration.AgentStartNotePreview
 	worktrees         integration.AgentStartWorktreePreview
@@ -40,7 +41,7 @@ func (*startAdapterWorkspace) PrepareAgentWorkspace(context.Context, integration
 }
 func (w *startAdapterWorkspace) PrepareAgentWorkspaceStart(context.Context, integration.AgentWorkspaceRequest) (integration.AgentWorkspaceStartPlan, error) {
 	w.captures++
-	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, readiness: w.readiness, note: w.note, sharedDirectory: w.sharedDirectory, worktrees: w.worktrees, mounts: w.mounts, ports: w.ports}, nil
+	return startAdapterWorkspacePlan{w: w, expires: time.Now().Add(30 * time.Second), setup: w.setup, sandbox: w.sandbox, readiness: w.readiness, note: w.note, sharedDirectory: w.sharedDirectory, registry: w.registry, worktrees: w.worktrees, mounts: w.mounts, ports: w.ports}, nil
 }
 
 type startAdapterWorkspacePlan struct {
@@ -49,6 +50,7 @@ type startAdapterWorkspacePlan struct {
 	setup           integration.AgentStartSetupPreview
 	sandbox         integration.AgentStartSandboxPreview
 	readiness       integration.AgentStartReadinessPreview
+	registry        integration.AgentStartRegistryPreview
 	sharedDirectory integration.AgentStartSharedDirectoryPreview
 	note            integration.AgentStartNotePreview
 	worktrees       integration.AgentStartWorktreePreview
@@ -65,6 +67,9 @@ func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandbo
 }
 func (p startAdapterWorkspacePlan) ReadinessPreview() integration.AgentStartReadinessPreview {
 	return p.readiness
+}
+func (p startAdapterWorkspacePlan) RegistryPreview() integration.AgentStartRegistryPreview {
+	return p.registry
 }
 func (p startAdapterWorkspacePlan) SharedDirectoryPreview() integration.AgentStartSharedDirectoryPreview {
 	return p.sharedDirectory
@@ -166,6 +171,7 @@ func startAdapterFixture(t *testing.T, target string) (*Server, *manualAdapterSo
 	w := &startAdapterWorkspace{binding: binding, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}}
 	w.readiness, _ = integration.NewAgentStartReadinessPreview("", "", nil, 0)
 	w.sharedDirectory, _ = integration.NewAgentStartSharedDirectoryPreview(binding.Path, "")
+	w.registry = startAdapterRegistryFixture(t, binding)
 	w.note, _ = integration.NewAgentStartNotePreview(binding.Path, integration.AgentStartNote{Effect: integration.AgentStartNoteNone})
 	w.worktrees, _ = integration.NewAgentStartWorktreePreview(binding.Path, nil)
 	p := &startAdapterSource{Source: agentsource.NewSource(w)}

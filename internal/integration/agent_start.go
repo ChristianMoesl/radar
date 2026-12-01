@@ -25,6 +25,7 @@ type AgentStartPreview struct {
 	Sandbox         AgentStartSandboxPreview
 	Readiness       AgentStartReadinessPreview
 	Note            AgentStartNotePreview
+	Registry        AgentStartRegistryPreview
 	SharedDirectory AgentStartSharedDirectoryPreview
 	Worktrees       AgentStartWorktreePreview
 	Mounts          AgentStartMountPreview

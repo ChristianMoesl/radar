@@ -82,10 +82,14 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				return
 			}
 			noReadiness, _ := integration.NewAgentStartReadinessPreview("", "", nil, 0)
-			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness, Note: plan.Preview().Note, SharedDirectory: plan.Preview().SharedDirectory, Worktrees: plan.Preview().Worktrees}) || !plan.Preview().SharedDirectory.ValidFor(added.Workspace) || !plan.Preview().Note.ValidFor(added.Workspace) || !plan.Preview().Worktrees.ValidFor(added.Workspace) || plan.Preview().Worktrees.Count() != 0 || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
+			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness, Note: plan.Preview().Note, SharedDirectory: plan.Preview().SharedDirectory, Registry: plan.Preview().Registry, Worktrees: plan.Preview().Worktrees}) || !plan.Preview().SharedDirectory.ValidFor(added.Workspace) || !plan.Preview().Note.ValidFor(added.Workspace) || !plan.Preview().Worktrees.ValidFor(added.Workspace) || plan.Preview().Worktrees.Count() != 0 || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
 				t.Fatal("bad/effectful source capture", err)
 			}
 			note, known := plan.Preview().Note.Note()
+			registryTarget, registryKnown := plan.Preview().Registry.Target()
+			if !registryKnown || !plan.Preview().Registry.ValidFor(added.Workspace) || registryTarget.WorkspaceID != added.Workspace.ID || registryTarget.Path != filepath.Join(root, ".radar-workspaces.json") || plan.Preview().Registry.Count() != 2 {
+				t.Fatal("provider lost original native registry policy")
+			}
 			owned, noteErr := workspace.AgentWorkspaceNote(added.ID, added.DataDir, added.Workspace)
 			shared, sharedKnown := plan.Preview().SharedDirectory.Directory()
 			if !sharedKnown || shared.Effect != integration.AgentStartSharedDirectoryNone || shared.Path != "" || shared.Parent != "" || shared.Mode != 0 {

@@ -619,3 +619,44 @@ approval disclosure or independent resource outcome. Remaining complete registry
 policy disclosure, strict public validation and actual fresh approval/outcome
 binding still precede public startup. No transport, capability/schema or persisted
 format changes; `runtime_controls:false` remains unchanged.
+
+## Original private registry write policy
+
+`RegistryPreview()` carries the original native registry file target and workspace
+identity, the complete normalized original target record, and ordered conditional
+checkpoint records through native capture, Manager/provider and explicit trusted
+approval. `Target()` and indexed `Write()` return detached private values. Records
+are canonical native JSON data, including the recorded session, note/source links,
+tmux/model/thinking policy, sandbox recipe and member setup markers. They are not
+whole-registry contents, raw file bytes, executable callbacks or fresh observations.
+Core checks bounded object identity; concrete schema/ownership validation stays
+inside the native workspace provider, preserving the architecture boundary.
+
+The original order is an optional note association after attachment, each worktree
+addition in native order, the full desired record before runtime reconciliation,
+and the full record after successful setup with member markers set. Even empty
+setup commands mark prepared members. The projection reuses native in-memory
+note/member mutators and normalization, never filesystem writes or display changes.
+Actual native setup/addition tests compare persisted records with this policy;
+a later setup refusal leaves the earlier checkpoint, not the planned final record.
+Existing compare-and-write target-drift protection and ordinary executors remain
+unchanged. Writes are separate, not a transaction, rollback or safe retry promise.
+The native writer still owns its lock, temporary-file/rename and complete registry
+save; unrelated records' payloads are not disclosed or frozen by this target view.
+
+Zero is unavailable, not known empty: every retained preparation has the two full
+record checkpoints. Wrong target/binding, unsupported checkpoint order, unexpected
+removals and malformed/oversized evidence refuse private admission. Copied records
+are bounded to 1 MiB combined with allocation overhead, canonical target paths to
+4 KiB and at most 4,096 checkpoints. Conservative bytes join combined native,
+Manager and daemon retention accounting. Inspection performs no I/O, effects,
+deadline renewal or replay. JSON/default diagnostics gain no private registry
+target or record contents; the immutable capability serializes as `{}`. Missing,
+wrong-binding and underreported evidence cannot replace valid retained admission.
+
+This is original target policy disclosure, not record/file-content attestation,
+continuous resource-drift protection, actual fresh user consent or independently
+grounded resource outcomes. Strict public validation and fresh approval/outcome
+binding remain before public startup; restart requires separate shutdown and
+partial-failure design. No transport, capability/schema or persisted-format change;
+schema 44/`runtime_controls:false` remains unchanged.

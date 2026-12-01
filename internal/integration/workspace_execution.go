@@ -58,6 +58,7 @@ type AgentWorkspaceStartPlan interface {
 	SandboxPreview() AgentStartSandboxPreview                 // Original target/effect; no I/O.
 	ReadinessPreview() AgentStartReadinessPreview             // Original optional sandbox argv/directory/timeout; no I/O.
 	NotePreview() AgentStartNotePreview                       // Original canonical-note target/identity and retain/attach/create policy; no I/O.
+	RegistryPreview() AgentStartRegistryPreview               // Original complete native target records and ordered persistence checkpoints; no I/O.
 	SharedDirectoryPreview() AgentStartSharedDirectoryPreview // Original recorded parent/child and native ensure-private permission policy; no I/O.
 	WorktreePreview() AgentStartWorktreePreview               // Original ordered addition requests and branch/copy policy; no I/O.
 	MountPreview() AgentStartMountPreview                     // Immutable original ordered targets/access; no I/O.

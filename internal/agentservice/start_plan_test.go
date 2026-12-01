@@ -51,6 +51,9 @@ type nativeStartWorkspacePlan struct {
 	setup           integration.AgentStartSetupPreview
 	sandbox         integration.AgentStartSandboxPreview
 	readiness       integration.AgentStartReadinessPreview
+	registry        integration.AgentStartRegistryPreview
+	registryReads   atomic.Int32
+	onRegistry      func()
 	sharedDirectory integration.AgentStartSharedDirectoryPreview
 	sharedReads     atomic.Int32
 	onShared        func()
@@ -109,6 +112,13 @@ func (p *nativeStartWorkspacePlan) NotePreview() integration.AgentStartNotePrevi
 	}
 	return p.note
 }
+func (p *nativeStartWorkspacePlan) RegistryPreview() integration.AgentStartRegistryPreview {
+	p.registryReads.Add(1)
+	if p.onRegistry != nil {
+		p.onRegistry()
+	}
+	return p.registry
+}
 func (p *nativeStartWorkspacePlan) SharedDirectoryPreview() integration.AgentStartSharedDirectoryPreview {
 	p.sharedReads.Add(1)
 	if p.onShared != nil {
@@ -151,6 +161,7 @@ func nativeStartPlanFixture(t *testing.T) (Registration, *Manager, *nativeStartW
 	p.sandbox = integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}
 	p.readiness, _ = integration.NewAgentStartReadinessPreview("", "", nil, 0)
 	p.sharedDirectory, _ = integration.NewAgentStartSharedDirectoryPreview(reg.Workspace.Path, "")
+	p.registry = nativeStartRegistryFixture(t, reg.Workspace)
 	p.note, _ = integration.NewAgentStartNotePreview(reg.Workspace.Path, integration.AgentStartNote{Effect: integration.AgentStartNoteNone})
 	p.worktrees, _ = integration.NewAgentStartWorktreePreview(reg.Workspace.Path, nil)
 	w := &nativeStartWorkspaceFixture{binding: reg.Workspace, plan: p}
@@ -200,7 +211,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	before := startFixtureRegistration(t, reg)
 	guards := 0
 	p := prepareNativeStart(t, m, reg, func(context.Context, func() error) error { guards++; return nil })
-	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup, Sandbox: w.plan.sandbox, Readiness: w.plan.readiness, Note: w.plan.note, SharedDirectory: w.plan.sharedDirectory, Worktrees: w.plan.worktrees}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
+	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup, Sandbox: w.plan.sandbox, Readiness: w.plan.readiness, Note: w.plan.note, SharedDirectory: w.plan.sharedDirectory, Registry: w.plan.registry, Worktrees: w.plan.worktrees}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
 		t.Fatal("bad retained metadata")
 	}
 	preview := p.Preview()

@@ -666,3 +666,15 @@ func TestDocumentationRetainedAgentStartupRegistryCheckpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupRegistryPolicy(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original private registry write policy", "RegistryPreview()", "complete normalized original target record", "ordered conditional", "whole-registry contents", "Core checks bounded object identity", "native in-memory", "earlier checkpoint", "unrelated records' payloads are not disclosed", "Zero is unavailable", "1 MiB combined", "4,096 checkpoints", "retention accounting", "actual fresh user consent", "No transport, capability/schema or persisted-format change"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original registry policy boundary %q", want)
+		}
+	}
+}
