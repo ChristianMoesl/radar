@@ -256,6 +256,7 @@ type Task struct {
 }
 
 type Response struct {
+	DiagnosticAgentStart    *DiagnosticAgentStart    `json:"diagnostic_agent_start,omitempty"`
 	DiagnosticAgentRemove   *DiagnosticAgentRemove   `json:"diagnostic_agent_remove,omitempty"`
 	DiagnosticAgentStop     *DiagnosticAgentStop     `json:"diagnostic_agent_stop,omitempty"`
 	DiagnosticRecreation    *DiagnosticRecreation    `json:"diagnostic_recreation,omitempty"`
@@ -289,6 +290,9 @@ type Response struct {
 
 func (r Response) MarshalJSON() ([]byte, error) {
 	fields := map[string]any{"ok": r.OK}
+	if r.DiagnosticAgentStart != nil {
+		fields["diagnostic_agent_start"] = r.DiagnosticAgentStart
+	}
 	if r.DiagnosticAgentRemove != nil {
 		fields["diagnostic_agent_remove"] = r.DiagnosticAgentRemove
 	}

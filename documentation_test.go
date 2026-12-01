@@ -678,3 +678,15 @@ func TestDocumentationOriginalAgentStartupRegistryPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationFiniteAgentStartupContract(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Finite startup response contract and strict client boundary", "DiagnosticAgentStart", "no public daemon dispatcher calls it", "generic response decoder", "36 KiB frame limit", "lossless typed", "Valid refusal errors are sanitized", "32 KiB finite projection", "Running-before must be false", "cancellation withholds observations", "lost-reply attempt", "without reconnect, fallback or automatic replay", "persisted formats are unchanged"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing finite startup contract boundary %q", want)
+		}
+	}
+}

@@ -660,3 +660,41 @@ grounded resource outcomes. Strict public validation and fresh approval/outcome
 binding remain before public startup; restart requires separate shutdown and
 partial-failure design. No transport, capability/schema or persisted-format change;
 schema 44/`runtime_controls:false` remains unchanged.
+
+## Finite startup response contract and strict client boundary
+
+`DiagnosticAgentStart` defines only bounded public identity, capture/dispatch/
+handler facts and finite independently read registration/listener observations.
+It is not the private effect-policy approval view. A pure private daemon projector
+checks this contract without I/O, native execution or retained admission changes;
+no public daemon dispatcher calls it. Startup/restart remain unsupported and
+`runtime_controls:false` stays false. CLI/Pi startup and actual fresh interactive
+effect approval/outcome binding are not enabled by this contract.
+
+The startup client path previously fell through the generic response decoder,
+accepting arbitrary success envelopes and private `agent_result` payloads even
+though the daemon rejects startup. Regressions reproduce this client-side defect.
+It now uses the existing complete-projection decoder with a 36 KiB frame limit,
+unique canonical keys, unknown-field rejection, bounded nesting and lossless typed
+shape checking. Missing/null fields, escaped duplicates, folded keys, private
+siblings, trailing frames and overclaimed outcomes fail closed without echoing
+peer payloads. Valid refusal errors are sanitized, not returned verbatim.
+
+The 32 KiB finite projection binds schema, exact agent/task-record selector,
+scope/workspace identities, mode, original plan identity/expiry and safe revision.
+Running-before must be false. Preview cannot claim dispatch, an operation, pending
+refresh or observed outcomes. Apply requires entered-native-callback evidence,
+pending recollection and an operation identity, separately from handler status.
+Finite observations permit matching desired definition/original preservation and
+matching listener/no-listener-plus-no-live-observed-owner, never resource success.
+Unknown is explicit; cancellation withholds observations. Canonical bounded times
+and exact limitations are validated. Private paths, commands, full registry and
+sandbox recipes, native errors and ownership/checkpoint payloads remain withheld.
+
+Socket tests bind replies to the exact original request and exercise a single
+lost-reply attempt without reconnect, fallback or automatic replay. This response
+infrastructure does not bypass unsupported daemon routing, provide user consent,
+attest loaded code/completed startup, or independently prove resource outcomes.
+Original native execution/admission and persisted formats are unchanged; schema
+44 remains version-matched. Fresh effect approval and trustworthy outcome binding
+still precede public startup; restart requires separate partial-failure design.

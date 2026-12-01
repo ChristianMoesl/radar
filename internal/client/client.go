@@ -89,6 +89,7 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 		return protocol.Response{}, err
 	}
 
+	agentStart := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_start"
 	agentRemove := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_remove"
 	agentStop := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_stop"
 	cleanup := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "cleanup"
@@ -96,7 +97,7 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 	retirement := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "retire"
 	recreation := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "recreate"
 	var reader io.Reader = conn
-	if cleanup || recreation || retirement || expiry || agentStop || agentRemove {
+	if cleanup || recreation || retirement || expiry || agentStop || agentRemove || agentStart {
 		reader = io.LimitReader(conn, 36*1024+1)
 	}
 	line, err := bufio.NewReader(reader).ReadBytes('\n')
@@ -104,6 +105,13 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 		return protocol.Response{}, err
 	}
 
+	if agentStart {
+		response, err := decodeDiagnosticAgentStart(line)
+		if err == nil && response.OK && (response.DiagnosticAgentStart == nil || !protocol.ValidDiagnosticAgentStart(*response.DiagnosticAgentStart, *req.Maintenance)) {
+			return protocol.Response{}, errors.New("native agent-start response does not match exact request; outcome may be partial or unknown, do not replay")
+		}
+		return response, err
+	}
 	if agentRemove {
 		response, err := decodeDiagnosticAgentRemove(line)
 		if err == nil && response.OK && (response.DiagnosticAgentRemove == nil || !protocol.ValidDiagnosticAgentRemove(*response.DiagnosticAgentRemove, *req.Maintenance)) {
