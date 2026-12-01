@@ -2,6 +2,7 @@ package state
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -98,11 +99,12 @@ func NewStore(logger *slog.Logger) (*Store, error) {
 	}
 
 	store := &Store{
-		state:  persistedState{Version: stateVersion, Records: []TaskRecord{}, SourceRefs: []SourceRefRecord{}},
-		items:  []protocol.Task{},
-		path:   path,
-		logger: logger,
-		notify: make(chan struct{}),
+		operationNamespace: rand.Text(),
+		state:              persistedState{Version: stateVersion, Records: []TaskRecord{}, SourceRefs: []SourceRefRecord{}},
+		items:              []protocol.Task{},
+		path:               path,
+		logger:             logger,
+		notify:             make(chan struct{}),
 	}
 	if err := store.Load(); err != nil {
 		return nil, fmt.Errorf("load state %s: %w", path, err)

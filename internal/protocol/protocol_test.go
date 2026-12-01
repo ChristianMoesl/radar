@@ -7,6 +7,27 @@ import (
 	"testing"
 )
 
+func TestDashboardDaemonIdentityRoundTrip(t *testing.T) {
+	request := Request{Method: "watch:7", WatchDaemonID: "daemon-one"}
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decodedRequest Request
+	if err := json.Unmarshal(data, &decodedRequest); err != nil || decodedRequest != request {
+		t.Fatalf("watch identity lost: %s %v", data, err)
+	}
+	response := Response{OK: true, DaemonID: "daemon-two", Tasks: []Task{}, Operations: []ManagedOperation{}}
+	data, err = json.Marshal(response)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Response
+	if err := json.Unmarshal(data, &decoded); err != nil || !reflect.DeepEqual(decoded, response) {
+		t.Fatalf("revision-zero recovery snapshot lost: %s %v", data, err)
+	}
+}
+
 func TestConfiguredPortForwardPresentationRoundTrip(t *testing.T) {
 	for _, ports := range [][]PortForward{nil, {{HostPort: 8080, SandboxPort: 3000}, {HostPort: 5173, SandboxPort: 5173}}} {
 		presentation := SourceRefPresentation{PortForwards: ports}

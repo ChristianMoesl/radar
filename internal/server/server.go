@@ -167,11 +167,16 @@ func (s *Server) handle(conn net.Conn) {
 				_ = encoder.Encode(protocol.Response{OK: false, Error: "invalid revision: " + revisionText, Revision: s.store.Revision()})
 				continue
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), watchTimeout)
-			s.store.WaitForRevision(ctx, revision)
-			cancel()
+			// A connection can reach a restarted daemon without a transport
+			// failure first. Numeric revisions alone cannot identify its cache.
+			sameDaemon := req.WatchDaemonID == s.store.DaemonID()
+			if sameDaemon {
+				ctx, cancel := context.WithTimeout(context.Background(), watchTimeout)
+				s.store.WaitForRevision(ctx, revision)
+				cancel()
+			}
 			response := s.tasksResponse()
-			if response.Revision <= revision {
+			if sameDaemon && response.Revision <= revision {
 				response.Tasks, response.Sources, response.Summary = nil, nil, nil
 				response.Operations = nil
 			}

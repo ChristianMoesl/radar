@@ -112,16 +112,16 @@ func TestDeletionRemovesLastRowAndIgnoresOlderSnapshots(t *testing.T) {
 	}
 }
 
-func TestDeletionRevisionFenceAllowsDaemonRestart(t *testing.T) {
-	m := model{revision: 100, watching: true}
-	updated, _ := m.Update(watchMsg{err: errors.New("daemon disconnected")})
+func TestDeletionRevisionFenceSurvivesTransientDisconnect(t *testing.T) {
+	m := model{revision: 100, daemonID: "current-daemon", watching: true}
+	updated, _ := m.Update(watchMsg{daemonID: m.daemonID, err: errors.New("daemon disconnected")})
 	m = updated.(model)
-	if m.revision != 0 {
-		t.Fatal("reconnect retained the previous daemon's revision")
+	if m.revision != 100 || m.daemonID != "current-daemon" {
+		t.Fatal("transient disconnect discarded the live daemon's revision fence")
 	}
-	m.applyResponse(protocol.Response{Revision: 1, Tasks: []protocol.Task{{ID: 7, Title: "Current task"}}}, false)
-	if len(m.tasks) != 1 || m.revision != 1 {
-		t.Fatal("new daemon's lower revision was rejected")
+	m.applyResponse(protocol.Response{DaemonID: m.daemonID, Revision: 99, Tasks: []protocol.Task{{ID: 7, Title: "Stale task"}}}, false)
+	if len(m.tasks) != 0 || m.revision != 100 {
+		t.Fatal("transient disconnect let a stale reply resurrect a task")
 	}
 }
 

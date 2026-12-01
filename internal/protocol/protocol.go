@@ -5,6 +5,7 @@ import "encoding/json"
 const Version = "0.1.0"
 
 type Request struct {
+	WatchDaemonID    string                        `json:"watch_daemon_id,omitempty"`
 	Maintenance      *DiagnosticMaintenanceRequest `json:"maintenance,omitempty"`
 	ResourceMutation *ResourceMutation             `json:"resource_mutation,omitempty"`
 	Diagnostics      *DiagnosticsRequest           `json:"diagnostics,omitempty"`
@@ -276,6 +277,7 @@ type Response struct {
 	OK                      bool                     `json:"ok"`
 	Error                   string                   `json:"error,omitempty"`
 	Revision                int64                    `json:"revision,omitempty"`
+	DaemonID                string                   `json:"daemon_id,omitempty"`
 	Version                 string                   `json:"version,omitempty"`
 	Summary                 *Summary                 `json:"summary,omitempty"`
 	Tasks                   []Task                   `json:"tasks,omitempty"`
@@ -346,6 +348,9 @@ func (r Response) MarshalJSON() ([]byte, error) {
 	}
 	if r.Revision != 0 {
 		fields["revision"] = r.Revision
+	}
+	if r.DaemonID != "" {
+		fields["daemon_id"] = r.DaemonID
 	}
 	if r.Version != "" {
 		fields["version"] = r.Version

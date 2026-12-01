@@ -124,8 +124,16 @@ func (s *Store) finishOperation(id string, result protocol.ManagedOperation, tar
 	}
 }
 
-// DashboardSnapshot pairs operations with the same projection revision. In
-// particular a delayed snapshot cannot erase a newer operation completion.
+// DaemonID scopes revision cursors and operation identities to this store's
+// lifetime, including before its first operation. It is never persisted.
+func (s *Store) DaemonID() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.operationNamespace
+}
+
+// DashboardSnapshot pairs operations with the same daemon and projection
+// revision. A delayed snapshot cannot erase a newer operation completion.
 func (s *Store) DashboardSnapshot() protocol.Response {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -133,7 +141,7 @@ func (s *Store) DashboardSnapshot() protocol.Response {
 	for i, task := range s.items {
 		tasks[i] = cloneTask(task)
 	}
-	return protocol.Response{Tasks: tasks, Sources: append([]protocol.SourceStatus{}, s.state.Sources...), Operations: cloneOperations(s.operations), Revision: s.revision}
+	return protocol.Response{Tasks: tasks, Sources: append([]protocol.SourceStatus{}, s.state.Sources...), Operations: cloneOperations(s.operations), Revision: s.revision, DaemonID: s.operationNamespace}
 }
 
 // OperationInspectionSnapshot joins volatile operations to retained scope

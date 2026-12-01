@@ -32,11 +32,12 @@ func TestWatchOldRevisionReturnsTasksImmediately(t *testing.T) {
 
 	server, client := net.Pipe()
 	done := make(chan struct{})
+	s := New(store, logger, nil, nil, nil, integration.NewRegistry(), cleanup.New(nil))
 	go func() {
 		defer close(done)
-		New(store, logger, nil, nil, nil, integration.NewRegistry(), cleanup.New(nil)).handle(server)
+		s.handle(server)
 	}()
-	if _, err := client.Write([]byte("{\"method\":\"watch:0\"}\n")); err != nil {
+	if err := json.NewEncoder(client).Encode(protocol.Request{Method: "watch:0", WatchDaemonID: store.DaemonID()}); err != nil {
 		t.Fatal(err)
 	}
 	var response protocol.Response
@@ -70,7 +71,7 @@ func TestWatchCurrentRevisionTimesOutWithoutTasks(t *testing.T) {
 		defer close(done)
 		New(store, logger, nil, nil, nil, integration.NewRegistry(), cleanup.New(nil)).handle(server)
 	}()
-	if _, err := client.Write([]byte("{\"method\":\"watch:1\"}\n")); err != nil {
+	if err := json.NewEncoder(client).Encode(protocol.Request{Method: "watch:1", WatchDaemonID: store.DaemonID()}); err != nil {
 		t.Fatal(err)
 	}
 	var response protocol.Response

@@ -31,11 +31,13 @@ import (
 )
 
 type fetchMsg struct {
+	daemonID string
 	response protocol.Response
 	err      error
 }
 
 type watchMsg struct {
+	daemonID string
 	response protocol.Response
 	err      error
 }
@@ -163,6 +165,7 @@ type model struct {
 	authoredTitle          string
 	scroll                 int
 	revision               int64
+	daemonID               string
 	watching               bool
 }
 
@@ -656,7 +659,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.finishOperation(operationID, nil, true)
 		return m, nil
 	case fetchMsg:
+		if msg.daemonID != m.daemonID {
+			return m, nil
+		}
 		m.loading = false
+		if msg.err == nil && m.daemonID != "" && msg.response.DaemonID != m.daemonID {
+			return m, nil // The sequential watch establishes the replacement daemon.
+		}
 		m.err = msg.err
 		if msg.err != nil {
 			m.agents.problem = msg.err.Error()
@@ -670,18 +679,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case watchMsg:
+		// Only the current sequential watch may establish a new daemon. Late
+		// fetches, mutation snapshots or retired watches cannot switch it back.
+		if msg.daemonID != m.daemonID {
+			return m, nil
+		}
 		if msg.err == nil && msg.response.Version != "" && msg.response.Version != version.Current() && version.CheckInstalled() != nil {
 			m.relaunch = true
 			return m, tea.Quit
 		}
 		m.watching = false
 		if msg.err != nil {
-			// Revisions are local to a daemon process. Reconnect from zero so
-			// a restarted daemon's snapshots are not mistaken for stale replies.
-			m.revision = 0
+			// Keep the fence on a transient disconnect. The daemon identity on
+			// the next watch detects restart, even at an equal/higher revision.
 			m.err = msg.err
 			m.agents.problem = msg.err.Error()
 			return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return watchRetryMsg{} })
+		}
+		if msg.response.DaemonID != m.daemonID {
+			if msg.response.DaemonID == "" || msg.response.Tasks == nil || msg.response.Operations == nil {
+				m.err = fmt.Errorf("daemon recovery snapshot unavailable")
+				return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return watchRetryMsg{} })
+			}
+			m.daemonID, m.revision = msg.response.DaemonID, 0
 		}
 		m.err = nil
 		m.applyResponse(msg.response, false)
@@ -1602,9 +1622,12 @@ func shortenPath(path string) string {
 }
 
 func (m *model) applyResponse(response protocol.Response, selectCurrentTask bool) {
+	if m.daemonID != "" && response.DaemonID != m.daemonID {
+		return
+	}
 	// An in-flight watch/fetch can arrive after a mutation's newer snapshot.
 	// In particular, it must not put a deleted task back on the dashboard.
-	if response.Revision > 0 && response.Revision < m.revision {
+	if response.Revision < m.revision {
 		return
 	}
 	var selectedTask *protocol.Task
@@ -1627,6 +1650,7 @@ func (m *model) applyResponse(response protocol.Response, selectCurrentTask bool
 	if response.Revision > m.revision {
 		m.revision = response.Revision
 	}
+	m.daemonID = response.DaemonID
 	if response.Operations != nil {
 		m.managedOperations = response.Operations
 	}
@@ -1765,25 +1789,25 @@ func (m model) fetch(method string) tea.Cmd {
 	return func() tea.Msg {
 		res, err := client.Call(m.socketPath, method)
 		if err != nil {
-			return fetchMsg{err: err}
+			return fetchMsg{daemonID: m.daemonID, err: err}
 		}
 		if !res.OK {
-			return fetchMsg{err: fmt.Errorf("%s", res.Error)}
+			return fetchMsg{daemonID: m.daemonID, err: fmt.Errorf("%s", res.Error)}
 		}
-		return fetchMsg{response: res}
+		return fetchMsg{daemonID: m.daemonID, response: res}
 	}
 }
 
 func (m model) watch(revision int64) tea.Cmd {
 	return func() tea.Msg {
-		res, err := client.Call(m.socketPath, fmt.Sprintf("watch:%d", revision))
+		res, err := client.CallRequest(m.socketPath, protocol.Request{Method: fmt.Sprintf("watch:%d", revision), WatchDaemonID: m.daemonID})
 		if err != nil {
-			return watchMsg{err: err}
+			return watchMsg{daemonID: m.daemonID, err: err}
 		}
 		if !res.OK {
-			return watchMsg{err: fmt.Errorf("%s", res.Error)}
+			return watchMsg{daemonID: m.daemonID, err: fmt.Errorf("%s", res.Error)}
 		}
-		return watchMsg{response: res}
+		return watchMsg{daemonID: m.daemonID, response: res}
 	}
 }
 
