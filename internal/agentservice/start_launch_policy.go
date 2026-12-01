@@ -34,6 +34,12 @@ func captureStartWorkingDirectory(ctx context.Context) (string, error) {
 	if err != nil || !validStartLaunchPath(directory) || removalContextError(ctx) != nil {
 		return "", startPlanUnavailable()
 	}
+	// Some platforms can still return a cwd pathname after it was removed.
+	// Require current path availability, not directory identity or reservation.
+	info, err := os.Stat(directory)
+	if err != nil || !info.IsDir() || removalContextError(ctx) != nil {
+		return "", startPlanUnavailable()
+	}
 	return strings.Clone(directory), nil
 }
 
