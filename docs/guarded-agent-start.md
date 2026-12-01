@@ -698,3 +698,35 @@ attest loaded code/completed startup, or independently prove resource outcomes.
 Original native execution/admission and persisted formats are unchanged; schema
 44 remains version-matched. Fresh effect approval and trustworthy outcome binding
 still precede public startup; restart requires separate partial-failure design.
+
+## Shared canonical startup request admission
+
+The finite response contract above does not by itself validate every outgoing
+request field. An additional regression reproduced malformed scope/feedback paths
+and mixed RPC envelopes reaching a socket peer before validation. A peer could
+reply successfully even though the real public daemon still rejects startup.
+
+`ValidDiagnosticAgentStartRequest` now supplies one pure complete-shape gate to
+both the outgoing client and private daemon startup adapter. Before any socket
+I/O, the client requires only the exact typed maintenance envelope; it rejects
+mixed generic-agent/task/selectors rather than sending them to a peer. Invalid
+requests return a fixed error stating no request was sent, without echoing paths
+or payloads. Reply validation, bounded framing and lost-reply no-replay behavior
+remain separate and unchanged.
+
+The shared gate requires the current schema, exact startup operation and bounded
+agent/task selectors, valid UTF-8/control-free bounded text, canonical absolute
+feedback and scoped workspace paths, and an exact mode/plan pairing. Feedback
+scope must select its feedback path; installation forbids a workspace selector.
+Preview forbids a plan ID, while apply requires a canonical lower-case 64-hex ID.
+The private adapter uses this same rule directly, not a converted recreation
+request. Rejected preview requests preserve the prior plan without native capture,
+resource publication or desired-state effects.
+
+This is lexical request validation, not registered-path attestation: canonical
+syntax proves neither existence nor ownership. Native registration/current task
+and agent-reference capture, original admission/expiry/drift checks and fresh
+approval remain necessary. Finite replies validate their representable identity
+fields; they do not echo private request paths or independently prove which path
+a peer resolved. No filesystem reads, new planner/executor, consent authority,
+public daemon/CLI/Pi startup routing, schema or persisted-format change is added.

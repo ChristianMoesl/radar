@@ -48,11 +48,7 @@ func diagnosticAgentStartUnavailable() error {
 	return errors.New("exact native agent startup unavailable or changed; outcome may be partial or unknown, do not replay or automatically retry")
 }
 func validDiagnosticAgentStartRequest(q protocol.DiagnosticMaintenanceRequest, id string) bool {
-	if q.Operation != "agent_start" || q.AgentID != id || !diagnosticAgentControlID.MatchString(id) {
-		return false
-	}
-	q.Operation, q.AgentID = "recreate", ""
-	return validDiagnosticRecreationRequest(q)
+	return q.AgentID == id && protocol.ValidDiagnosticAgentStartRequest(q)
 }
 
 // Preparation retains one native capture with its original final guard in the

@@ -27,7 +27,7 @@ func TestDiagnosticAgentStartClientRejectsPrivateUnvalidatedReply(t *testing.T) 
 			}
 			defer listener.Close()
 			done := make(chan error, 1)
-			q := protocol.DiagnosticMaintenanceRequest{Schema: protocol.DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", ParentID: "record", AgentID: "worker"}
+			q := protocol.DiagnosticMaintenanceRequest{Schema: protocol.DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", ParentID: "record", AgentID: "worker", Workspace: "/registered/origin", FeedbackWorkspace: "/registered/feedback"}
 			go func() {
 				c, e := listener.Accept()
 				if e != nil {
@@ -113,22 +113,18 @@ func TestDiagnosticAgentStartDecoderStrictCompleteShape(t *testing.T) {
 	}
 }
 func TestDiagnosticAgentStartClientExactRequestAndLostReplyNoReplay(t *testing.T) {
-	for _, kind := range []string{"valid", "apply_valid", "apply_plan", "parent", "agent", "scope", "mode", "schema", "plan", "lost_reply"} {
+	for _, kind := range []string{"valid", "apply_valid", "apply_plan", "parent", "agent", "scope", "mode", "lost_reply"} {
 		t.Run(kind, func(t *testing.T) {
-			q := protocol.DiagnosticMaintenanceRequest{Schema: protocol.DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", ParentID: "record", AgentID: "worker"}
+			q := protocol.DiagnosticMaintenanceRequest{Schema: protocol.DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", ParentID: "record", AgentID: "worker", Workspace: "/registered/origin", FeedbackWorkspace: "/registered/feedback"}
 			switch kind {
 			case "parent":
 				q.ParentID = "other"
 			case "agent":
 				q.AgentID = "other"
 			case "scope":
-				q.Scope = "feedback"
+				q.Scope, q.Workspace = "feedback", q.FeedbackWorkspace
 			case "mode", "lost_reply", "apply_valid", "apply_plan":
 				q.Mode, q.PlanID = "apply", strings.Repeat("a", 64)
-			case "schema":
-				q.Schema--
-			case "plan":
-				q.PlanID = strings.Repeat("a", 64)
 			}
 			if kind == "apply_plan" {
 				q.PlanID = strings.Repeat("b", 64)

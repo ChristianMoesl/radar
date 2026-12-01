@@ -690,3 +690,15 @@ func TestDocumentationFiniteAgentStartupContract(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationCanonicalAgentStartupRequest(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Shared canonical startup request admission", "ValidDiagnosticAgentStartRequest", "Before any socket", "exact typed maintenance envelope", "no request was sent", "Feedback\nscope must select its feedback path", "installation forbids a workspace selector", "prior plan without native capture", "not registered-path attestation", "do not echo private request paths", "schema or persisted-format change"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing canonical startup request boundary %q", want)
+		}
+	}
+}

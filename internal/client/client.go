@@ -69,6 +69,10 @@ func CallRequest(socketPath string, req protocol.Request) (protocol.Response, er
 }
 
 func callRequest(socketPath string, req protocol.Request, timeout time.Duration) (protocol.Response, error) {
+	agentStart := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_start"
+	if agentStart && (req != (protocol.Request{Method: "diagnostics-maintenance", Maintenance: req.Maintenance}) || !protocol.ValidDiagnosticAgentStartRequest(*req.Maintenance)) {
+		return protocol.Response{}, errors.New("exact canonical startup request required; no request sent")
+	}
 	deadline := time.Now().Add(timeout)
 	dialTimeout := 500 * time.Millisecond
 	if timeout > 0 {
@@ -89,7 +93,6 @@ func callRequest(socketPath string, req protocol.Request, timeout time.Duration)
 		return protocol.Response{}, err
 	}
 
-	agentStart := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_start"
 	agentRemove := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_remove"
 	agentStop := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "agent_stop"
 	cleanup := req.Method == "diagnostics-maintenance" && req.Maintenance != nil && req.Maintenance.Operation == "cleanup"
