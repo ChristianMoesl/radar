@@ -157,6 +157,10 @@ func (p *nativeStartWorkspacePlan) Execute(ctx context.Context, complete func(co
 func nativeStartPlanFixture(t *testing.T) (Registration, *Manager, *nativeStartWorkspaceFixture) {
 	t.Helper()
 	reg := probeFixture(t)
+	dir, _ := instanceDir(reg.ID)
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	p := &nativeStartWorkspacePlan{binding: reg.Workspace, expiry: time.Now().Add(30 * time.Second), size: 128 * 1024, setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}}
 	p.sandbox = integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}
 	p.readiness, _ = integration.NewAgentStartReadinessPreview("", "", nil, 0)
@@ -203,7 +207,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	reg, m, w := nativeStartPlanFixture(t)
 	m.retry[reg.ID] = retryState{attempts: 3}
 	dir, _ := instanceDir(reg.ID)
-	for _, name := range []string{"snapshot.json", "ingress.token", "collection.json", "schedules.json", "config.json"} {
+	for _, name := range []string{"snapshot.json", "ingress.token", "collection.json", "schedules.json"} {
 		if err := syscall.Mkfifo(filepath.Join(dir, name), 0600); err != nil {
 			t.Fatal(err)
 		}

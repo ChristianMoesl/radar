@@ -162,6 +162,9 @@ func startAdapterFixture(t *testing.T, target string) (*Server, *manualAdapterSo
 	if err := os.WriteFile(file, data, 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(file), "config.json"), []byte(`{}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	binding := protocol.AgentWorkspaceBinding{ID: target, Mode: "local"}
 	for _, g := range groups.groups {
 		if g.ID == target {
@@ -178,6 +181,55 @@ func startAdapterFixture(t *testing.T, target string) (*Server, *manualAdapterSo
 	s.integrations = integration.NewRegistry(groups, p)
 	q.Operation = "agent_start"
 	return s, groups, p, w, q, file, pending
+}
+
+func TestDiagnosticAgentStartPrivateOriginalConfigAdmission(t *testing.T) {
+	for _, kind := range []string{"capture_missing", "apply_changed", "approval_changed"} {
+		t.Run(kind, func(t *testing.T) {
+			s, _, _, w, q, file, pending := startAdapterFixture(t, "origin")
+			v := mustStartPreview(t, s, q)
+			config := filepath.Join(filepath.Dir(file), "config.json")
+			if kind == "capture_missing" {
+				if err := os.Remove(config); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := s.prepareDiagnosticAgentStart(context.Background(), q, q.AgentID); err == nil {
+					t.Fatal("missing config admitted")
+				}
+				if p := s.cleanupPlans[v.taskID]; p.id != v.planID {
+					t.Fatal("failed config capture superseded original plan")
+				}
+			} else {
+				change := func() {
+					if err := os.WriteFile(config, []byte(`{"PRIVATE":"changed"}`), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if kind == "apply_changed" {
+					change()
+				}
+				approvals := 0
+				apply := startApply(q, v)
+				approve := func(context.Context, diagnosticAgentStartView) error {
+					approvals++
+					if kind == "approval_changed" {
+						change()
+					}
+					return nil
+				}
+				got, err := s.applyDiagnosticAgentStart(context.Background(), apply, q.AgentID, approve)
+				if err == nil || got.dispatched || approvals != 1 {
+					t.Fatal("changed config entered native dispatch", approvals, err)
+				}
+				if _, err := s.applyDiagnosticAgentStart(context.Background(), apply, q.AgentID, approve); err == nil || approvals != 1 {
+					t.Fatal("changed config restored one-use approval")
+				}
+			}
+			if w.effects != 0 || *pending || stopDesired(t, file) {
+				t.Fatal("config refusal executed workspace, changed intent or invalidated publication")
+			}
+		})
+	}
 }
 func allowDiagnosticStart(context.Context, diagnosticAgentStartView) error { return nil }
 func startApply(q protocol.DiagnosticMaintenanceRequest, v diagnosticAgentStartView) protocol.DiagnosticMaintenanceRequest {

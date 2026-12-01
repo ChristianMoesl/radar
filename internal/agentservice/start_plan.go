@@ -24,6 +24,7 @@ type startCapture struct {
 	guard           integration.AgentStartGuard
 	expires         time.Time
 	files           stopFiles
+	config          stopFile
 	reg             Registration
 	workspace       integration.AgentWorkspaceStartPlan
 	setup           integration.AgentStartSetupPreview
@@ -84,7 +85,12 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	if err != nil || reg.Workspace != expected || files.socket != nil {
 		return fail()
 	}
-	c := &startCapture{manager: m, guard: guard, expires: time.Now().Add(30 * time.Second), files: files, reg: reg}
+	expires := time.Now().Add(30 * time.Second)
+	config, err := captureStartConfig(ctx, id)
+	if err != nil {
+		return fail()
+	}
+	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, reg: reg}
 	if !c.current(ctx) {
 		return fail()
 	}
@@ -137,11 +143,11 @@ func (c *startCapture) evidence(ctx context.Context, registration bool) bool {
 		return false
 	}
 	before, _, err := captureStopFiles(c.reg.ID)
-	if err != nil || !c.sameOwners(before) || registration && !sameStopLeaf(c.files.registration, before.registration) {
+	if err != nil || !c.sameOwners(before) || registration && !sameStopLeaf(c.files.registration, before.registration) || !c.configCurrent(ctx) {
 		return false
 	}
 	alive, err := ownerAlive(c.reg)
-	if err != nil || alive {
+	if err != nil || alive || !c.configCurrent(ctx) {
 		return false
 	}
 	after, _, err := captureStopFiles(c.reg.ID)

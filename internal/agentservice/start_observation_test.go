@@ -86,6 +86,9 @@ func TestNativeStartObservationRejectsUnsafeAndIntervalDrift(t *testing.T) {
 			case "wrong_peer":
 				nativeStatusPeer(t, reg, `{"protocol":1,"instanceId":"other"}`, nativeStatusSnapshot(reg))
 			case "private_files":
+				if err := os.Remove(filepath.Join(dir, "config.json")); err != nil {
+					t.Fatal(err)
+				}
 				for _, name := range []string{"snapshot.json", "ingress.token", "collection.json", "schedules.json", "config.json"} {
 					if err := syscall.Mkfifo(filepath.Join(dir, name), 0600); err != nil {
 						t.Fatal(err)

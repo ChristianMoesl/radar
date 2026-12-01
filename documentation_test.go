@@ -714,3 +714,15 @@ func TestDocumentationOriginalAgentStartupPreviewBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupConfigAdmission(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original runner configuration admission", "original existing `config.json` leaf", "no-follow/nonblocking", "private contents are temporary read", "not stored in plans, previews, JSON, logs or approval payloads", "1 MiB diagnostic read bound", "before/after the original trusted guard", "final\nnative pre-launch owner check", "restored size/mtime", "same-byte replacement", "formatting-only changes", "Unrelated directory writes remain allowed", "never restore retry authority", "observation still performs no", "never claims loaded configuration", "Changes after the final check remain possible", "actual fresh user consent", "persisted formats remain unchanged"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original runner config admission boundary %q", want)
+		}
+	}
+}

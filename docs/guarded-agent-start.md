@@ -768,3 +768,43 @@ actual fresh exact-target effect consent and independently grounded resource
 outcomes still precede public startup. Restart still needs separate shutdown and
 partial-failure design. Native executors, schema44/`runtime_controls:false` and
 persisted formats are unchanged.
+
+## Original runner configuration admission
+
+Retained native startup now binds the original existing `config.json` leaf,
+not only its surrounding registration/workspace/owner evidence. Previously,
+changed bytes, same-byte replacement or permission drift could reach the trusted
+startup guard with the original registration intact. The original shipped runner
+reads this private configuration when it starts; registration equality alone is
+not sufficient configuration freshness.
+
+Capture reuses the bounded no-follow/nonblocking native checkpoint reader,
+including stable immediate root/instance directories and regular-leaf checks.
+Missing, symlink, FIFO, directory, oversized or unavailable config refuses without
+native workspace execution or desired-state changes. Only original leaf identity,
+metadata and a SHA256 hash are retained; private contents are temporary read
+buffers, not stored in plans, previews, JSON, logs or approval payloads. The
+existing 1 MiB diagnostic read bound applies to this private admission, not to the
+persisted configuration format or ordinary native loaders. Fixed native capture
+overhead covers this additional hash/identity metadata.
+
+Original config checks bracket native owner reads during capture and every
+retained admission check. They run before/after the original trusted guard,
+before the retained workspace plan and its startup completion, and at the final
+native pre-launch owner check after desired persistence and log preparation.
+Changed bytes refuse even with restored size/mtime; same-byte replacement,
+metadata drift and formatting-only changes also refuse rather than adopting a
+new baseline. Unrelated directory writes remain allowed. Refusal consumes apply
+admission; accepted workspace effects or desired intent are not rolled back and
+never restore retry authority. Ordinary native lifecycle/execution is unchanged.
+
+The immutable post-attempt registration/listener observation still performs no
+config, token or checkpoint-content reads and never claims loaded configuration.
+This is point-in-time admission, not an atomic filesystem reservation, detection
+of restored changes, executable/script/environment attestation, complete effect
+disclosure, actual fresh user consent or an independently grounded resource
+outcome. Changes after the final check remain possible. Public daemon/CLI/Pi
+startup stays unsupported; schema44/`runtime_controls:false`, native executors
+and persisted formats remain unchanged. Actual fresh exact-target effect consent
+and independently grounded resource evidence still precede public startup;
+restart retains its separate shutdown/partial-failure design.
