@@ -808,3 +808,39 @@ startup stays unsupported; schema44/`runtime_controls:false`, native executors
 and persisted formats remain unchanged. Actual fresh exact-target effect consent
 and independently grounded resource evidence still precede public startup;
 restart retains its separate shutdown/partial-failure design.
+
+## Original native launcher selection admission
+
+Retained startup now binds the original resolved Node path and exact
+`RADAR_AGENT_HOST` override selector. Previously, a changed host override, adding
+or removing the override, or resolving a different Node path could reach the
+trusted startup guard with unchanged registration, configuration and workspace
+evidence. The empty override selects the supplied runtime in the same binary;
+capture does not materialize that runtime, execute Node or read script contents.
+
+Admission reuses the ordinary native launcher selection rule. Captured paths must
+be absolute, clean, valid UTF-8, control-free and at most 4096 bytes; the empty
+override remains valid. Missing Node or unsafe selectors refuse before retaining
+the workspace plan. Private selectors are cloned and budgeted within retained
+capture accounting, never added to public previews, JSON or approval payloads.
+Ordinary native lifecycle override policy is unchanged.
+
+Both sides of existing native evidence reads recheck the original selectors,
+including before/after the trusted guard, after workspace preparation and at the
+final pre-launch check after log preparation. The actual native command selection
+also checks original equality before materializing a supplied runtime, preventing
+a changed selector from selecting a replacement command between evidence reads.
+Unrelated PATH changes that resolve the same Node path remain allowed. Refusal
+consumes admission; earlier workspace effects and accepted desired intent are
+not rolled back and retry authority is never restored. Post-attempt observation
+still does not resolve a new launcher or claim what code the child loaded.
+
+This is point-in-time selector admission, not executable or script identity,
+content, symlink-target, dependency, inherited environment or loaded-code
+attestation. Replacing contents at an unchanged path and changes restored between
+checks are not detected; changes after the final check remain possible. No
+resource outcomes or actual fresh user consent are established. Public daemon,
+CLI and Pi startup stay unsupported; schema44/`runtime_controls:false` and
+persisted formats remain unchanged. Actual fresh exact-target effect consent and
+independently grounded resource evidence still precede public startup. Restart
+retains its separate shutdown/partial-failure design.

@@ -228,20 +228,35 @@ func Token(id string) (string, error) {
 	return strings.TrimSpace(string(data)), nil
 }
 
-func hostCommand() (string, []string, error) {
+type hostCommandSelection struct{ node, override string }
+
+// Select without installing the supplied runtime or executing a process. Both
+// ordinary native launch and retained admission use this same selection rule.
+func selectHostCommand() (hostCommandSelection, error) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		return "", nil, fmt.Errorf("Node.js 24+ is required for durable agents: %w", err)
+		return hostCommandSelection{}, fmt.Errorf("Node.js 24+ is required for durable agents: %w", err)
 	}
-	if explicit := os.Getenv("RADAR_AGENT_HOST"); explicit != "" {
-		return node, []string{explicit}, nil
+	return hostCommandSelection{node: node, override: os.Getenv("RADAR_AGENT_HOST")}, nil
+}
+
+func hostCommand(expected *hostCommandSelection) (string, []string, error) {
+	selected, err := selectHostCommand()
+	if err != nil {
+		return "", nil, err
+	}
+	if expected != nil && selected != *expected {
+		return "", nil, startPlanUnavailable()
+	}
+	if selected.override != "" {
+		return selected.node, []string{selected.override}, nil
 	}
 	root, err := Root()
 	if err != nil {
 		return "", nil, err
 	}
 	host, err := agentruntime.Ensure(root)
-	return node, []string{host}, err
+	return selected.node, []string{host}, err
 }
 
 func (m *Manager) status(ctx context.Context, reg Registration) protocol.AgentStatus {
@@ -363,7 +378,11 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		} else if alive {
 			return fmt.Errorf("runner process exists but is not ready; inspect its logs before replacement")
 		}
-		command, args, err := hostCommand()
+		var expected *hostCommandSelection
+		if retained != nil {
+			expected = &retained.launch
+		}
+		command, args, err := hostCommand(expected)
 		if err != nil {
 			return err
 		}

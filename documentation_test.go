@@ -726,3 +726,15 @@ func TestDocumentationOriginalAgentStartupConfigAdmission(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalAgentStartupLauncherAdmission(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original native launcher selection admission", "original resolved Node path", "`RADAR_AGENT_HOST` override selector", "capture does not materialize", "at most 4096 bytes", "Private selectors are cloned and budgeted", "Ordinary native lifecycle override policy is unchanged", "before materializing a supplied runtime", "Unrelated PATH changes", "retry authority is never restored", "Post-attempt observation", "point-in-time selector admission", "Replacing contents at an unchanged path", "changes after the final check remain possible", "actual fresh user consent", "persisted formats remain unchanged"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original launcher admission boundary %q", want)
+		}
+	}
+}

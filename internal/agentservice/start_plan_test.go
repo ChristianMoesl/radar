@@ -532,6 +532,9 @@ func TestNativeStartPlanExecutesExistingRunnerAndRetainsPartialIntent(t *testing
 				t.Fatal(err)
 			}
 			t.Setenv("RADAR_AGENT_HOST", filepath.Join(repo, "agent-host/src/runner.ts"))
+			if kind == "launch_failure" {
+				t.Setenv("RADAR_AGENT_HOST", filepath.Join(t.TempDir(), "missing-runner.js"))
+			}
 			UseWorkspaceBindingFixture(t, reg.Workspace)
 			t.Cleanup(func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -559,9 +562,6 @@ func TestNativeStartPlanExecutesExistingRunnerAndRetainsPartialIntent(t *testing
 				return err
 			})
 			before := startFixtureRegistration(t, reg)
-			if kind == "launch_failure" {
-				t.Setenv("PATH", t.TempDir())
-			}
 			if kind == "unrelated_write" {
 				if err := os.WriteFile(filepath.Join(dir, "unrelated"), []byte("unchanged admission"), 0600); err != nil {
 					t.Fatal(err)

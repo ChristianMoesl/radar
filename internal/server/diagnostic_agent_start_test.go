@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -231,6 +232,67 @@ func TestDiagnosticAgentStartPrivateOriginalConfigAdmission(t *testing.T) {
 		})
 	}
 }
+func TestDiagnosticAgentStartPrivateOriginalLauncherAdmission(t *testing.T) {
+	for _, kind := range []string{"capture_missing_node", "capture_relative_override", "apply_host_changed", "apply_node_changed", "approval_host_changed", "approval_node_changed"} {
+		t.Run(kind, func(t *testing.T) {
+			s, _, _, w, q, file, pending := startAdapterFixture(t, "origin")
+			t.Setenv("RADAR_AGENT_HOST", "/original/runner.js")
+			v := mustStartPreview(t, s, q)
+			change := func() {
+				if strings.Contains(kind, "node_changed") {
+					node, err := exec.LookPath("node")
+					if err != nil {
+						t.Fatal(err)
+					}
+					dir := t.TempDir()
+					if err := os.Symlink(node, filepath.Join(dir, "node")); err != nil {
+						t.Fatal(err)
+					}
+					t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+				} else {
+					t.Setenv("RADAR_AGENT_HOST", "/replacement/runner.js")
+				}
+			}
+			if strings.HasPrefix(kind, "capture_") {
+				if kind == "capture_missing_node" {
+					t.Setenv("PATH", t.TempDir())
+				} else {
+					t.Setenv("RADAR_AGENT_HOST", "relative/runner.js")
+				}
+				if _, err := s.prepareDiagnosticAgentStart(context.Background(), q, q.AgentID); err == nil {
+					t.Fatal("unavailable/unsafe launcher admitted")
+				}
+				if p := s.cleanupPlans[v.taskID]; p.id != v.planID {
+					t.Fatal("failed launcher capture superseded original plan")
+				}
+			} else {
+				if strings.HasPrefix(kind, "apply_") {
+					change()
+				}
+				approvals := 0
+				apply := startApply(q, v)
+				approve := func(context.Context, diagnosticAgentStartView) error {
+					approvals++
+					if strings.HasPrefix(kind, "approval_") {
+						change()
+					}
+					return nil
+				}
+				got, err := s.applyDiagnosticAgentStart(context.Background(), apply, q.AgentID, approve)
+				if err == nil || got.dispatched || approvals != 1 {
+					t.Fatal("changed launcher entered native dispatch", approvals, err)
+				}
+				if _, err := s.applyDiagnosticAgentStart(context.Background(), apply, q.AgentID, approve); err == nil || approvals != 1 {
+					t.Fatal("changed launcher restored one-use approval")
+				}
+			}
+			if w.effects != 0 || *pending || stopDesired(t, file) {
+				t.Fatal("launcher refusal executed workspace, changed intent or invalidated publication")
+			}
+		})
+	}
+}
+
 func allowDiagnosticStart(context.Context, diagnosticAgentStartView) error { return nil }
 func startApply(q protocol.DiagnosticMaintenanceRequest, v diagnosticAgentStartView) protocol.DiagnosticMaintenanceRequest {
 	q.Mode, q.PlanID = "apply", v.planID
@@ -427,6 +489,9 @@ func TestDiagnosticAgentStartPrivatePartialIntentAndHandlerIndependence(t *testi
 			defer cancel()
 			if kind == "partial_intent" {
 				w.complete = true
+				// Retain the same valid launcher selection, then let its missing
+				// fixture script fail after desired persistence and child launch.
+				t.Setenv("RADAR_AGENT_HOST", filepath.Join(t.TempDir(), "missing-runner.cjs"))
 			}
 			inspections := 0
 			p.wrap = func(native integration.AgentStartPlan) integration.AgentStartPlan {
@@ -454,11 +519,6 @@ func TestDiagnosticAgentStartPrivatePartialIntentAndHandlerIndependence(t *testi
 				return wrap
 			}
 			v := mustStartPreview(t, s, q)
-			// Refuse host lookup deterministically after desired persistence, before any
-			// child launch. This is fixture-local missing Node, not a production change.
-			if kind == "partial_intent" {
-				t.Setenv("PATH", t.TempDir())
-			}
 			var got diagnosticAgentStartView
 			var err error
 			panicked := false
