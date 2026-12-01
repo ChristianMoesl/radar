@@ -870,8 +870,9 @@ reaches the trusted daemon approval before workspace effects, remains original
 across later selector drift and survives a partial native failure. Denial and
 refusal consume admission without replay. The wrapper serializes as `{}` and
 cannot be reconstructed from JSON; public finite responses gain no paths or
-commands. Existing selector/config freshness checks and native launch remain the
-same, with no second executor or new I/O.
+commands. Existing selector/config freshness checks reuse the original native
+launch, with no second executor. Working-directory admission below additionally
+binds the original host cwd path without reading script contents.
 
 This is original declaration disclosure, not actual interactive user consent,
 entrypoint or launcher content/symlink/dependency/environment/loaded-code
@@ -880,3 +881,36 @@ boundaries stay explicit. Public daemon/CLI/Pi startup remains unsupported;
 schema44/`runtime_controls:false` and persisted formats remain unchanged. Actual
 fresh exact-target effect consent and resource outcomes still precede public
 startup; restart needs separate shutdown/partial-failure design.
+
+## Original retained host working directory
+
+The original native child inherits the host process working directory, not the
+registered workspace path. The supplied runner resolves a relative entrypoint
+against that cwd. A changed cwd previously reached the retained trusted guard
+with unchanged Node, host override and registration. Retained capture now binds
+the original host cwd path and discloses `WorkingDirectory` through the existing
+private immutable runner declaration before approval. Missing, unavailable,
+relative, unclean, control-containing, invalid UTF-8 or over-4096-byte cwd evidence
+refuses; no empty cwd or workspace-path fallback is permitted. Strings are cloned
+and included in native and combined daemon retention budgets, never public JSON.
+
+The existing native admission checkpoints recheck the original cwd path before
+and after the trusted guard, across workspace preparation and at final launch
+admission. Actual command selection also refuses known cwd drift before supplied
+runtime materialization. A late refusal preserves accepted desired intent and
+partial workspace/runtime effects, without rollback or renewed retry authority.
+The original child command pins `cmd.Dir` to that disclosed path, so a later
+process-wide chdir cannot silently substitute a different inherited cwd between
+final admission and child creation. Ordinary native startup still inherits cwd;
+there is no alternate launcher, cwd mutation or new public control.
+
+This binds a path selection, not directory identity, a filesystem reservation,
+resolved entrypoint contents, symlink targets, inherited `PWD`/environment or
+loaded-code attestation. Directory replacement at the same path, restored changes
+and pathname changes after final checks are not excluded. Pinning cwd does not
+make those paths immutable or independently verify resource outcomes. Inspection
+still does not resolve entrypoint contents or materialize/execute a runtime.
+Actual fresh exact-target effect consent and independently grounded resource
+evidence remain required before public daemon/CLI/Pi startup; restart still needs
+separate shutdown/partial-failure design. Schema44/`runtime_controls:false` and
+persisted formats remain unchanged.

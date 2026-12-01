@@ -88,7 +88,8 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 			}
 			runner, runnerKnown := plan.Preview().Runner.Declaration()
 			node, nodeErr := exec.LookPath("node")
-			if !runnerKnown || nodeErr != nil || !plan.Preview().Runner.ValidFor(added.ID, added.Workspace) || runner.Node != node || runner.HostOverride != os.Getenv("RADAR_AGENT_HOST") || runner.Entrypoint != added.Entrypoint || plan.RetainedBytes() < plan.Preview().Runner.RetainedBytes() {
+			directory, directoryErr := os.Getwd()
+			if !runnerKnown || nodeErr != nil || directoryErr != nil || !plan.Preview().Runner.ValidFor(added.ID, added.Workspace) || runner.Node != node || runner.HostOverride != os.Getenv("RADAR_AGENT_HOST") || runner.Entrypoint != added.Entrypoint || runner.WorkingDirectory != directory || plan.RetainedBytes() < plan.Preview().Runner.RetainedBytes() {
 				t.Fatal("provider lost original native runner declaration", nodeErr)
 			}
 			note, known := plan.Preview().Note.Note()

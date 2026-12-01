@@ -744,9 +744,21 @@ func TestDocumentationOriginalAgentStartupRunnerDisclosure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Original runner declaration for trusted approval", "AgentStartRunnerPreview", "Declaration()", "zero evidence is unknown", "exactly as declared", "not the host process working directory", "bounded to 4096 bytes", "combined\npolicy budget", "without replacing an earlier valid plan", "before workspace effects", "no second executor or new I/O", "not actual interactive user consent", "persisted formats remain unchanged"} {
+	for _, want := range []string{"Original runner declaration for trusted approval", "AgentStartRunnerPreview", "Declaration()", "zero evidence is unknown", "exactly as declared", "not the host process working directory", "bounded to 4096 bytes", "combined\npolicy budget", "without replacing an earlier valid plan", "before workspace effects", "no second executor", "not actual interactive user consent", "persisted formats remain unchanged"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing original runner disclosure boundary %q", want)
+		}
+	}
+}
+
+func TestDocumentationOriginalAgentStartupWorkingDirectory(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original retained host working directory", "original host cwd path", "WorkingDirectory", "no empty cwd or workspace-path fallback", "combined daemon retention budgets", "before supplied\nruntime materialization", "pins `cmd.Dir`", "Ordinary native startup still inherits cwd", "without rollback or renewed retry authority", "not directory identity", "inherited `PWD`/environment", "Actual fresh exact-target effect consent", "persisted formats remain unchanged"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing retained working-directory boundary %q", want)
 		}
 	}
 }

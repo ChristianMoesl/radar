@@ -380,6 +380,10 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		}
 		var expected *hostCommandSelection
 		if retained != nil {
+			// Refuse changed inherited cwd before supplied-runtime materialization.
+			if !retained.launchCurrent(ctx) {
+				return startPlanUnavailable()
+			}
 			expected = &retained.launch
 		}
 		command, args, err := hostCommand(expected)
@@ -401,6 +405,11 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		args = append(args, "--id", reg.ID, "--entrypoint", reg.Entrypoint, "--data-dir", dir, "--config", filepath.Join(dir, "config.json"), "--socket", path)
 		args = append(args, "--workspace", reg.Workspace.Path, "--workspace-id", reg.Workspace.ID)
 		cmd := exec.Command(command, args...)
+		if retained != nil {
+			// Pin the original disclosed host cwd rather than inheriting a later
+			// process-wide chdir between final admission and child creation.
+			cmd.Dir = retained.directory
+		}
 		daemonSocket, _ := socket.Path()
 		cmd.Env = append(os.Environ(), "RADAR_SOCKET="+daemonSocket)
 		if os.Getenv("RADAR_BINARY") == "" {

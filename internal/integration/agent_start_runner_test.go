@@ -10,11 +10,11 @@ import (
 )
 
 func runnerDeclarationFixture() AgentStartRunnerDeclaration {
-	return AgentStartRunnerDeclaration{ID: "worker", Workspace: protocol.AgentWorkspaceBinding{ID: "workspace", Path: "/PRIVATE/workspace", Mode: "local"}, Node: "/PRIVATE/bin/node", HostOverride: "/PRIVATE/runner.js", Entrypoint: "relative/original entry.ts"}
+	return AgentStartRunnerDeclaration{ID: "worker", Workspace: protocol.AgentWorkspaceBinding{ID: "workspace", Path: "/PRIVATE/workspace", Mode: "local"}, Node: "/PRIVATE/bin/node", HostOverride: "/PRIVATE/runner.js", Entrypoint: "relative/original entry.ts", WorkingDirectory: "/PRIVATE/original host cwd"}
 }
 
 func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testing.T) {
-	for _, kind := range []string{"override", "supplied", "sandbox", "absolute_entrypoint", "maximum_entrypoint"} {
+	for _, kind := range []string{"override", "supplied", "sandbox", "absolute_entrypoint", "maximum_entrypoint", "maximum_directory"} {
 		t.Run(kind, func(t *testing.T) {
 			d := runnerDeclarationFixture()
 			switch kind {
@@ -26,13 +26,15 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 				d.Entrypoint = "/PRIVATE/original.ts"
 			case "maximum_entrypoint":
 				d.Entrypoint = strings.Repeat("a", 4096)
+			case "maximum_directory":
+				d.WorkingDirectory = "/" + strings.Repeat("a", 4095)
 			}
 			want := d
 			p, err := NewAgentStartRunnerPreview(d)
-			if err != nil || !p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() < 1024+4*(len(d.Node)+len(d.HostOverride)+len(d.Entrypoint)) {
+			if err != nil || !p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() < 1024+4*(len(d.Node)+len(d.HostOverride)+len(d.Entrypoint)+len(d.WorkingDirectory)) {
 				t.Fatal("missing/unbudgeted original declaration", err)
 			}
-			d.Entrypoint, d.Node, d.Workspace.Path = "mutation", "/mutation", "/mutation"
+			d.Entrypoint, d.Node, d.Workspace.Path, d.WorkingDirectory = "mutation", "/mutation", "/mutation", "/mutation"
 			var wg sync.WaitGroup
 			for i := 0; i < 8; i++ {
 				wg.Add(1)
@@ -43,7 +45,7 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 						if !ok || got != want {
 							t.Error("original declaration mutated")
 						}
-						got.Node, got.HostOverride, got.Entrypoint, got.Workspace.Path = "private mutation", "private mutation", "private mutation", "private mutation"
+						got.Node, got.HostOverride, got.Entrypoint, got.Workspace.Path, got.WorkingDirectory = "private mutation", "private mutation", "private mutation", "private mutation", "private mutation"
 					}
 				}()
 			}
@@ -75,7 +77,7 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 }
 
 func TestAgentStartRunnerRefusesUnsafeMissingAndOversizedDeclaration(t *testing.T) {
-	for _, kind := range []string{"agent", "agent_case", "agent_length", "workspace", "workspace_path", "workspace_mode", "sandbox_missing", "local_sandbox", "node_missing", "node_relative", "node_unclean", "host_relative", "host_unclean", "entry_missing", "entry_blank", "entry_control", "entry_utf8", "entry_length", "node_control", "host_length"} {
+	for _, kind := range []string{"agent", "agent_case", "agent_length", "workspace", "workspace_path", "workspace_mode", "sandbox_missing", "local_sandbox", "node_missing", "node_relative", "node_unclean", "host_relative", "host_unclean", "entry_missing", "entry_blank", "entry_control", "entry_utf8", "entry_length", "node_control", "host_length", "directory_missing", "directory_relative", "directory_unclean", "directory_control", "directory_utf8", "directory_length"} {
 		t.Run(kind, func(t *testing.T) {
 			d := runnerDeclarationFixture()
 			switch kind {
@@ -119,6 +121,18 @@ func TestAgentStartRunnerRefusesUnsafeMissingAndOversizedDeclaration(t *testing.
 				d.Node = "/private\x1bnode"
 			case "host_length":
 				d.HostOverride = "/" + strings.Repeat("a", 4096)
+			case "directory_missing":
+				d.WorkingDirectory = ""
+			case "directory_relative":
+				d.WorkingDirectory = "relative"
+			case "directory_unclean":
+				d.WorkingDirectory = "/private/../cwd"
+			case "directory_control":
+				d.WorkingDirectory = "/private\ncwd"
+			case "directory_utf8":
+				d.WorkingDirectory = "/private\xffcwd"
+			case "directory_length":
+				d.WorkingDirectory = "/" + strings.Repeat("a", 4096)
 			}
 			p, err := NewAgentStartRunnerPreview(d)
 			if err == nil || strings.Contains(err.Error(), "private") || p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() != 0 {

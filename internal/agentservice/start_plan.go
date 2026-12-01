@@ -26,6 +26,7 @@ type startCapture struct {
 	files           stopFiles
 	config          stopFile
 	launch          hostCommandSelection
+	directory       string
 	runner          integration.AgentStartRunnerPreview
 	reg             Registration
 	workspace       integration.AgentWorkspaceStartPlan
@@ -96,11 +97,15 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	if err != nil {
 		return fail()
 	}
-	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint})
+	directory, err := captureStartWorkingDirectory(ctx)
 	if err != nil {
 		return fail()
 	}
-	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, launch: launch, runner: runner, reg: reg}
+	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint, WorkingDirectory: directory})
+	if err != nil {
+		return fail()
+	}
+	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, launch: launch, directory: directory, runner: runner, reg: reg}
 	if !c.current(ctx) {
 		return fail()
 	}
@@ -124,7 +129,7 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	worktrees := native.WorktreePreview()
 	mounts := native.MountPreview()
 	ports := native.PortPreview()
-	overhead := stopCaptureBytes(reg, files) + launch.retainedBytes() + runner.RetainedBytes()
+	overhead := stopCaptureBytes(reg, files) + launch.retainedBytes() + 256 + 4*len(directory) + runner.RetainedBytes()
 	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !readiness.ValidFor(reg.Workspace) || !note.ValidFor(reg.Workspace) || !sharedDirectory.ValidFor(reg.Workspace) || !registry.ValidFor(reg.Workspace) || !worktrees.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+readiness.RetainedBytes()+note.RetainedBytes()+sharedDirectory.RetainedBytes()+registry.RetainedBytes()+worktrees.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}
