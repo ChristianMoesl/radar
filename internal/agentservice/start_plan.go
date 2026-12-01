@@ -26,6 +26,7 @@ type startCapture struct {
 	files           stopFiles
 	config          stopFile
 	launch          hostCommandSelection
+	runner          integration.AgentStartRunnerPreview
 	reg             Registration
 	workspace       integration.AgentWorkspaceStartPlan
 	setup           integration.AgentStartSetupPreview
@@ -50,7 +51,7 @@ func (p StartPlan) Preview() integration.AgentStartPreview {
 	if p.capture == nil {
 		return integration.AgentStartPreview{}
 	}
-	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Readiness: p.capture.readiness, Note: p.capture.note, SharedDirectory: p.capture.sharedDirectory, Registry: p.capture.registry, Worktrees: p.capture.worktrees, Mounts: p.capture.mounts, DesiredPorts: p.capture.ports}
+	return integration.AgentStartPreview{ID: p.capture.reg.ID, Desired: p.capture.reg.Desired, Runner: p.capture.runner, Setup: p.capture.setup, Sandbox: p.capture.sandbox, Readiness: p.capture.readiness, Note: p.capture.note, SharedDirectory: p.capture.sharedDirectory, Registry: p.capture.registry, Worktrees: p.capture.worktrees, Mounts: p.capture.mounts, DesiredPorts: p.capture.ports}
 }
 func (p StartPlan) ExpiresAt() time.Time {
 	if p.capture == nil {
@@ -95,7 +96,11 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	if err != nil {
 		return fail()
 	}
-	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, launch: launch, reg: reg}
+	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint})
+	if err != nil {
+		return fail()
+	}
+	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, launch: launch, runner: runner, reg: reg}
 	if !c.current(ctx) {
 		return fail()
 	}
@@ -119,7 +124,7 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	worktrees := native.WorktreePreview()
 	mounts := native.MountPreview()
 	ports := native.PortPreview()
-	overhead := stopCaptureBytes(reg, files) + launch.retainedBytes()
+	overhead := stopCaptureBytes(reg, files) + launch.retainedBytes() + runner.RetainedBytes()
 	if !setup.ValidFor(reg.Workspace) || !sandbox.ValidFor(reg.Workspace) || !readiness.ValidFor(reg.Workspace) || !note.ValidFor(reg.Workspace) || !sharedDirectory.ValidFor(reg.Workspace) || !registry.ValidFor(reg.Workspace) || !worktrees.ValidFor(reg.Workspace) || !mounts.ValidFor(reg.Workspace) || !ports.ValidFor(reg.Workspace) || !c.current(ctx) || removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !time.Now().Before(expiry) || bytes <= 0 || bytes < setup.RetainedBytes()+readiness.RetainedBytes()+note.RetainedBytes()+sharedDirectory.RetainedBytes()+registry.RetainedBytes()+worktrees.RetainedBytes()+mounts.RetainedBytes()+ports.RetainedBytes() || bytes > startPlanRetainedLimit-overhead {
 		return fail()
 	}

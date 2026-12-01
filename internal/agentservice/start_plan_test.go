@@ -215,7 +215,7 @@ func TestNativeStartPlanCapturePrivateBoundedEffectFree(t *testing.T) {
 	before := startFixtureRegistration(t, reg)
 	guards := 0
 	p := prepareNativeStart(t, m, reg, func(context.Context, func() error) error { guards++; return nil })
-	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Setup: w.plan.setup, Sandbox: w.plan.sandbox, Readiness: w.plan.readiness, Note: w.plan.note, SharedDirectory: w.plan.sharedDirectory, Registry: w.plan.registry, Worktrees: w.plan.worktrees}) || p.RetainedBytes() < w.plan.size || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
+	if p.Preview() != (integration.AgentStartPreview{ID: reg.ID, Desired: reg.Desired, Runner: p.capture.runner, Setup: w.plan.setup, Sandbox: w.plan.sandbox, Readiness: w.plan.readiness, Note: w.plan.note, SharedDirectory: w.plan.sharedDirectory, Registry: w.plan.registry, Worktrees: w.plan.worktrees}) || !p.Preview().Runner.ValidFor(reg.ID, reg.Workspace) || p.RetainedBytes() < w.plan.size+p.Preview().Runner.RetainedBytes() || p.RetainedBytes() > startPlanRetainedLimit || p.ExpiresAt().After(w.plan.expiry) || !time.Now().Before(p.ExpiresAt()) {
 		t.Fatal("bad retained metadata")
 	}
 	preview := p.Preview()

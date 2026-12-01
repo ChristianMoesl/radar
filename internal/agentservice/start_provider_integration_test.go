@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -82,8 +83,13 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				return
 			}
 			noReadiness, _ := integration.NewAgentStartReadinessPreview("", "", nil, 0)
-			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness, Note: plan.Preview().Note, SharedDirectory: plan.Preview().SharedDirectory, Registry: plan.Preview().Registry, Worktrees: plan.Preview().Worktrees}) || !plan.Preview().SharedDirectory.ValidFor(added.Workspace) || !plan.Preview().Note.ValidFor(added.Workspace) || !plan.Preview().Worktrees.ValidFor(added.Workspace) || plan.Preview().Worktrees.Count() != 0 || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
+			if err != nil || guards != 0 || plan.Preview() != (integration.AgentStartPreview{ID: added.ID, Desired: false, Runner: plan.Preview().Runner, Setup: integration.AgentStartSetupPreview{Location: integration.AgentStartSetupNone}, Sandbox: integration.AgentStartSandboxPreview{Effect: integration.AgentStartSandboxNone}, Readiness: noReadiness, Note: plan.Preview().Note, SharedDirectory: plan.Preview().SharedDirectory, Registry: plan.Preview().Registry, Worktrees: plan.Preview().Worktrees}) || !plan.Preview().SharedDirectory.ValidFor(added.Workspace) || !plan.Preview().Note.ValidFor(added.Workspace) || !plan.Preview().Worktrees.ValidFor(added.Workspace) || plan.Preview().Worktrees.Count() != 0 || plan.Observation() != (integration.AgentStartObservation{}) || plan.RetainedBytes() <= 0 || !time.Now().Before(plan.ExpiresAt()) {
 				t.Fatal("bad/effectful source capture", err)
+			}
+			runner, runnerKnown := plan.Preview().Runner.Declaration()
+			node, nodeErr := exec.LookPath("node")
+			if !runnerKnown || nodeErr != nil || !plan.Preview().Runner.ValidFor(added.ID, added.Workspace) || runner.Node != node || runner.HostOverride != os.Getenv("RADAR_AGENT_HOST") || runner.Entrypoint != added.Entrypoint || plan.RetainedBytes() < plan.Preview().Runner.RetainedBytes() {
+				t.Fatal("provider lost original native runner declaration", nodeErr)
 			}
 			note, known := plan.Preview().Note.Note()
 			registryTarget, registryKnown := plan.Preview().Registry.Target()

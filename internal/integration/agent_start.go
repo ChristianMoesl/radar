@@ -21,6 +21,7 @@ type AgentStartGuard func(context.Context, func() error) error
 type AgentStartPreview struct {
 	ID              string
 	Desired         bool
+	Runner          AgentStartRunnerPreview
 	Setup           AgentStartSetupPreview
 	Sandbox         AgentStartSandboxPreview
 	Readiness       AgentStartReadinessPreview

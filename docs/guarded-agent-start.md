@@ -844,3 +844,39 @@ CLI and Pi startup stay unsupported; schema44/`runtime_controls:false` and
 persisted formats remain unchanged. Actual fresh exact-target effect consent and
 independently grounded resource evidence still precede public startup. Restart
 retains its separate shutdown/partial-failure design.
+
+## Original runner declaration for trusted approval
+
+Original Node/host selector freshness was retained natively but did not reach
+trusted effect approval. `AgentStartRunnerPreview` now carries that original
+selection and the exact registered entrypoint argument, bound to the exact agent
+and registered workspace. `Declaration()` returns a detached data-only value;
+zero evidence is unknown, never known empty or no launch. An empty host override
+means the supplied runtime in the same Radar binary, not an omitted executable.
+
+This private disclosure is copied from the original capture. Inspection does not
+resolve Node again, materialize a runtime, read entrypoint/script contents or
+perform effects. The entrypoint is disclosed exactly as declared, including a
+relative path or spaces; it is not normalized or resolved. The registered
+workspace is a binding, not the host process working directory. Node and override
+paths keep their existing absolute/clean selector bounds. Entrypoint text is
+nonblank, valid UTF-8/control-free and bounded to 4096 bytes for this private
+admission only; ordinary registration/loading semantics are unchanged.
+
+Cloned private strings join native retention accounting and the daemon's combined
+policy budget. Missing/wrong-agent/wrong-workspace or under-budget disclosure
+refuses without replacing an earlier valid plan. Real Manager/provider evidence
+reaches the trusted daemon approval before workspace effects, remains original
+across later selector drift and survives a partial native failure. Denial and
+refusal consume admission without replay. The wrapper serializes as `{}` and
+cannot be reconstructed from JSON; public finite responses gain no paths or
+commands. Existing selector/config freshness checks and native launch remain the
+same, with no second executor or new I/O.
+
+This is original declaration disclosure, not actual interactive user consent,
+entrypoint or launcher content/symlink/dependency/environment/loaded-code
+attestation, or independently grounded resource evidence. All of those remaining
+boundaries stay explicit. Public daemon/CLI/Pi startup remains unsupported;
+schema44/`runtime_controls:false` and persisted formats remain unchanged. Actual
+fresh exact-target effect consent and resource outcomes still precede public
+startup; restart needs separate shutdown/partial-failure design.

@@ -1,0 +1,104 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"radar/internal/integration"
+)
+
+func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testing.T) {
+	for _, host := range []string{"", "/PRIVATE/original runner.js"} {
+		for _, kind := range []string{"deny", "partial_native", "selector_drift"} {
+			t.Run(map[bool]string{true: "supplied", false: "override"}[host == ""]+"/"+kind, func(t *testing.T) {
+				s, _, _, w, q, _, pending := startAdapterFixture(t, "origin")
+				t.Setenv("RADAR_AGENT_HOST", host)
+				v := mustStartPreview(t, s, q)
+				node, err := exec.LookPath("node")
+				if err != nil {
+					t.Fatal(err)
+				}
+				original, ok := v.runner.Declaration()
+				if !ok || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || w.effects != 0 {
+					t.Fatal("missing original runner disclosure", err)
+				}
+				if kind == "selector_drift" {
+					t.Setenv("RADAR_AGENT_HOST", "/PRIVATE/replacement.js")
+				}
+				approvals := 0
+				got, err := s.applyDiagnosticAgentStart(context.Background(), startApply(q, v), q.AgentID, func(_ context.Context, shown diagnosticAgentStartView) error {
+					approvals++
+					declaration, ok := shown.runner.Declaration()
+					if !ok || shown != v || declaration != original || w.effects != 0 {
+						t.Fatal("approval adopted a new runner declaration")
+					}
+					declaration.Entrypoint, declaration.Node, declaration.HostOverride = "replacement", "/replacement", "/replacement"
+					if kind == "deny" {
+						return errors.New("PRIVATE denial")
+					}
+					return nil
+				})
+				if approvals != 1 {
+					t.Fatal("approval missing or repeated")
+				}
+				if kind == "partial_native" {
+					if err != nil || !got.dispatched || got.runner != v.runner || got.problem != "native_error" || w.effects != 1 || !*pending {
+						t.Fatal("partial native failure lost original runner declaration", err)
+					}
+				} else if err == nil || w.effects != 0 || *pending {
+					t.Fatal("denial/drift entered native effects", err)
+				}
+				if d, ok := v.runner.Declaration(); !ok || d != original {
+					t.Fatal("approval mutated original runner declaration")
+				}
+				before := w.effects
+				if _, err := s.applyDiagnosticAgentStart(context.Background(), startApply(q, v), q.AgentID, allowDiagnosticStart); err == nil || w.effects != before {
+					t.Fatal("runner disclosure restored one-use admission")
+				}
+				for _, item := range []any{v, v.runner} {
+					raw, err := json.Marshal(item)
+					if err != nil || string(raw) != "{}" {
+						t.Fatal("private runner disclosure serialized", err)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestDiagnosticAgentStartPrivateInvalidRunnerDisclosurePreservesOriginalPlan(t *testing.T) {
+	for _, kind := range []string{"missing", "wrong_agent", "wrong_binding", "underreported_bytes"} {
+		t.Run(kind, func(t *testing.T) {
+			s, _, provider, w, q, _, _ := startAdapterFixture(t, "origin")
+			v := mustStartPreview(t, s, q)
+			declaration, _ := v.runner.Declaration()
+			if kind == "wrong_agent" {
+				declaration.ID = "other"
+			}
+			if kind == "wrong_binding" {
+				declaration.Workspace.Path = "/PRIVATE/replacement"
+			}
+			bad, err := integration.NewAgentStartRunnerPreview(declaration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if kind == "missing" {
+				bad = integration.AgentStartRunnerPreview{}
+			}
+			provider.wrap = func(native integration.AgentStartPlan) integration.AgentStartPlan {
+				bytes := native.RetainedBytes()
+				if kind == "underreported_bytes" {
+					bytes = bad.RetainedBytes() - 1
+				}
+				return startAdapterWrappedPlan{AgentStartPlan: native, expires: native.ExpiresAt(), bytes: bytes, preview: func(p integration.AgentStartPreview) integration.AgentStartPreview { p.Runner = bad; return p }}
+			}
+			if _, err := s.prepareDiagnosticAgentStart(context.Background(), q, q.AgentID); err == nil || strings.Contains(err.Error(), "PRIVATE") || w.effects != 0 || s.cleanupPlans[v.taskID].id != v.planID {
+				t.Fatal("bad runner disclosure replaced original plan", err)
+			}
+		})
+	}
+}

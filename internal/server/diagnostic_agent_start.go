@@ -24,6 +24,7 @@ type diagnosticAgentStartView struct {
 	desired, dispatched                                                       bool
 	mode, problem, outcome                                                    string
 	observation                                                               integration.AgentStartObservation
+	runner                                                                    integration.AgentStartRunnerPreview
 	setup                                                                     integration.AgentStartSetupPreview
 	sandbox                                                                   integration.AgentStartSandboxPreview
 	readiness                                                                 integration.AgentStartReadinessPreview
@@ -98,7 +99,7 @@ func (s *Server) prepareDiagnosticAgentStart(ctx context.Context, q protocol.Dia
 	p.native = native
 	preview, expires, nativeBytes := native.Preview(), native.ExpiresAt(), native.RetainedBytes()
 	p.expires = expires
-	if preview.ID != id || !preview.Setup.ValidFor(before.workspace) || !preview.Sandbox.ValidFor(before.workspace) || !preview.Readiness.ValidFor(before.workspace) || !preview.Note.ValidFor(before.workspace) || !preview.SharedDirectory.ValidFor(before.workspace) || !preview.Registry.ValidFor(before.workspace) || !preview.Worktrees.ValidFor(before.workspace) || !preview.Mounts.ValidFor(before.workspace) || !preview.DesiredPorts.ValidFor(before.workspace) || nativeBytes < 1 || nativeBytes < preview.Setup.RetainedBytes()+preview.Readiness.RetainedBytes()+preview.Note.RetainedBytes()+preview.SharedDirectory.RetainedBytes()+preview.Registry.RetainedBytes()+preview.Worktrees.RetainedBytes()+preview.Mounts.RetainedBytes()+preview.DesiredPorts.RetainedBytes() || nativeBytes > maxCleanupPlanBytes || expires.IsZero() || expires.After(time.Now().Add(30*time.Second)) {
+	if preview.ID != id || !preview.Runner.ValidFor(id, before.workspace) || !preview.Setup.ValidFor(before.workspace) || !preview.Sandbox.ValidFor(before.workspace) || !preview.Readiness.ValidFor(before.workspace) || !preview.Note.ValidFor(before.workspace) || !preview.SharedDirectory.ValidFor(before.workspace) || !preview.Registry.ValidFor(before.workspace) || !preview.Worktrees.ValidFor(before.workspace) || !preview.Mounts.ValidFor(before.workspace) || !preview.DesiredPorts.ValidFor(before.workspace) || nativeBytes < 1 || nativeBytes < preview.Runner.RetainedBytes()+preview.Setup.RetainedBytes()+preview.Readiness.RetainedBytes()+preview.Note.RetainedBytes()+preview.SharedDirectory.RetainedBytes()+preview.Registry.RetainedBytes()+preview.Worktrees.RetainedBytes()+preview.Mounts.RetainedBytes()+preview.DesiredPorts.RetainedBytes() || nativeBytes > maxCleanupPlanBytes || expires.IsZero() || expires.After(time.Now().Add(30*time.Second)) {
 		return fail()
 	}
 	after, err := s.captureDiagnosticAgentScope(ctx, q, id)
@@ -124,6 +125,7 @@ func (s *Server) prepareDiagnosticAgentStart(ctx context.Context, q protocol.Dia
 	p.view.setup, p.view.sandbox, p.view.readiness, p.view.note, p.view.worktrees, p.view.mounts, p.view.desiredPorts = preview.Setup, preview.Sandbox, preview.Readiness, preview.Note, preview.Worktrees, preview.Mounts, preview.DesiredPorts
 	p.view.sharedDirectory = preview.SharedDirectory
 	p.view.registry = preview.Registry
+	p.view.runner = preview.Runner
 	err = s.retainCleanupPlan(ctx, p.view.taskID, p.view.revision, func(now time.Time) (nativeCleanupPlan, error) {
 		if !now.Before(expires) {
 			return nativeCleanupPlan{}, diagnosticAgentStartUnavailable()
