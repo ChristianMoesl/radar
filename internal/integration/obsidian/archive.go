@@ -122,6 +122,28 @@ func noteReferenced(root string, current note) (bool, error) {
 			return true, nil
 		}
 	}
+	// Path-only associations may use a vault alias or a workspace's notes.md
+	// symlink. Shared reference leases exclude cleanup, not relocation: resolve
+	// these paths inside the existing note transaction before moving anything.
+	var canonical string
+	for _, workspace := range registry.Workspaces {
+		if workspace.NotePath == "" {
+			continue
+		}
+		if canonical == "" {
+			canonical, err = workspacelease.CanonicalPath(current.Path)
+			if err != nil {
+				return false, fmt.Errorf("resolve task note reference: %w", err)
+			}
+		}
+		reference, err := workspacelease.CanonicalPath(workspace.NotePath)
+		if err != nil {
+			return false, fmt.Errorf("resolve workspace note reference %s: %w", workspace.ID, err)
+		}
+		if reference == canonical {
+			return true, nil
+		}
+	}
 	return false, nil
 }
 
