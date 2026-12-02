@@ -14,7 +14,7 @@ import (
 
 // Publication can involve remote I/O. Its proof is valid only for this exact
 // branch and owner. The caller retains deletion admission/update prevention,
-// then resumes the original note transaction and repeats member validation.
+// then resumes the original note transaction and rechecks the member proof.
 // Native removal needs its separate retained admission/binding and independently
 // observed outcome; publication proof alone grants no deletion authority.
 type cleanupPublication struct {
@@ -24,7 +24,7 @@ type cleanupPublication struct {
 	files  map[string]os.FileInfo
 }
 
-func newCleanupPublication(ctx context.Context, root string, owner workspacegroup.Workspace, member workspacegroup.Member) (*cleanupPublication, error) {
+func newCleanupPublication(ctx context.Context, runner workspace.Runner, root string, owner workspacegroup.Workspace, member workspacegroup.Member) (*cleanupPublication, error) {
 	p := &cleanupPublication{owner: owner, member: member, files: map[string]os.FileInfo{}}
 	for _, path := range []string{root, owner.Path, member.Path, member.Repository} {
 		info, err := os.Stat(path)
@@ -33,7 +33,7 @@ func newCleanupPublication(ctx context.Context, root string, owner workspacegrou
 		}
 		p.files[path] = info
 	}
-	head, err := gitOutput(ctx, member.Repository, "rev-parse", "--verify", "refs/heads/"+member.Branch)
+	head, err := runner.Run(ctx, member.Repository, "git", "rev-parse", "--verify", "refs/heads/"+member.Branch)
 	if err != nil {
 		return nil, err
 	}

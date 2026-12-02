@@ -232,6 +232,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		}
 	}()
 	var publication *cleanupPublication
+	allowBranchDeletion := req.Target.Operation["delete_branch"] != ""
 	var memberProof *cleanupRemoval
 	var removal *cleanupRemoval
 	var memberValidation *workspace.MemberCleanupValidation
@@ -310,28 +311,6 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 			memberValidation, err = workspace.PrepareDiscardingWorkspaceMember(root, current.ID, member, req.Mode)
 			return err
 		}
-		if req.Target.Operation["delete_branch"] != "" {
-			// Automatic cleanup rechecks after preview; explicit user-confirmed
-			// cleanup keeps its existing force semantics.
-			if !req.Mode.DiscardChanges() {
-				plan, planErr := workspace.PlanManagedWorktreeRemoval(ctx, workspace.ExecRunner{}, member)
-				if planErr != nil {
-					return planErr
-				}
-				if plan.DeleteBranch && publication == nil {
-					// Suspend only this read-only proof. The final callback
-					// rechecks the pinned member proof and binds native removal before
-					// its separately guarded command/registry-publication phase.
-					publication, err = newCleanupPublication(ctx, root, current, member)
-					return err
-				}
-				if publication != nil {
-					if err := publication.checkHead(ctx); err != nil {
-						return err
-					}
-				}
-			}
-		}
 		// Only the fully prepared registered member leaves this transaction.
 		// Pending/unregistered fallback above retains its original locking.
 		removal, err = newCleanupRemoval(root, current, member, memberValidation, publication)
@@ -341,6 +320,21 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 	if err == nil && memberProof != nil {
 		runner := cleanupRemovalRunner{Runner: cleanupValidationRunner{}, binding: memberProof}
 		err = validateCleanupMemberWithRunner(ctx, runner, root, memberProof.member)
+		if err == nil && allowBranchDeletion && !req.Mode.DiscardChanges() {
+			// These native reads retain the complete original member binding but
+			// must not hold the unrelated-workspace note transaction. A conservative
+			// keep decision stays binding even if sharing later disappears.
+			planner := cleanupRemovalRunner{Runner: workspace.ExecRunner{}, binding: memberProof}
+			var plan workspace.ManagedWorktreeRemovalPlan
+			plan, err = workspace.PlanManagedWorktreeRemoval(ctx, planner, memberProof.member)
+			allowBranchDeletion = err == nil && plan.DeleteBranch
+			if err == nil && allowBranchDeletion {
+				publication, err = newCleanupPublication(ctx, runner, root, memberProof.owner, memberProof.member)
+				if err == nil {
+					err = publication.verify(ctx)
+				}
+			}
+		}
 		if err == nil {
 			err = workspacegroup.WithNoteLock(root, run)
 		}
@@ -353,16 +347,10 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 			err = workspacegroup.WithNoteLock(root, run)
 		}
 	}
-	if err == nil && publication != nil {
-		err = publication.verify(ctx)
-		if err == nil {
-			err = workspacegroup.WithNoteLock(root, run)
-		}
-	}
 	if err == nil && removal != nil {
 		// A keep-branch preview stays binding even if sharing ends. Native
 		// removal retains its own branch admission and independent observation.
-		err = removal.execute(ctx, req.Mode, req.Target.Operation["delete_branch"] != "")
+		err = removal.execute(ctx, req.Mode, allowBranchDeletion)
 	}
 	if err != nil {
 		return protocol.CleanupTarget{}, err

@@ -32,6 +32,10 @@ func pauseRemovalGit(t *testing.T, phase string) (func(), string, string) {
 	bin := t.TempDir()
 	pattern := "*'worktree remove '*"
 	switch phase {
+	case "planning", "planning-result":
+		pattern = "'worktree list --porcelain'"
+	case "planning-head", "planning-head-result":
+		pattern = "'rev-parse --verify refs/heads/feature'"
 	case "validation":
 		pattern = "'rev-parse --show-toplevel'"
 	case "validation-result":
@@ -45,7 +49,7 @@ func pauseRemovalGit(t *testing.T, phase string) (func(), string, string) {
 	}
 	gate := fmt.Sprintf(": > %q\nwhile [ ! -e %q ]; do sleep 0.01; done\n", filepath.Join(bin, "entered"), filepath.Join(bin, "resume"))
 	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\n", filepath.Join(bin, "calls"))
-	if phase == "branch-result" || phase == "validation-result" {
+	if phase == "branch-result" || phase == "validation-result" || phase == "planning-result" || phase == "planning-head-result" {
 		script += fmt.Sprintf("%q \"$@\"\nresult=$?\ncase \"$*\" in %s) %s;; esac\nexit $result\n", real, pattern, gate)
 	} else {
 		script += fmt.Sprintf("case \"$*\" in %s) %s;; esac\nexec %q \"$@\"\n", pattern, gate, real)
@@ -478,7 +482,7 @@ func TestGitRemovalRejectsExpiredPublicationProof(t *testing.T) {
 		if err := validateCleanupMember(f.ctx, f.root, f.group.Members[0]); err != nil {
 			return err
 		}
-		publication, err := newCleanupPublication(f.ctx, f.root, f.group, f.group.Members[0])
+		publication, err := newCleanupPublication(f.ctx, cleanupValidationRunner{}, f.root, f.group, f.group.Members[0])
 		if err != nil {
 			return err
 		}
