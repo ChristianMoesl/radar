@@ -150,3 +150,35 @@ func (v *MemberCleanupValidation) Validate(ctx context.Context) error {
 	}
 	return ctx.Err()
 }
+
+// ValidateAfterRemoval rechecks the original owner/anchor and protected
+// references after independently observed native removal. It never grants
+// deletion authority or treats a missing member as proof of a successful Git
+// command. Accept the fresh registry so final compare-and-remove can call this
+// inside Update without recursively acquiring its mutex.
+func (v *MemberCleanupValidation) ValidateAfterRemoval(ctx context.Context, registry workspacegroup.Registry) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	current, found := workspacegroup.FindByID(registry, v.owner.ID)
+	if !found || !reflect.DeepEqual(current, v.owner) {
+		return fmt.Errorf("managed worktree registration changed; inspect before retrying")
+	}
+	root, err := os.Stat(v.root)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(v.rootInfo, root) {
+		return fmt.Errorf("workspace root filesystem identity changed; inspect before retrying")
+	}
+	if err := v.anchor.validatePath(v.owner.Path); err != nil {
+		return err
+	}
+	if _, err := v.anchor.anchor.Lstat(filepath.Base(v.expected.Path)); !os.IsNotExist(err) {
+		return fmt.Errorf("managed worktree remains or was replaced after removal; inspect before retrying")
+	}
+	if err := validateDiscardingAnchor(v.root, registry, current); err != nil {
+		return err
+	}
+	return ctx.Err()
+}

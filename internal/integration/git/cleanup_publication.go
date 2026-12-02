@@ -15,7 +15,8 @@ import (
 // Publication can involve remote I/O. Its proof is valid only for this exact
 // branch and owner. The caller retains deletion admission/update prevention,
 // then resumes the original note transaction and repeats member validation.
-// This is not authority to move destructive Git or note operations outside it.
+// Native removal needs its separate retained admission/binding and independently
+// observed outcome; publication proof alone grants no deletion authority.
 type cleanupPublication struct {
 	owner  workspacegroup.Workspace
 	member workspacegroup.Member

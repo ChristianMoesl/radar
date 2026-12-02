@@ -232,6 +232,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		}
 	}()
 	var publication *cleanupPublication
+	var removal *cleanupRemoval
 	var memberValidation *workspace.MemberCleanupValidation
 	defer func() {
 		if memberValidation != nil {
@@ -298,11 +299,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 			memberValidation, err = workspace.PrepareDiscardingWorkspaceMember(root, current.ID, member, req.Mode)
 			return err
 		}
-		if req.Target.Operation["delete_branch"] == "" {
-			// A preview that promised to keep a protected/shared branch must not
-			// start deleting it if the other checkout disappears before execution.
-			_, err = workspace.RemoveManagedWorktree(ctx, workspace.ExecRunner{}, member, req.Mode, false)
-		} else {
+		if req.Target.Operation["delete_branch"] != "" {
 			// Automatic cleanup rechecks after preview; explicit user-confirmed
 			// cleanup keeps its existing force semantics.
 			if !req.Mode.DiscardChanges() {
@@ -311,8 +308,9 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 					return planErr
 				}
 				if plan.DeleteBranch && publication == nil {
-					// Suspend only this read-only phase. Actual deletion and note/
-					// registry changes still share their original transaction.
+					// Suspend only this read-only proof. The final callback
+					// repeats member validation and binds native removal before
+					// its separately guarded command/registry-publication phase.
 					publication, err = newCleanupPublication(ctx, root, current, member)
 					return err
 				}
@@ -322,12 +320,11 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 					}
 				}
 			}
-			_, err = workspace.RemoveManagedWorktree(ctx, workspace.ExecRunner{}, member, req.Mode, true)
 		}
-		if err != nil {
-			return err
-		}
-		return workspacegroup.RemoveMember(root, req.Target.Path)
+		// Only the fully prepared registered member leaves this transaction.
+		// Pending/unregistered fallback above retains its original locking.
+		removal, err = newCleanupRemoval(root, current, member, memberValidation, publication)
+		return err
 	}
 	err = workspacegroup.WithNoteLock(root, run)
 	if err == nil && memberValidation != nil {
@@ -343,6 +340,11 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		if err == nil {
 			err = workspacegroup.WithNoteLock(root, run)
 		}
+	}
+	if err == nil && removal != nil {
+		// A keep-branch preview stays binding even if sharing ends. Native
+		// removal retains its own branch admission and independent observation.
+		err = removal.execute(ctx, req.Mode, req.Target.Operation["delete_branch"] != "")
 	}
 	if err != nil {
 		return protocol.CleanupTarget{}, err

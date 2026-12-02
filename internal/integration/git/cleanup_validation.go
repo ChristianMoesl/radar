@@ -14,30 +14,8 @@ import (
 // validateCleanupMember checks the actual checkout, not just cached source
 // metadata. Expiry never turns an invalid registration into deletion authority.
 func validateCleanupMember(ctx context.Context, root string, member workspacegroup.Member) error {
-	if issue := cleanup.LocationIssue(member.Path, root); issue != "" {
-		return fmt.Errorf("%s: %s", member.Path, issue)
-	}
-	rel, err := filepath.Rel(root, member.Path)
-	if err != nil {
+	if err := validateCleanupMemberPaths(root, member); err != nil {
 		return err
-	}
-	path := root
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		path = filepath.Join(path, part)
-		info, err := os.Lstat(path)
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() {
-			return fmt.Errorf("managed worktree and its parents must be directories, not symlinks: %s", path)
-		}
-	}
-	gitFile, err := os.Lstat(filepath.Join(member.Path, ".git"))
-	if err != nil {
-		return err
-	}
-	if !gitFile.Mode().IsRegular() {
-		return fmt.Errorf("managed member must be a linked worktree, not a primary checkout or symlink: %s", member.Path)
 	}
 	top, err := gitOutput(ctx, member.Path, "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -83,6 +61,37 @@ func validateCleanupMember(ctx context.Context, root string, member workspacegro
 			return err
 		}
 		return fmt.Errorf("managed worktree is locked: %s", member.Path)
+	}
+	return nil
+}
+
+// Filesystem-only admission can be repeated around native I/O without running
+// a subprocess inside the short note callback. Full Git validation stays above.
+func validateCleanupMemberPaths(root string, member workspacegroup.Member) error {
+	if issue := cleanup.LocationIssue(member.Path, root); issue != "" {
+		return fmt.Errorf("%s: %s", member.Path, issue)
+	}
+	rel, err := filepath.Rel(root, member.Path)
+	if err != nil {
+		return err
+	}
+	path := root
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		path = filepath.Join(path, part)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("managed worktree and its parents must be directories, not symlinks: %s", path)
+		}
+	}
+	gitFile, err := os.Lstat(filepath.Join(member.Path, ".git"))
+	if err != nil {
+		return err
+	}
+	if !gitFile.Mode().IsRegular() {
+		return fmt.Errorf("managed member must be a linked worktree, not a primary checkout or symlink: %s", member.Path)
 	}
 	return nil
 }
