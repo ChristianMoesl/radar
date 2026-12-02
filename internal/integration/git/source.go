@@ -232,6 +232,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		}
 	}()
 	var publication *cleanupPublication
+	var memberProof *cleanupRemoval
 	var removal *cleanupRemoval
 	var memberValidation *workspace.MemberCleanupValidation
 	defer func() {
@@ -250,6 +251,13 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		current, found := workspacegroup.FindByContainingPath(registry, req.Target.Path)
 		if !found || current.ID != group.ID {
 			return fmt.Errorf("managed worktree registration changed; preview cleanup again")
+		}
+		// Check the complete original identity proof before any pending-member
+		// fallback. This callback contains no repeated actual Git identity reads.
+		if memberProof != nil {
+			if err := memberProof.validate(ctx, registry); err != nil {
+				return err
+			}
 		}
 		if publication != nil {
 			if err := publication.refresh(ctx, root, current); err != nil {
@@ -290,7 +298,10 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 				return fmt.Errorf("managed worktree registration changed; preview cleanup again")
 			}
 		}
-		if err := validateCleanupMember(ctx, root, member); err != nil {
+		if memberProof == nil {
+			// Retain actual-owner/member admission, capture filesystem authority in
+			// this transaction, then qualify actual Git identity outside the lock.
+			memberProof, err = newCleanupRemoval(root, current, member, nil, nil)
 			return err
 		}
 		if req.Mode.DiscardChanges() && memberValidation == nil {
@@ -309,7 +320,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 				}
 				if plan.DeleteBranch && publication == nil {
 					// Suspend only this read-only proof. The final callback
-					// repeats member validation and binds native removal before
+					// rechecks the pinned member proof and binds native removal before
 					// its separately guarded command/registry-publication phase.
 					publication, err = newCleanupPublication(ctx, root, current, member)
 					return err
@@ -327,6 +338,13 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		return err
 	}
 	err = workspacegroup.WithNoteLock(root, run)
+	if err == nil && memberProof != nil {
+		runner := cleanupRemovalRunner{Runner: cleanupValidationRunner{}, binding: memberProof}
+		err = validateCleanupMemberWithRunner(ctx, runner, root, memberProof.member)
+		if err == nil {
+			err = workspacegroup.WithNoteLock(root, run)
+		}
+	}
 	if err == nil && memberValidation != nil {
 		scanDone := phasetiming.Start(ctx, "cleanup_member_scan")
 		err = scan(func() error { return memberValidation.Scan(ctx) })

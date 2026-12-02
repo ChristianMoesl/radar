@@ -32,6 +32,10 @@ func pauseRemovalGit(t *testing.T, phase string) (func(), string, string) {
 	bin := t.TempDir()
 	pattern := "*'worktree remove '*"
 	switch phase {
+	case "validation":
+		pattern = "'rev-parse --show-toplevel'"
+	case "validation-result":
+		pattern = "'rev-parse --path-format=absolute --git-dir'"
 	case "status":
 		pattern = "*'status --porcelain'"
 	case "observation":
@@ -41,7 +45,7 @@ func pauseRemovalGit(t *testing.T, phase string) (func(), string, string) {
 	}
 	gate := fmt.Sprintf(": > %q\nwhile [ ! -e %q ]; do sleep 0.01; done\n", filepath.Join(bin, "entered"), filepath.Join(bin, "resume"))
 	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\n", filepath.Join(bin, "calls"))
-	if phase == "branch-result" {
+	if phase == "branch-result" || phase == "validation-result" {
 		script += fmt.Sprintf("%q \"$@\"\nresult=$?\ncase \"$*\" in %s) %s;; esac\nexit $result\n", real, pattern, gate)
 	} else {
 		script += fmt.Sprintf("case \"$*\" in %s) %s;; esac\nexec %q \"$@\"\n", pattern, gate, real)

@@ -18,15 +18,16 @@ import (
 	workspacegroup "radar/internal/integration/workspace/group"
 )
 
-// The caller captures this binding under the original note transaction, after
-// actual member/publication/discard checks, and retains deletion admission until
-// execution returns. Only native removal and outcome reads leave that callback.
+// The caller captures this filesystem binding under the original note
+// transaction and retains deletion admission through identity validation, proofs
+// and native removal. Capture alone grants no authority to remove a checkout.
 // This coordinates cooperating Radar writers, not external Git or filesystem
 // mutation; an in-flight command can have effects before a post-check refuses.
 type cleanupRemoval struct {
 	root          string
 	owner         workspacegroup.Workspace
 	member        workspacegroup.Member
+	gitDir        string
 	validation    *workspace.MemberCleanupValidation
 	files         map[string]os.FileInfo
 	gitFiles      map[string]os.FileInfo
@@ -51,9 +52,9 @@ func newCleanupRemoval(root string, owner workspacegroup.Workspace, member works
 	for _, path := range []string{filepath.Join(member.Path, ".git"), filepath.Join(member.Repository, ".git")} {
 		info, err := os.Lstat(path)
 		if os.IsNotExist(err) && path == filepath.Join(member.Repository, ".git") {
-			// A native bare repository is its own common directory. Full
-			// member validation already established that identity; pin the
-			// absence of a checkout-style pointer rather than inventing one.
+			// A native bare repository has no checkout-style pointer. Pin
+			// that absence; actual Git validation must still establish the
+			// repository identity before this binding can authorize effects.
 			p.gitFiles[path] = nil
 			continue
 		}
@@ -69,7 +70,66 @@ func newCleanupRemoval(root string, owner workspacegroup.Workspace, member works
 			p.pointers[path] = data
 		}
 	}
+	if err := p.pinGitAdministration(); err != nil {
+		return nil, err
+	}
 	return p, nil
+}
+
+// Linked worktree administration is small filesystem metadata. Pin it before
+// native identity reads so branch switches, repointed common dirs/backlinks,
+// replaced registrations and newly locked worktrees cannot outlive that proof.
+func (p *cleanupRemoval) pinGitAdministration() error {
+	pointer, ok := p.pointers[filepath.Join(p.member.Path, ".git")]
+	if !ok {
+		return fmt.Errorf("managed member must have a linked Git pointer")
+	}
+	target, ok := strings.CutPrefix(strings.TrimSpace(string(pointer)), "gitdir:")
+	target = strings.TrimSpace(target)
+	if !ok || target == "" {
+		return fmt.Errorf("managed Git pointer is invalid")
+	}
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(p.member.Path, target)
+	}
+	p.gitDir = filepath.Clean(target)
+	info, err := os.Stat(p.gitDir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("managed Git administration is not a directory")
+	}
+	p.files[p.gitDir] = info
+	for _, name := range []string{"HEAD", "commondir", "gitdir"} {
+		path := filepath.Join(p.gitDir, name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("managed Git administration must use regular files: %s", path)
+		}
+		data, err := readCleanupGitPointer(path)
+		if err != nil {
+			return err
+		}
+		p.gitFiles[path], p.pointers[path] = info, data
+	}
+	return p.validateGitUnlocked()
+}
+
+func (p *cleanupRemoval) validateGitUnlocked() error {
+	if p.removed {
+		return nil
+	}
+	if _, err := os.Lstat(filepath.Join(p.gitDir, "locked")); !os.IsNotExist(err) {
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("managed worktree is locked: %s", p.member.Path)
+	}
+	return nil
 }
 
 func readCleanupGitPointer(path string) ([]byte, error) {
@@ -108,7 +168,13 @@ func (p *cleanupRemoval) validate(ctx context.Context, registry workspacegroup.R
 	if err := agentservice.CheckWorkspaceRemoval(owner.Path); err != nil {
 		return err
 	}
+	if err := p.validateGitUnlocked(); err != nil {
+		return err
+	}
 	for path, expected := range p.files {
+		if p.removed && path == p.gitDir {
+			continue
+		}
 		if p.removed && path == p.member.Path {
 			if _, err := os.Lstat(path); !os.IsNotExist(err) {
 				return fmt.Errorf("managed worktree path remains or was replaced after removal; inspect before retrying")
@@ -127,7 +193,7 @@ func (p *cleanupRemoval) validate(ctx context.Context, registry workspacegroup.R
 		}
 	}
 	for path, expected := range p.gitFiles {
-		if p.removed && path == filepath.Join(p.member.Path, ".git") {
+		if p.removed && (path == filepath.Join(p.member.Path, ".git") || filepath.Dir(path) == p.gitDir) {
 			continue
 		}
 		actual, err := os.Lstat(path)

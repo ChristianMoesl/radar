@@ -8,35 +8,52 @@ import (
 	"strings"
 
 	"radar/internal/cleanup"
+	"radar/internal/integration/workspace"
 	workspacegroup "radar/internal/integration/workspace/group"
 )
+
+// Preserve gitOutput's native output/error handling and five-second command
+// budget when the identity reads are wrapped by per-command binding checks.
+type cleanupValidationRunner struct{ workspace.ExecRunner }
+
+func (cleanupValidationRunner) Run(ctx context.Context, cwd, name string, args ...string) (string, error) {
+	if name != "git" {
+		return "", fmt.Errorf("member validation only permits Git reads")
+	}
+	return gitOutput(ctx, cwd, args...)
+}
 
 // validateCleanupMember checks the actual checkout, not just cached source
 // metadata. Expiry never turns an invalid registration into deletion authority.
 func validateCleanupMember(ctx context.Context, root string, member workspacegroup.Member) error {
+	return validateCleanupMemberWithRunner(ctx, cleanupValidationRunner{}, root, member)
+}
+
+func validateCleanupMemberWithRunner(ctx context.Context, runner workspace.Runner, root string, member workspacegroup.Member) error {
+	output := func(dir string, args ...string) (string, error) { return runner.Run(ctx, dir, "git", args...) }
 	if err := validateCleanupMemberPaths(root, member); err != nil {
 		return err
 	}
-	top, err := gitOutput(ctx, member.Path, "rev-parse", "--show-toplevel")
+	top, err := output(member.Path, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
 	}
-	common, err := gitOutput(ctx, member.Path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := output(member.Path, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return err
 	}
-	repositoryCommon, err := gitOutput(ctx, member.Repository, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	repositoryCommon, err := output(member.Repository, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return err
 	}
-	branch, err := gitOutput(ctx, member.Path, "symbolic-ref", "--quiet", "--short", "HEAD")
+	branch, err := output(member.Path, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if err != nil {
 		return err
 	}
 	if cleanPhysicalPath(top) != cleanPhysicalPath(member.Path) || cleanPhysicalPath(common) != cleanPhysicalPath(repositoryCommon) || strings.TrimSpace(branch) != member.Branch {
 		return fmt.Errorf("managed worktree does not match its registered repository, path and branch: %s", member.Path)
 	}
-	gitDir, err := gitOutput(ctx, member.Path, "rev-parse", "--path-format=absolute", "--git-dir")
+	gitDir, err := output(member.Path, "rev-parse", "--path-format=absolute", "--git-dir")
 	if err != nil {
 		return err
 	}
@@ -66,7 +83,8 @@ func validateCleanupMember(ctx context.Context, root string, member workspacegro
 }
 
 // Filesystem-only admission can be repeated around native I/O without running
-// a subprocess inside the short note callback. Full Git validation stays above.
+// a subprocess inside the short note callback. Actual Git identity is qualified
+// separately using the same read-only commands above.
 func validateCleanupMemberPaths(root string, member workspacegroup.Member) error {
 	if issue := cleanup.LocationIssue(member.Path, root); issue != "" {
 		return fmt.Errorf("%s: %s", member.Path, issue)
