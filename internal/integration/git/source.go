@@ -235,6 +235,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 	allowBranchDeletion := req.Target.Operation["delete_branch"] != ""
 	var memberProof *cleanupRemoval
 	var removal *cleanupRemoval
+	var pendingRemoval *cleanupRemoval
 	var memberValidation *workspace.MemberCleanupValidation
 	defer func() {
 		if memberValidation != nil {
@@ -287,9 +288,10 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 			if wasMember || req.Target.WorkspaceID != "" {
 				return fmt.Errorf("managed worktree registration changed; preview cleanup again")
 			}
-			// Still unregistered after creation completed: an independently
-			// created worktree or a partial addition may be explicitly cleaned.
-			_, err := workspace.RemoveWorktree(ctx, workspace.ExecRunner{}, req.Target.Path, req.Mode)
+			// Wait for creation's note transaction before capturing a still-
+			// unregistered linked checkout. This grants no member or branch
+			// ownership and never permits a registry update or branch deletion.
+			pendingRemoval, err = newPendingCleanupRemoval(root, current, req.Target.Path)
 			return err
 		}
 		// A just-created member may be explicitly removed after waiting for
@@ -312,7 +314,7 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 			return err
 		}
 		// Only the fully prepared registered member leaves this transaction.
-		// Pending/unregistered fallback above retains its original locking.
+		// Pending cleanup above has its own no-publication/no-branch path.
 		removal, err = newCleanupRemoval(root, current, member, memberValidation, publication)
 		return err
 	}
@@ -346,6 +348,9 @@ func (Source) cleanupWithMemberScan(ctx context.Context, req integration.Cleanup
 		if err == nil {
 			err = workspacegroup.WithNoteLock(root, run)
 		}
+	}
+	if err == nil && pendingRemoval != nil {
+		err = pendingRemoval.executePending(ctx, req.Mode)
 	}
 	if err == nil && removal != nil {
 		// A keep-branch preview stays binding even if sharing ends. Native

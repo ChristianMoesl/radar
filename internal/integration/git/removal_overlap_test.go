@@ -49,7 +49,7 @@ func pauseRemovalGit(t *testing.T, phase string) (func(), string, string) {
 	}
 	gate := fmt.Sprintf(": > %q\nwhile [ ! -e %q ]; do sleep 0.01; done\n", filepath.Join(bin, "entered"), filepath.Join(bin, "resume"))
 	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> %q\n", filepath.Join(bin, "calls"))
-	if phase == "branch-result" || phase == "validation-result" || phase == "planning-result" || phase == "planning-head-result" {
+	if phase == "remove-result" || phase == "branch-result" || phase == "validation-result" || phase == "planning-result" || phase == "planning-head-result" {
 		script += fmt.Sprintf("%q \"$@\"\nresult=$?\ncase \"$*\" in %s) %s;; esac\nexit $result\n", real, pattern, gate)
 	} else {
 		script += fmt.Sprintf("case \"$*\" in %s) %s;; esac\nexec %q \"$@\"\n", pattern, gate, real)
