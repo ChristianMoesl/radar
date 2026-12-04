@@ -28,7 +28,7 @@ the request or close the workspace.
 
 `radar_diagnostics` is a typed host tool available only in enabled feedback
 sessions. The current delivery includes observation, separately approved exact
-registered-agent stop preview/apply, exact native runtime-retirement
+registered-agent stop and stopped-registration removal preview/apply, exact native runtime-retirement
 preview/apply, explicit native manual/expiry cleanup previews, freshly approved manual
 bundle guard checks, separately confirmed exact-plan manual and expired cleanup apply,
 exact registered-workspace sandbox recreation apply and collection-only refresh. The overview advertises its
@@ -42,6 +42,9 @@ version, cached daemon/provider status and a typed `settings` policy projection.
 `feedback_sandbox_registered` separately describes the feedback registration;
 it is not runtime presence or an effective sandbox-permission check.
 
+The [maintenance capability and evidence matrix](pi-maintenance-capabilities.md)
+separates all seven shipped apply flows from unfinished acceptance and qualification.
+
 ## Explicit manual cleanup bundle guard check
 
 `cleanup_check` requires fresh exact-task/scope approval for native whole-bundle
@@ -53,7 +56,9 @@ aggregate evidence and no-replay safeguards. Existing preview promises are uncha
 
 `section: "refresh", scope: "installation"` defaults to `action: "preview"`.
 Collection refresh, exact-plan manual cleanup, exact runtime retirement, sandbox
-recreation and exact registered-workspace expiry are the only maintenance apply flows currently exposed. For refresh, origin/feedback scope,
+recreation, exact registered-workspace expiry, registered-agent stop and
+stopped-registration removal are the only maintenance apply flows currently exposed.
+For refresh, origin/feedback scope,
 provider/entity subsets, inventory/log selectors and cleanup selectors are
 rejected; installation-wide **inspection never authorizes mutation**. Preview
 requires a registered feedback workspace and matching daemon but no provider

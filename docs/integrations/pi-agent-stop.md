@@ -8,7 +8,9 @@ Diagnostics schema 44 exposes `radar_diagnostics` section `agent_stop` with exac
 retained task `parent_id` and registered `agent_id`. Overview advertises
 `agent_stop_daemon_client_transport: true`, `agent_stop_previews: true` and
 `agent_stop_apply: true`; broad `runtime_controls` remains false. Start, restart,
-remove, sandbox stop and generic agent controls are unsupported.
+sandbox stop and generic agent controls are unsupported. [Stopped-registration
+removal](pi-agent-removal.md) is a separate supported flow requiring its own
+fresh exact-target removal consent; stop consent never authorizes removal.
 
 Preview reads require fresh interactive exact-target approval. Apply requires
 **separate fresh interactive exact-target interruption consent** covering the

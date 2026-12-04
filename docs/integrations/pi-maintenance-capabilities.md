@@ -1,0 +1,43 @@
+# Maintenance capability and evidence boundaries
+
+[Pi feedback diagnostics](pi-diagnostics.md) · [Documentation](../README.md)
+
+This audit describes the matching schema 44 public surface, not additional authority.
+
+## Supported maintenance and remaining acceptance
+
+The matching overview is the capability contract, not a grant of permission.
+These are the exposed flows and the evidence they do **not** establish:
+
+| Overview capability | Shipped surface | Evidence boundary or remaining work |
+| --- | --- | --- |
+| `collection_only_refresh: true` | Installation-wide collection refresh | A completed attempt is not successful reconciliation or verified remote health; no GC. |
+| `cleanup_apply: true` | Exact-plan manual whole-bundle cleanup | Separate destructive consent and native guards; returned targets are not proof of absence. |
+| `expiry_cleanup_apply: true` | Exact registered-workspace expiry | The complete selected bundle, never an arbitrary subset or permission to delete other workspaces. |
+| `runtime_retirement_apply: true` | Exact native runtime retirement | Native returned-bundle evidence is not independently verified resource success. |
+| `sandbox_recreation_apply: true` | Exact registered-workspace sandbox recreation | Separate interruption/data-loss consent; partial effects never authorize replay. |
+| `agent_stop_apply: true` | [Exact registered-agent stop](pi-agent-stop.md) | Desired-state and bounded listener observations do not prove process exit or release ownership. |
+| `agent_remove_apply: true` | [Stopped-registration removal](pi-agent-removal.md) | Separate removal consent, no implicit stop, data cleanup or sandbox deletion. |
+| `complete_cleanup_execution_eligibility: false` | Explicit bundle guard check is available | Point-in-time guard evidence is neither a held reservation nor apply consent. |
+| `runtime_controls: false` | No public start/restart adapter | Private startup admission is not interactive consent; public disclosure/approval/outcome binding and separate restart failure handling remain unfinished. |
+| `verified_operation_resource_outcomes: false` | Finite native handler, dispatch and checkpoint facts | Complete independently grounded per-target resource outcomes remain unfinished. |
+| `durable_operation_history: false` | Current-daemon managed operations | Restart/reset loses observations; no complete durable audit trail. |
+| `agent_supervision_history: false` | Registration/checkpoints and current-daemon retry/schedule evidence | No complete pre-restart supervision history or inferred runner liveness. |
+| `integration_collection_history: false` | Latest current-daemon collection attempt and last-complete timestamp | Not a durable collection history or proof of cache publication. |
+| `integration_access_checks: false` | Registered interfaces and cached installation status | No fresh authentication/access verification or automatic reconnection. |
+| `workspace_effective_policy: false` | Recorded workspace recipes and explicit current repository declarations | Neither is complete operation-effective policy or historical per-setting provenance. |
+
+Exact registered-target probes are not an installation-wide orphan census or
+complete lease-holder identification. Missing runtime/ownership evidence stays
+unknown; those broader diagnostic gaps are not closed by a successful handler.
+
+There is no consolidated diagnostic-bundle export in this tool. The bounded
+inventory, operation drill-down and filtered redacted log metadata are already
+available separately; raw private logs, payloads, credentials and arbitrary paths
+are not a substitute. Any bundle work must compose those existing allowlisted
+reads with explicit scope, revision/freshness, pagination and total-size bounds,
+not introduce another history platform or silently run probes or maintenance.
+
+Product coverage and qualification debt are separate. A later successful live
+qualification does not diagnose an earlier fixture, collection or catch-up
+failure, and none of these capabilities authorizes a manual live-workflow rerun.

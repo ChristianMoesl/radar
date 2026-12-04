@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	documentation "radar"
 	workspacegroup "radar/internal/integration/workspace/group"
 	"radar/internal/logging"
 	"radar/internal/protocol"
@@ -367,6 +368,48 @@ func TestFeedbackOverviewReturnsNativePolicySourcesWithoutPrivateSettings(t *tes
 	capabilities := result["capabilities"].(map[string]any)
 	if capabilities["configuration_policy_origins"] != true || capabilities["daemon_process_configuration"] != true || capabilities["workspace_effective_policy"] != false || capabilities["daemon_environment"] != false || capabilities["maintenance"] != true || capabilities["collection_only_refresh"] != true || capabilities["cleanup_apply"] != true || capabilities["expiry_cleanup_apply"] != true || capabilities["runtime_controls"] != false || capabilities["agent_stop_daemon_client_transport"] != true || capabilities["agent_remove_daemon_client_transport"] != true || capabilities["agent_remove_previews"] != true || capabilities["agent_remove_apply"] != true || capabilities["agent_stop_previews"] != true || capabilities["agent_stop_apply"] != true || capabilities["current_daemon_managed_operations"] != true || capabilities["native_managed_handler_timing"] != true || capabilities["native_cleanup_completed_phase_aggregates"] != true || capabilities["native_cleanup_returned_target_summaries"] != true || capabilities["native_cleanup_execution_boundaries"] != true || capabilities["durable_operation_history"] != false || capabilities["verified_operation_resource_outcomes"] != false || capabilities["cleanup_preview_lease_contention_probes"] != true || capabilities["current_daemon_agent_supervision"] != true || capabilities["agent_supervision_history"] != false {
 		t.Fatalf("policy advertised as authority: %+v", capabilities)
+	}
+}
+
+func TestFeedbackMaintenanceGuideMatchesAdvertisedCapabilities(t *testing.T) {
+	_, anchor, _ := feedbackDiagnosticsFixture(t)
+	result, err := feedbackDiagnostics(anchor, "overview", logging.LogQuery{Limit: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := documentation.Read("docs/integrations/pi-diagnostics.md")
+	if err != nil || !strings.Contains(index.Content, "(pi-maintenance-capabilities.md)") {
+		t.Fatalf("diagnostics guide must link the separately bounded maintenance matrix: %v", err)
+	}
+	doc, err := documentation.Read("docs/integrations/pi-maintenance-capabilities.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, matrix, ok := strings.Cut(doc.Content, "## Supported maintenance and remaining acceptance\n")
+	if !ok {
+		t.Fatal("maintenance guide needs one current capability and evidence matrix")
+	}
+	matrix, _, _ = strings.Cut(matrix, "\n## ")
+	capabilities := result["capabilities"].(map[string]any)
+	for _, key := range []string{
+		"collection_only_refresh", "cleanup_apply", "expiry_cleanup_apply",
+		"runtime_retirement_apply", "sandbox_recreation_apply", "agent_stop_apply", "agent_remove_apply",
+		"complete_cleanup_execution_eligibility", "runtime_controls", "verified_operation_resource_outcomes",
+		"durable_operation_history", "agent_supervision_history", "integration_collection_history",
+		"integration_access_checks", "workspace_effective_policy",
+	} {
+		value, ok := capabilities[key].(bool)
+		if !ok {
+			t.Fatalf("overview capability %q is missing or not boolean", key)
+		}
+		row := fmt.Sprintf("| `%s: %t` |", key, value)
+		if strings.Count(matrix, row) != 1 {
+			t.Errorf("maintenance guide must advertise exactly one current row %q", row)
+		}
+		opposite := fmt.Sprintf("`%s: %t`", key, !value)
+		if strings.Contains(matrix, opposite) {
+			t.Errorf("maintenance guide contradicts overview: %s", opposite)
+		}
 	}
 }
 

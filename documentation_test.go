@@ -274,13 +274,13 @@ func TestPiDiagnosticsMaintenanceCapabilityBoundaries(t *testing.T) {
 	}{
 		{
 			name:  "overview",
-			want:  []string{"separately confirmed exact-plan manual and expired cleanup apply", "Full provider cleanup eligibility, durable operation history", "runtime controls remain unsupported"},
+			want:  []string{"separately confirmed exact-plan manual and expired cleanup apply", "stopped-registration removal", "Full provider cleanup eligibility, durable operation history", "runtime controls remain unsupported"},
 			stale: "cleanup apply\nand runtime controls are not yet exposed",
 		},
 		{
 			name:    "collection_refresh",
 			heading: "## Explicit installation-wide collection refresh",
-			want:    []string{"Collection refresh, exact-plan manual cleanup, exact runtime retirement, sandbox", "exact registered-workspace expiry", "only maintenance apply flows currently exposed", "installation-wide **inspection never authorizes mutation**"},
+			want:    []string{"Collection refresh, exact-plan manual cleanup, exact runtime retirement, sandbox", "exact registered-workspace expiry", "registered-agent stop", "stopped-registration removal", "only maintenance apply flows currently exposed", "installation-wide **inspection never authorizes mutation**"},
 			stale:   "This is the only maintenance apply currently exposed",
 		},
 		{
@@ -378,7 +378,7 @@ func TestDocumentationAgentStopInterruptionConsentBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, contract := range []string{"schema 44", "section `agent_stop`", "registered `agent_id`", "identified Pi session", "Headless, denied", "desired-state persistence", "not a consent-token issuer", "every attempt consumes", "Context/session recapture", "--section agent_stop", "agent_stop_daemon_client_transport: true", "agent_stop_previews: true", "agent_stop_apply: true", "runtime_controls", "separate fresh interactive exact-target interruption consent", "immutable latest preview", "Duplicate (including escaped)", "30-second expiry", "15-second cap", "including connected shutdown I/O", "expiry observed after effects", "16-entry per-task", "32 KiB", "agent-stop", "not_process_outcome", "no rollback or safe-retry", "Persisted formats", "not a registry/data migration"} {
+	for _, contract := range []string{"schema 44", "section `agent_stop`", "registered `agent_id`", "identified Pi session", "Headless, denied", "desired-state persistence", "not a consent-token issuer", "every attempt consumes", "Context/session recapture", "--section agent_stop", "agent_stop_daemon_client_transport: true", "agent_stop_previews: true", "agent_stop_apply: true", "runtime_controls", "separate fresh interactive exact-target interruption consent", "immutable latest preview", "Duplicate (including escaped)", "30-second expiry", "15-second cap", "including connected shutdown I/O", "expiry observed after effects", "16-entry per-task", "32 KiB", "agent-stop", "not_process_outcome", "no rollback or safe-retry", "Persisted formats", "not a registry/data migration", "(pi-agent-removal.md)", "stop consent never authorizes removal"} {
 		if !strings.Contains(doc.Content, contract) {
 			t.Errorf("stop transport contract omitted %q", contract)
 		}
@@ -392,7 +392,7 @@ func TestDocumentationAgentStopInterruptionConsentBoundary(t *testing.T) {
 			t.Errorf("stop overview omitted %q", contract)
 		}
 	}
-	for _, stale := range []string{"agent_stop_previews: false", "agent_stop_apply: false", "CLI/Pi stop controls remain unsupported"} {
+	for _, stale := range []string{"agent_stop_previews: false", "agent_stop_apply: false", "CLI/Pi stop controls remain unsupported", "remove, sandbox stop and generic agent controls are unsupported"} {
 		if strings.Contains(overview.Content, stale) || strings.Contains(doc.Content, stale) {
 			t.Errorf("stale stop capability %q", stale)
 		}
