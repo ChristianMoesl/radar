@@ -890,8 +890,13 @@ Tint daemon log, and returns typed redacted metadata only: at most 100 entries
 (default 20) and 32 KiB per page. It no longer returns a raw log tail. Free-form
 messages/errors, arbitrary attributes, source locations, paths, credentials and
 raw identities are withheld; unknown messages remain unclassified rather than
-being interpreted as success or failure. No log format, collection policy,
-persisted schema or telemetry/history service changes.
+being interpreted as success or failure. The Pi boundary validates the complete
+envelope, page, entries and namespaced identity hashes before returning either
+text or details, including unavailable responses. Unknown/private siblings,
+invalid counters, changed snapshots, non-progressing cursors or query mismatches
+fail closed. Malformed JSON and host execution errors are sanitized without
+quoting private output; there is no raw-log fallback or automatic retry.
+No log format, collection policy, persisted schema or telemetry/history service changes.
 
 Use `since`/`until` as inclusive `YYYY-MM-DD HH:MM:SS` **native daemon wall times**,
 not UTC/RFC3339 instants: native logs have second precision and no timezone.

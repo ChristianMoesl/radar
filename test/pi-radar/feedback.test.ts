@@ -4,6 +4,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerFeedbackSession, feedbackLinearProject, feedbackLinearWorkspace } from "../../extensions/pi-radar/feedback.ts";
 import { cleanupLimitations as manualCleanupLimitations } from "../../extensions/pi-radar/manual-cleanup.ts";
 import { linearAvailable } from "../../extensions/pi-radar/linear.ts";
+import { logCursor, logFixture } from "./fixtures/logs.ts";
 
 const cleanupLimitations = ["explicit_exact_retained_task_manual_cleanup_proposal_only", "scope_selects_task_entire_related_resource_bundle_including_other_workspaces", "native_provider_reads_and_git_fetch_prune_may_refresh_reference_metadata", "no_cleanup_execution_or_apply_authority", "cached_task_inputs_with_native_point_in_time_checks", "each_page_repeats_native_preview_with_fresh_approval", "snapshot_is_not_an_executable_plan_or_consent", "registered_owner_counts_are_per_target_not_bundle_permission", "runtime_ownership_activity_and_fresh_execution_guards_not_run", "expiry_policy_and_automatic_eligibility_not_evaluated", "raw_paths_messages_names_and_operations_withheld", "at_most_256_active_refs_and_512_targets", "unknown_safety_notices_remain_unknown", "explicit_existing_inode_exclusive_lease_probes_may_transiently_contend", "missing_lease_file_is_unknown_not_no_leases", "lease_observations_are_point_in_time_not_reservations_or_holder_identity", "observed_lease_inode_or_contention_drift_invalidates_preview"];
 
@@ -313,6 +314,7 @@ function harness() {
     on: (event: string, handler: any) => hooks.set(event, handler),
     exec: async (binary: string, args: string[], options: any) => {
       calls.push({ binary, args, options });
+      if (args[args.indexOf("--section") + 1] === "logs") return { code: 0, stdout: JSON.stringify(logFixture()) };
       return { code: 0, stdout: JSON.stringify({ diagnostics_schema:44, section: args[args.indexOf("--section") + 1], version: "v1.2.3", settings:policyFixture(), daemon:{available:false,reason:"daemon_unavailable"}, scope:"installation", private:true, logs:{entries:[],snapshot:"snapshot",pagination_complete:true} }) };
     },
   } as unknown as ExtensionAPI;
@@ -829,7 +831,7 @@ for (const params of [{section:"integrations",state:"done"},{section:"integratio
 
 test("private log queries use fixed argv and fresh exact-filter/page approval", async () => {
   const h=harness();h.activate();h.approvals.push(true,true);
-  const params={section:"logs",since:"2026-11-16 12:00:00",until:"2026-11-16 12:05:00",severity:"error",provider:"a".repeat(64),entity:"b".repeat(64),operation:"c".repeat(64),limit:100,cursor:"snapshot-cursor"};
+  const params={section:"logs",since:"2026-11-16 12:00:00",until:"2026-11-16 12:05:00",severity:"error",provider:"a".repeat(64),entity:"b".repeat(64),operation:"c".repeat(64),limit:100,cursor:logCursor(0)};
   const execute=h.tools.get("radar_diagnostics").execute;
   await execute("call",params,undefined,undefined,h.ctx);
   await execute("call",params,undefined,undefined,h.ctx);
@@ -837,7 +839,7 @@ test("private log queries use fixed argv and fresh exact-filter/page approval", 
   for(const confirmation of h.confirmations) {
     for(const value of [params.since,params.until,params.severity,params.provider,params.entity,params.operation,params.cursor,"installation-wide","1 MiB","100","32 KiB","not publication to Linear","not success"]) assert.ok(confirmation.includes(value),value);
   }
-  assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","logs","--json","--since",params.since,"--until",params.until,"--severity","error","--provider",params.provider,"--entity",params.entity,"--operation",params.operation,"--limit","100","--cursor","snapshot-cursor"]);
+  assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","logs","--json","--since",params.since,"--until",params.until,"--severity","error","--provider",params.provider,"--entity",params.entity,"--operation",params.operation,"--limit","100","--cursor",params.cursor]);
   assert.equal(h.calls[0].options.timeout,15000);
 });
 

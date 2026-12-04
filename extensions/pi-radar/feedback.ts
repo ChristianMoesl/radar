@@ -12,6 +12,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { isLinearTool, linearAvailable } from "./linear.ts";
 import { radarPackageVersion } from "./version.ts";
 import { validateOperations } from "./operation-diagnostics.ts";
+import { parseLogDiagnostics } from "./log-diagnostics.ts";
 import { validateRefresh, type RefreshPreview } from "./refresh-diagnostics.ts";
 
 export const feedbackLinearWorkspace = "christian-moesl";
@@ -234,6 +235,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           if (params.cursor !== undefined) args.push("--cursor", params.cursor);
         }
         const result = await pi.exec(binary, args, { signal, timeout: cleanupCheck || section === "cleanup_preview" || (maintenance && params.action === "apply") ? 35_000 : 15_000 }).catch(error => {
+          if (logs) throw new Error("Radar log metadata unavailable; no raw-log fallback or automatic retry");
           if (cleanupCheck) throw new Error("Cleanup guard check unavailable; coordination/Git metadata effects may remain. No Cleanup dispatch was requested. Do not automatically retry.");
           if (maintenance) throw new Error("Refresh request failed; after dispatch its outcome may be unknown. Do not replay or automatically retry.");
           throw error;
@@ -263,7 +265,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           return {content:[{type:"text" as const,text:JSON.stringify(data)}],details:data};
         }
         if (Buffer.byteLength(result.stdout,"utf8") > 300 * 1024) throw new Error("Radar diagnostic response exceeds output bound");
-        const data = JSON.parse(result.stdout) as Record<string, unknown>;
+        const data = logs ? parseLogDiagnostics(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
         if (!data || data.diagnostics_schema !== 44 || data.section !== section) throw new Error("Invalid Radar diagnostics response");
         if (section === "overview") {
           validateConfigurationPolicy(data.settings, "cli_process_global_defaults");
@@ -299,14 +301,6 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           if (live) {
             if (!snapshot || Object.keys(snapshot).length !== 5 || Object.keys(snapshot).some(key => !["definition_version", "revision", "pending", "attention", "problem"].includes(key)) || ["definition_version", "revision", "pending"].some(key => !Number.isSafeInteger(snapshot[key]) || (snapshot[key] as number) < (key === "definition_version" ? 1 : 0)) || typeof snapshot.attention !== "boolean" || typeof snapshot.problem !== "boolean") throw new Error("Invalid Radar live agent snapshot");
           } else if (snapshot !== undefined) throw new Error("Unavailable agent probe supplied a snapshot");
-        }
-        if (logs) {
-          const page = data.logs as Record<string,unknown> | undefined;
-
-          if (data.scope !== "installation" || data.private !== true) throw new Error("Invalid Radar log metadata scope");
-          if (data.available === false) {
-            if (data.reason !== "snapshot_changed_restart_pagination" || data.evidence !== "unavailable" || page !== undefined) throw new Error("Invalid unavailable Radar log response");
-          } else if (!page || !Array.isArray(page.entries) || typeof page.snapshot !== "string" || typeof page.pagination_complete !== "boolean") throw new Error("Invalid Radar log metadata response");
         }
         data.loaded_pi_radar_version = radarPackageVersion;
         return { content: [{ type: "text" as const, text: JSON.stringify(data) }], details: data };
