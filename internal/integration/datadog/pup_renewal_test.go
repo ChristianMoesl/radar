@@ -132,6 +132,15 @@ func TestReleasedPupNativeRenewal(t *testing.T) {
 					t.Fatal("Radar precheck blocked the native renewal attempt")
 				}
 			}
+			// Qualify the dashboard's actual finite classifier against native
+			// status, not invented error prose. This can make another disposable
+			// renewal attempt, after the exact collection counts above are checked.
+			cfg := connection{Site: site, Org: "radar"}
+			data, statusErr := output(context.Background(), setup.Command{Name: "pup", Args: pupArgs(cfg, "auth", "status"), Env: pupEnv(site, "radar")})
+			required, eligible := pupReconnectState(cfg, data, statusErr)
+			if !eligible || required != (scenario == "missing refresh") {
+				t.Fatalf("native reconnect classification: required=%t eligible=%t scenario=%s", required, eligible, scenario)
+			}
 		})
 	}
 }

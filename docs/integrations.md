@@ -60,6 +60,7 @@ Every integration implements `Integration` by returning a descriptor with its st
 - `ActivityPublisher`: receives typed generic idle/busy/waiting states. tmux publishes those events as pane state.
 - `TaskFilterProvider`: filters projected tasks using provider-owned configuration and semantics. GitHub implements it.
 - `InteractiveAuthenticator`: performs provider-owned interactive startup authentication. SBX implements it.
+- `OAuthReconnector`: discovers a configured connection through bounded, headless CLI metadata and native silent renewal, then verifies one connection-scoped foreground sign-in. Jira and Datadog implement it. The dashboard owns once-per-connection attempts, the Reconnect picker and terminal handoff; background collection never calls this capability. Future OAuth integrations implement the same contract without dashboard source-name switches. Connection IDs include every identity/site selector, not changing health details or credentials; unknown failures cannot set `SignInRequired`. Discovery must never run login, inspect credential stores, install tools or change configuration.
 - `SetupProvider`: owns a foreground setup step and returns a reviewable, deferred file plan. SBX/tmux prepare the environment; Git/Workspace/Obsidian configure directories; GitHub/Jira/Datadog configure connections. The registry orders providers by phase and their `SetupStage` order, independently of collection order.
 - `RateLimitReporter`: exposes provider diagnostics without concrete CLI imports. GitHub implements it.
 - `DevelopmentLinkResolver`: validates structured PR relationships and returns provider-owned identities/linking keys. Terraform consumes GitHub's resolver without parsing GitHub source IDs.
@@ -75,8 +76,8 @@ Every integration implements `Integration` by returning a descriptor with its st
 | Obsidian | yes | yes | yes | no | yes | yes | no | seed | mute preferences, binding reconciliation |
 | GitHub | yes | yes | no | yes | no | no | no | seed | filters, rate limits, bound lookup, development-link resolver, resource opening |
 | Terraform | yes | yes | no | yes | no | yes | no | conditional seed | bound lookup |
-| Jira | yes | yes | no | yes | no | no | no | no | work tracker, bound lookup |
-| Datadog | yes | yes | no | yes | no | no | no | no | bound lookup |
+| Jira | yes | yes | no | yes | no | no | no | no | work tracker, bound lookup, foreground OAuth reconnect |
+| Datadog | yes | yes | no | yes | no | no | no | no | bound lookup, foreground OAuth reconnect |
 | Workspace | yes | yes | yes | no | no | no | yes | manager | managed anchor |
 | Git | yes | yes | yes | no | no | no | yes | code workspace | source repository cloning |
 | tmux | yes | yes | yes | no | no | no | yes | no | multiplexer, activity publisher |

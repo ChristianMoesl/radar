@@ -26,6 +26,12 @@ func OutputResult(ctx context.Context, name string, args, env []string) ([]byte,
 	return outputResult(ctx, "", name, args, env, false)
 }
 
+// OutputResultInDir retains bounded structured stdout and the provider-owned
+// working directory under the same headless privacy/cancellation contract.
+func OutputResultInDir(ctx context.Context, dir, name string, args, env []string) ([]byte, error) {
+	return outputResult(ctx, dir, name, args, env, false)
+}
+
 // OutputInDir preserves provider-owned executable working-directory rules while
 // retaining the same output/cancellation/privacy bounds as Output.
 func OutputInDir(ctx context.Context, dir, name string, args, env []string) ([]byte, error) {

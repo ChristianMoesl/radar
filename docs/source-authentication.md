@@ -2,9 +2,33 @@
 
 Radar delegates credential storage and renewal to each source CLI. Background
 collection never runs login, opens a browser, reads CLI credential files or copies
-tokens into Radar. Use **foreground `radar setup`** to reconnect the selected
-connection when its CLI requires login. A new browser/SSO login succeeding does
-not establish why the previous connection failed.
+tokens into Radar. For configured **Jira/TWG and Datadog/Pup OAuth connections**,
+press **R · Reconnect** in the dashboard and select the affected connection.
+Radar releases its terminal to the provider's sign-in, verifies the configured
+identity/site, then requests normal collection again without changing settings.
+The picker retains failed sign-in guidance across ordinary refreshes. Canceling
+the picker or a failed sign-in suspends further automatic launches for that
+dashboard session; explicit Reconnect remains available. A new browser/SSO login
+succeeding does not establish why the previous connection failed.
+
+The dashboard first allows the CLI's normal silent renewal. It shows **Sign-in
+required** and starts login at most once per exact connection per dashboard
+session only with qualified evidence: TWG's structured `AUTH_PROFILE_MISSING`
+plus confirmed absence of the selected profile, or Pup's explicitly identified
+OAuth session with no refresh grant. It defers login while another modal or
+managed task operation is active. Ambiguous expired/renewal, network, storage,
+permission and rate-limit errors never auto-launch login; use Reconnect to retry
+explicitly. Disabled, unavailable or positively identified static-token sessions
+are not automatically reauthenticated. No browser is opened by daemon collection.
+
+This path currently covers Jira's pinned account/Cloud ID/site/profile and Pup's
+configured named session/site. Pup's session name is not an immutable Datadog
+organization/account ID; the existing CLI contract does not establish that
+stronger identity guarantee. GitHub/SBX and other connection adapters still use
+their existing foreground authentication paths; universal provider coverage is
+not claimed. Terraform personal API tokens and other PAT/API-token credentials
+are outside this OAuth path. Use foreground `radar setup` for connections not yet
+covered, rather than treating an opaque CLI failure as expired OAuth.
 
 ## What expires, and what can renew
 

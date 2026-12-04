@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/signal"
@@ -34,6 +35,9 @@ func (t *creationTracker) wait() {
 }
 
 func runModel(m model, options ...tea.ProgramOption) error {
+	oauthContext, cancelOAuth := context.WithCancel(context.Background())
+	defer cancelOAuth()
+	m.reconnect.context = oauthContext
 	// Own all termination signals together. Bubble Tea's signal handler uses
 	// an unguarded send; combining it with a separate hangup Quit can deadlock
 	// its shutdown when both popup signals arrive together.
@@ -48,6 +52,7 @@ func runModel(m model, options ...tea.ProgramOption) error {
 		for {
 			select {
 			case sig := <-hangups:
+				cancelOAuth()
 				if sig == syscall.SIGINT {
 					program.Send(tea.InterruptMsg{})
 				} else {
@@ -60,6 +65,7 @@ func runModel(m model, options ...tea.ProgramOption) error {
 	}()
 
 	final, err := program.Run()
+	cancelOAuth()
 	// Keep SIGHUP handled until accepted creations finish, even if tmux closes
 	// the popup's terminal or Bubble Tea returns an input/terminal error.
 	m.creations.wait()

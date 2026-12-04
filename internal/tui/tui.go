@@ -113,6 +113,7 @@ type createForm struct {
 }
 
 type model struct {
+	reconnect              sourceReconnectState
 	activeView             string
 	agents                 agentsOverview
 	rawTasks               []protocol.Task
@@ -201,7 +202,7 @@ func RunFork(socketPath string) error {
 }
 
 func newModel(socketPath string) model {
-	return model{socketPath: socketPath, loading: true, creations: &creationTracker{}}
+	return model{socketPath: socketPath, loading: true, creations: &creationTracker{}, reconnect: newSourceReconnectState()}
 }
 
 func (m model) Init() tea.Cmd {
@@ -233,6 +234,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		msg = taskActionMsg{action: handoff.action}
 	}
 	switch msg := msg.(type) {
+	case oauthScanMsg:
+		if msg.generation != m.reconnect.generation || !m.reconnect.scanning {
+			return m, nil
+		}
+		m.reconnect.scanning, m.reconnect.loaded = false, true
+		m.reconnect.connections = msg.connections
+		m.reconnect.cursor = min(m.reconnect.cursor, max(0, len(msg.connections)-1))
+		cmd := m.autoReconnect()
+		return m, cmd
+	case oauthResultMsg:
+		cmd := m.oauthResult(msg)
+		return m, cmd
 	case agentResultMsg:
 		return m.agentResult(msg)
 	case agentTickMsg:
@@ -313,6 +326,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if m.reconnect.busy {
+			return m, nil // The foreground login owns the terminal until its callback.
+		}
+		if m.mode == "source_reconnect" {
+			return m.updateSourceReconnect(msg)
+		}
 		if m.mode == "cleanup_error" {
 			return m.updateCleanupFailure(msg)
 		}
@@ -454,7 +473,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Only truly global operations fall through to the existing handlers.
 			// Task lifecycle/resource shortcuts must never act on a hidden cursor.
 			switch msg.String() {
-			case "n", "c", "F", "f", "X", "s", "r", "q", "ctrl+c":
+			case "n", "c", "F", "f", "X", "s", "R", "r", "q", "ctrl+c":
 			default:
 				return m.updateAgentsOverview(msg)
 			}
@@ -565,6 +584,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.err = nil
 			m.message = "Garbage collecting…"
 			return m, m.garbageCollect()
+		case "R":
+			m.mode = "source_reconnect"
+			m.reconnect.cursor = 0
+			cmd := m.scanOAuth(true)
+			return m, cmd
 		case "s":
 			m.sourcesExpanded = !m.sourcesExpanded
 			m.syncTaskScroll()
@@ -689,8 +713,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.applyResponse(msg.response, true)
 			if !m.watching {
 				m.watching = true
-				return m, m.watch(m.revision)
+				oauth := m.scanOAuth(false)
+				return m, tea.Batch(m.watch(m.revision), oauth)
 			}
+			oauth := m.scanOAuth(false)
+			return m, oauth
 		}
 	case watchMsg:
 		// Only the current sequential watch may establish a new daemon. Late
@@ -720,7 +747,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = nil
 		m.applyResponse(msg.response, false)
 		m.watching = true
-		return m, m.watch(m.revision)
+		oauth := m.scanOAuth(false)
+		return m, tea.Batch(m.watch(m.revision), oauth)
 	case watchRetryMsg:
 		if !m.watching {
 			m.watching = true
@@ -798,6 +826,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 const maxContentWidth = 140
 
 func (m model) View() string {
+	if m.mode == "source_reconnect" {
+		return m.sourceReconnectScreen()
+	}
 	if m.mode == "agent" {
 		return m.agentView()
 	}
@@ -2446,9 +2477,13 @@ func (m model) sourceList(width int) string {
 	}
 	for _, source := range m.sources {
 		statusStyle := sourceStatusStyle(source.Status)
+		statusLabel := source.Status
+		if m.oauthRequired(source.Name) {
+			statusLabel, statusStyle = "Sign-in required", urgentStyle
+		}
 		name := source.Name + strings.Repeat(" ", nameWidth-lipgloss.Width(source.Name))
 		line := textStyle.Render("  "+name+" ") +
-			statusStyle.Render(fmt.Sprintf("%-8s", source.Status)) +
+			statusStyle.Render(fmt.Sprintf("%-8s", statusLabel)) +
 			subtleStyle.Render(fmt.Sprintf("  %4d refs", source.SourceRefCount))
 		if source.Detail != "" {
 			line += "  " + subtleStyle.Render(source.Detail)
@@ -2462,6 +2497,10 @@ func (m model) sourceSummary(width int) string {
 	var failures, warnings []string
 	healthy, disabled := 0, 0
 	for _, source := range m.sources {
+		if m.oauthRequired(source.Name) {
+			failures = append(failures, urgentStyle.Render("⚠ "+source.Name+" Sign-in required"))
+			continue
+		}
 		switch source.Status {
 		case "ok":
 			healthy++
@@ -2493,7 +2532,7 @@ func (m model) sourceSummary(width int) string {
 	if m.sourcesExpanded {
 		label = "hide"
 	}
-	hint := "  " + helpKeyStyle.Render("[s]") + helpStyle.Render(" "+label)
+	hint := "  " + helpKeyStyle.Render("[s]") + helpStyle.Render(" "+label) + helpStyle.Render(m.oauthHint())
 	summary := titleStyle.Render("Sources: ") + strings.Join(parts, subtleStyle.Render(" · "))
 	return truncateLine(truncateLine(summary, max(1, width-lipgloss.Width(hint)))+hint, width)
 }
