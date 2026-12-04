@@ -46,7 +46,7 @@ func reactivityBaselineModel() model {
 
 // Measures Update and View separately, not OS keyboard-to-terminal latency.
 func BenchmarkReactivityInput(b *testing.B) {
-	for _, name := range []string{"navigation", "search", "inspect", "blocked-open"} {
+	for _, name := range []string{"navigation", "search", "inspect", "existing-target-open"} {
 		b.Run(name, func(b *testing.B) {
 			base := reactivityBaselineModel()
 			key := tea.KeyMsg{Type: tea.KeyDown}
@@ -56,7 +56,7 @@ func BenchmarkReactivityInput(b *testing.B) {
 				key = runeKey('W')
 			case "inspect":
 				key = runeKey('i')
-			case "blocked-open":
+			case "existing-target-open":
 				base.cursor = 1
 				key = tea.KeyMsg{Type: tea.KeyEnter}
 			}

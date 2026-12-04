@@ -12,8 +12,8 @@ import (
 )
 
 // Operations belong to the initiating request and task, never the selection.
-// Cleanup has its own slot. Admission remains serialized until backend resource
-// identities make overlapping native activation safe.
+// Cleanup has its own slot. Existing-target activation may overlap cleanup;
+// backend canonical path/runtime admission, not task IDs, decides conflicts.
 type taskOperation struct {
 	id      uint64
 	frame   int
@@ -21,6 +21,7 @@ type taskOperation struct {
 	kind    string
 	label   string
 	failure string
+	handoff bool
 }
 
 type taskFailure struct {
@@ -31,6 +32,10 @@ type taskFailure struct {
 type operationTickMsg uint64
 
 type taskActionMsg struct {
+	action actionMsg
+}
+
+type sessionHandoffMsg struct {
 	action actionMsg
 }
 
@@ -109,9 +114,21 @@ func operationResultMatches(kind string, result tea.Msg) bool {
 	return false
 }
 
+func (op taskOperation) matchesResult(result tea.Msg) bool {
+	if op.kind == "session" {
+		if _, ok := result.(sessionHandoffMsg); ok {
+			return op.handoff
+		}
+		if op.handoff {
+			return false
+		}
+	}
+	return operationResultMatches(op.kind, result)
+}
+
 func isOperationResult(msg tea.Msg) bool {
 	switch msg.(type) {
-	case taskActionMsg, cleanupPreviewMsg, workspaceStateMsg, workspacePlanMsg, workspaceAppliedMsg, taskDeletionPreviewMsg:
+	case taskActionMsg, sessionHandoffMsg, cleanupPreviewMsg, workspaceStateMsg, workspacePlanMsg, workspaceAppliedMsg, taskDeletionPreviewMsg:
 		return true
 	}
 	return false
@@ -253,4 +270,26 @@ func operationNavigationKey(key string) bool {
 		return true
 	}
 	return false
+}
+
+// Keep draft edits, new creations and other mutations serialized. Only existing
+// activation routes have matching backend cleanup admission. Modal Enter must
+// never fall through to an overview action or silently accept a confirmation.
+func (m model) operationKeyAllowed(key string) bool {
+	if !m.hasActiveOperation() {
+		return true
+	}
+	if key == "enter" && m.operation.kind == "" {
+		if m.mode == "worktree_session" {
+			return true
+		}
+		if m.mode == "" && m.activeView != "agents" {
+			if m.selectedSection != "" {
+				return true
+			}
+			task, ok := m.selectedTask()
+			return ok && m.hasExistingActivation(task)
+		}
+	}
+	return operationNavigationKey(key) && (key != "enter" || (m.mode == "" && m.selectedSection != ""))
 }

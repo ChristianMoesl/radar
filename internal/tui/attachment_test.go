@@ -59,7 +59,7 @@ func TestForegroundAttachmentReleasesOnlyAfterExecutorOutcome(t *testing.T) {
 					t.Error("admission released before foreground exit")
 				}
 			}}
-			command := attachSession(attachment)
+			command := attachSession(attachment, func(action actionMsg) tea.Msg { return action })
 			if releases != 0 {
 				t.Fatal("constructor released foreground admission")
 			}

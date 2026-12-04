@@ -108,6 +108,7 @@ func rejectedOperationResults() []tea.Msg {
 		workspacePlanMsg{plan: integration.WorkspaceReconcilePlan{PlanID: "wrong-plan"}},
 		workspaceAppliedMsg{created: integration.Workspace{Path: "/work/wrong", SessionName: "wrong-session"}, publication: &actionMsg{response: response}},
 		taskDeletionPreviewMsg{preview: deletionFixture().deletion.preview},
+		sessionHandoffMsg{action: actionMsg{response: response, session: "wrong-session", quit: true}},
 	}
 }
 
@@ -277,7 +278,7 @@ func TestBothOperationStatusesSurviveHiddenRows(t *testing.T) {
 	}
 }
 
-func TestOperationAdmissionRemainsSerializedAcrossBothSlots(t *testing.T) {
+func TestOtherMutationsRemainSerializedAcrossBothSlots(t *testing.T) {
 	for _, kind := range []string{"cleanup", "cleanup-check", "session"} {
 		m := operationFixture()
 		m.startOperation(m.tasks[0], kind, "Working…", "Failed", nil)
@@ -287,7 +288,7 @@ func TestOperationAdmissionRemainsSerializedAcrossBothSlots(t *testing.T) {
 			updated, cmd := m.Update(key)
 			m = updated.(model)
 			if cmd != nil || m.operationGeneration != before {
-				t.Fatalf("%s admitted %s before backend overlap safety was established", kind, key.String())
+				t.Fatalf("%s admitted mutation/creation %s", kind, key.String())
 			}
 		}
 	}

@@ -190,6 +190,12 @@ esac
 			}
 			if !inside {
 				if scenario.fail {
+					wait("Session open failed", 1)
+					// Native handoff failures belong to the initiating task,
+					// not an unrelated global/source notification.
+					if _, err := terminal.WriteString("i"); err != nil {
+						t.Fatal(err)
+					}
 					wait("exit status 23", 1)
 				} else {
 					wait("Fixture workspace", 2)

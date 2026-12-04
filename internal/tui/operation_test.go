@@ -37,7 +37,7 @@ func updateOperation(m model, msg tea.Msg) model {
 // tags its result but never starts work or accepts an unexpected result kind.
 func operationReply(m model, result tea.Msg) operationResultMsg {
 	for _, op := range m.localOperations() {
-		if op.id != 0 && operationResultMatches(op.kind, result) {
+		if op.id != 0 && op.matchesResult(result) {
 			return operationResultMsg{id: op.id, result: result}
 		}
 	}

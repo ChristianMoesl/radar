@@ -106,8 +106,10 @@ relocation/association protocol, not simply releasing a lock before filesystem
 I/O. Live registered navigation does not take this note lock; missing-runtime
 recovery and Create(existing) still do. Consequently a paused note transaction
 can delay them, and filesystem/SQLite latency inside it has no independent
-responsiveness guarantee. This qualification does not remove the TUI's existing
-blanket Enter gate or claim end-to-end UI overlap acceptance.
+responsiveness guarantee. Dashboard Enter uses these backend guards for existing
+registered workspaces, standalone worktrees and live sessions; it does not infer
+safety from different task IDs. This is not a guarantee of progress during an
+arbitrary pause inside the remaining note transaction.
 
 ### Before installing this policy
 
@@ -487,16 +489,30 @@ a failure that may have changed resources. Later collection reconciles those
 observations; a pending snapshot cannot authorize another cleanup preview or
 execution.
 
-During the cleanup check or execution, dashboard task-row Enter explains
-**Cleanup in progress — Retry Enter when finished** rather than silently
-ignoring a workspace switch. The existing restriction also covers unrelated
-workspaces. Navigation and Inspect remain available. Success or failure clears
-the operation lock and the explanation; press Enter again to switch. No switch
-is queued or replayed automatically. On the initiating task, a failed cleanup
-opens its error/retry screen; Escape returns to the dashboard before switching.
-If you have moved to another task, the failure stays attached to its initiating
-task without interrupting navigation. Follow-up resource collection does not
-keep that switching lock held.
+During the cleanup check or execution, dashboard task-row Enter can open an
+existing registered workspace, standalone worktree or live session. Multiple
+worktrees still require choosing one. Navigation and Inspect remain available.
+Activation and cleanup retain separate request IDs, progress and task-local
+errors; backend canonical path, protected-reference and runtime admission reports
+actual conflicts, including aliases and resources shared by different tasks.
+A registered live session switches without recovery; a missing session follows
+the normal runtime-recreation path and its existing note transaction.
+
+Only one activation/editor operation runs at a time. Draft creation and other
+mutations still wait for cleanup; a task without an existing target explains
+that restriction rather than silently opening a creation draft. Modal Enter
+never falls through to the dashboard or accepts cleanup confirmation. A late
+cleanup preview retains its original target and still requires explicit `y`
+after the outstanding activation finishes. No switch or confirmation is queued
+or replayed automatically. Native foreground attachment keeps its request alive
+through detach/failure and releases its admission in the executor callback.
+
+On the initiating task, a failed cleanup opens its error/retry screen; Escape
+returns to the dashboard before switching. If you have moved to another task,
+the failure stays attached to its initiating task without interrupting navigation
+or replacing activation state. Follow-up resource collection does not prevent
+activation. Agent controls and other non-dashboard mutations retain their
+existing serialization; cleanup does not grant blanket permission for them.
 
 Publication-verification failures remain unresolved issues; before registered
 workspace expiry they are not permission for GC to discard local work. Expiry

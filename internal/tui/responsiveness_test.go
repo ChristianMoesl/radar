@@ -56,8 +56,10 @@ func (m responsivenessModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.selectedSection == "" && m.cursor >= 0 && m.cursor < len(m.tasks) {
 		state.selectedID = m.tasks[m.cursor].ID
 	}
-	if len(m.taskFailures) > 0 {
-		state.failureTaskID = m.taskFailures[0].operation.task.ID
+	for _, failure := range m.taskFailures {
+		if failure.operation.kind == "cleanup" {
+			state.failureTaskID = failure.operation.task.ID
+		}
 	}
 	switch v := msg.(type) {
 	case tea.KeyMsg:
@@ -409,7 +411,10 @@ func TestResponsivenessNativeLoopUnderStall(t *testing.T) {
 	if overlap == 0 {
 		t.Fatal("no input acknowledged while the native revision burst was running")
 	}
-	sendKey("enter", "\r", responsivenessContains("Retry Enter when finished"))
+	// Enter now reaches protected activation instead of the blanket gate. The
+	// selected synthetic anchor is intentionally unregistered, so its real
+	// manager refuses it without touching a runtime or finishing cleanup.
+	sendKey("enter", "\r", responsivenessContains("Session start failed"))
 
 	// Complete the correlated command, then prove a valid newer native snapshot
 	// cannot erase its failure or attach it to the currently selected task B.
@@ -430,7 +435,7 @@ func TestResponsivenessNativeLoopUnderStall(t *testing.T) {
 		t.Fatal(end.err)
 	}
 	m := end.model.(responsivenessModel).model
-	if m.cleanupOperation.id != 0 || len(m.taskFailures) != 1 || m.taskFailures[0].operation.id != operationID || m.taskFailures[0].operation.task.ID != initiatingID || m.tasks[m.cursor].ID != selectedID {
+	if m.cleanupOperation.id != 0 || len(m.taskFailures) != 2 || m.taskFailures[0].operation.kind != "session" || m.taskFailures[0].operation.task.ID != selectedID || m.taskFailures[1].operation.id != operationID || m.taskFailures[1].operation.task.ID != initiatingID || m.tasks[m.cursor].ID != selectedID {
 		t.Fatal("terminal failure, operation or selected identity changed across native revisions")
 	}
 	if len(m.managedOperations) != 20 {

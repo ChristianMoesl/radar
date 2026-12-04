@@ -862,8 +862,8 @@ func TestActivateSelectedSwitchesStandaloneSession(t *testing.T) {
 
 	updated, cmd := m.activateSelected()
 	got := updated.(model)
-	if cmd == nil || !got.loading || got.operation.kind != "" {
-		t.Fatal("standalone sessions must still use the direct switch/attach path")
+	if cmd == nil || got.loading || got.operation.kind != "session" || !got.operation.handoff {
+		t.Fatal("standalone switch/attach must retain its own request through native handoff")
 	}
 }
 

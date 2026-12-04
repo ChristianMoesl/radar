@@ -222,12 +222,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var operationID uint64
 	if result, ok := msg.(operationResultMsg); ok {
 		op := m.operationByID(result.id)
-		if op == nil || !operationResultMatches(op.kind, result.result) {
+		if op == nil || !op.matchesResult(result.result) {
 			return m, nil
 		}
 		operationID, msg = result.id, result.result
 	} else if isOperationResult(msg) {
 		return m, nil
+	}
+	if handoff, ok := msg.(sessionHandoffMsg); ok {
+		msg = taskActionMsg{action: handoff.action}
 	}
 	switch msg := msg.(type) {
 	case agentResultMsg:
@@ -266,6 +269,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case taskActionMsg:
 		action := msg.action
 		op := *m.operationByID(operationID)
+		if op.kind == "session" && !op.handoff && action.session != "" && action.err == nil {
+			if action.response != nil {
+				m.applyResponse(*action.response, false)
+			}
+			// Without a current client, opening returns a target for foreground
+			// attachment. Keep this request alive through native handoff too.
+			m.operationByID(op.id).handoff = true
+			return m, m.sessionHandoff(op.id, action.session)
+		}
 		failedCleanup := op.kind == "cleanup" && action.err != nil
 		cleanupTask := op.task
 		if op.kind == "session" || op.kind == "cleanup" {
@@ -307,11 +319,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.mode == "search" {
 			return m.updateSearch(msg)
 		}
-		if m.hasActiveOperation() && (!operationNavigationKey(msg.String()) || (msg.String() == "enter" && (m.mode != "" || m.selectedSection == ""))) {
-			if msg.String() == "enter" && m.mode == "" && m.selectedSection == "" && m.cleanupOperation.kind != "" {
-				// Keep the existing resource-operation lock, but explain a blocked
-				// switch even when cleanup's task is off-screen or filtered out.
-				m.message = "Cleanup in progress\nRetry Enter when finished"
+		if !m.operationKeyAllowed(msg.String()) {
+			if msg.String() == "enter" && m.mode == "" && m.selectedSection == "" {
+				if m.operation.kind != "" {
+					m.message = "Workspace operation in progress\nRetry Enter when finished"
+				} else {
+					m.message = "No existing workspace to open\nCreate it after cleanup finishes"
+				}
 			}
 			return m, nil
 		}
@@ -1846,9 +1860,12 @@ func (m model) activateSelected() (tea.Model, tea.Cmd) {
 
 	multiplexer, _ := app.DefaultIntegrations().Multiplexer()
 	if target := taskrefs.SessionTarget(task, multiplexer); target != "" {
-		m.loading = true
-		m.err = nil
-		return m, m.switchTmuxSession(target)
+		cmd := m.startOperation(task, "session", "Opening session…", "Session open failed", nil)
+		if cmd == nil {
+			return m, nil
+		}
+		m.operation.handoff = true
+		return m, tea.Batch(cmd, m.sessionHandoff(m.operation.id, target))
 	}
 
 	worktrees := taskrefs.Worktrees(task)
@@ -1869,30 +1886,53 @@ func (m model) activateSelected() (tea.Model, tea.Cmd) {
 	}
 }
 
+func (m model) hasExistingActivation(task protocol.Task) bool {
+	if _, ok := workspaceAnchorRef(task); ok || len(taskrefs.Worktrees(task)) > 0 {
+		return true
+	}
+	multiplexer, _ := app.DefaultIntegrations().Multiplexer()
+	return taskrefs.SessionTarget(task, multiplexer) != ""
+}
+
+func (m model) sessionHandoff(id uint64, target string) tea.Cmd {
+	return func() tea.Msg {
+		// Attachment preparation performs native identity admission too; keep
+		// it in the command, not Bubble Tea's input/update loop.
+		command := m.switchTmuxSessionResult(target, func(action actionMsg) tea.Msg {
+			return operationResultMsg{id: id, result: sessionHandoffMsg{action: action}}
+		})
+		return command()
+	}
+}
+
 func (m model) switchTmuxSession(target string) tea.Cmd {
+	return m.switchTmuxSessionResult(target, func(action actionMsg) tea.Msg { return action })
+}
+
+func (m model) switchTmuxSessionResult(target string, result func(actionMsg) tea.Msg) tea.Cmd {
 	multiplexer, err := app.DefaultIntegrations().Multiplexer()
 	if err != nil {
-		return func() tea.Msg { return actionMsg{err: err} }
+		return func() tea.Msg { return result(actionMsg{err: err}) }
 	}
 	if !multiplexer.ClientActive() {
 		attachment, err := multiplexer.AttachCommand(context.Background(), integration.SessionTarget{Name: target})
 		if err != nil {
-			return func() tea.Msg { return actionMsg{err: err} }
+			return func() tea.Msg { return result(actionMsg{err: err}) }
 		}
-		return attachSession(attachment)
+		return attachSession(attachment, result)
 	}
 	return func() tea.Msg {
 		if err := multiplexer.Switch(context.Background(), integration.SessionTarget{Name: target}); err != nil {
-			return actionMsg{err: err}
+			return result(actionMsg{err: err})
 		}
-		return actionMsg{quit: true}
+		return result(actionMsg{quit: true})
 	}
 }
 
-func attachSession(attachment integration.SessionAttachment) tea.Cmd {
+func attachSession(attachment integration.SessionAttachment, result func(actionMsg) tea.Msg) tea.Cmd {
 	return tea.Exec(attachment, func(err error) tea.Msg {
 		attachment.Release()
-		return actionMsg{err: err, refresh: err == nil, message: "Returned from workspace"}
+		return result(actionMsg{err: err, refresh: err == nil, message: "Returned from workspace"})
 	})
 }
 
