@@ -5,6 +5,7 @@ import { registerFeedbackSession, feedbackLinearProject, feedbackLinearWorkspace
 import { cleanupLimitations as manualCleanupLimitations } from "../../extensions/pi-radar/manual-cleanup.ts";
 import { linearAvailable } from "../../extensions/pi-radar/linear.ts";
 import { logCursor, logFixture } from "./fixtures/logs.ts";
+import { scheduleCursor, scheduleFixture } from "./fixtures/agent-schedules.ts";
 
 const cleanupLimitations = ["explicit_exact_retained_task_manual_cleanup_proposal_only", "scope_selects_task_entire_related_resource_bundle_including_other_workspaces", "native_provider_reads_and_git_fetch_prune_may_refresh_reference_metadata", "no_cleanup_execution_or_apply_authority", "cached_task_inputs_with_native_point_in_time_checks", "each_page_repeats_native_preview_with_fresh_approval", "snapshot_is_not_an_executable_plan_or_consent", "registered_owner_counts_are_per_target_not_bundle_permission", "runtime_ownership_activity_and_fresh_execution_guards_not_run", "expiry_policy_and_automatic_eligibility_not_evaluated", "raw_paths_messages_names_and_operations_withheld", "at_most_256_active_refs_and_512_targets", "unknown_safety_notices_remain_unknown", "explicit_existing_inode_exclusive_lease_probes_may_transiently_contend", "missing_lease_file_is_unknown_not_no_leases", "lease_observations_are_point_in_time_not_reservations_or_holder_identity", "observed_lease_inode_or_contention_drift_invalidates_preview"];
 
@@ -648,7 +649,9 @@ for (const [section,parent_id] of [["source_refs","123"],["bindings","retained-r
     const h=harness();h.activate();
     h.pi.exec=async(binary,args,options)=>{
       h.calls.push({binary,args,options});
-      return {code:0,stdout:JSON.stringify({diagnostics_schema:44,section,available:true,inventory:{diagnostics_schema:44,section,items:[]}}),stderr:"",killed:false};
+      const data = section === "agent_schedules" ? scheduleFixture() : {diagnostics_schema:44,section,available:true,inventory:{diagnostics_schema:44,section,items:[]}};
+      if (section === "agent_schedules") { data.inventory.items=[]; data.inventory.total=0; }
+      return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};
     };
     await h.tools.get("radar_diagnostics").execute("call",{section,parent_id,scope:"origin",limit:5},undefined,undefined,h.ctx);
     assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section",section,"--json","--scope","origin","--parent-id",parent_id,"--limit","5"]);
@@ -676,13 +679,15 @@ for (const scope of ["origin","feedback","installation"]) {
 for (const scope of ["origin","feedback","installation"]) {
   test(`complete agent schedules preserve ${scope} scope and checkpoint evidence`,async()=>{
     const h=harness();h.activate();h.approvals.push(true);
-    const inventory={diagnostics_schema:44,section:"agent_schedules",evidence:"fresh_schedule_checkpoints_runtime_errors_unknown",total:1,items:[{id:"opaque-schedule",agent_schedule:{id:"opaque-schedule",agent_id:"stopped",schedule:{id:"native-schedule",enabled:false,delivery_problem:true}}}],pagination_complete:true};
+    const data=scheduleFixture(scope),inventory=data.inventory,id=inventory.items[0].id;
+    // Native cursor identifies the same snapshot at offset zero.
+    const cursor=scheduleCursor(0);
     h.pi.exec=async(binary,args,options)=>{
       h.calls.push({binary,args,options});
-      return {code:0,stdout:JSON.stringify({diagnostics_schema:44,section:"agent_schedules",available:true,inventory}),stderr:"",killed:false};
+      return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};
     };
-    const result=await h.tools.get("radar_diagnostics").execute("call",{section:"agent_schedules",scope,parent_id:"stopped",id:"opaque-schedule",limit:3,cursor:"opaque"},undefined,undefined,h.ctx);
-    assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","agent_schedules","--json","--scope",scope,"--id","opaque-schedule","--parent-id","stopped","--limit","3","--cursor","opaque"]);
+    const result=await h.tools.get("radar_diagnostics").execute("call",{section:"agent_schedules",scope,parent_id:"stopped",id,limit:3,cursor},undefined,undefined,h.ctx);
+    assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","agent_schedules","--json","--scope",scope,"--id",id,"--parent-id","stopped","--limit","3","--cursor",cursor]);
     assert.deepEqual(JSON.parse(result.content[0].text).inventory,inventory);
     assert.equal(h.approvals.length,1);assert.deepEqual(h.confirmations,[]);
     assert.ok(h.session.instructions()!.includes("Schedule checkpoint evidence never proves admission execution or business success"));

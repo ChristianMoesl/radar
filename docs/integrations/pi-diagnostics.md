@@ -808,7 +808,13 @@ runner liveness, leases, execution and business outcomes remain unknown. Private
 event/payload bodies, admission event IDs and free-form provider errors stay
 withheld. Reads never tick a schedule, admit/replay events or write checkpoints.
 Changes in shown checkpoint evidence, including beyond summary truncation,
-invalidate cursors; complete pagination proves only this scoped projection.
+invalidate cursors; complete pagination proves only this scoped projection. Pi
+validates the complete schedule envelope/page, owning-agent identity, shared
+calendar/admission projection, exact selectors and snapshot-bound cursor progress
+before text/details. Unknown/private siblings, malformed JSON, contradictory
+coverage and oversized replies fail closed, including unavailable results.
+Errors are sanitized; no raw-checkpoint fallback or automatic retry. This does
+not add runner probes, event delivery or durable supervision history.
 Definition commands, tokens, raw errors, titles, conversation references, task
 and event bodies, action payloads and schedule payloads are never returned.
 
