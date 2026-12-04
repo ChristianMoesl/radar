@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -214,5 +215,76 @@ func TestWatchInstanceRevisionZeroIsNotAStaleSnapshotEscape(t *testing.T) {
 	m = updated.(model)
 	if m.daemonID != "replacement" || m.revision != 0 || len(m.tasks) != 0 || m.rawTasks == nil {
 		t.Fatal("empty replacement did not apply the full empty dashboard")
+	}
+}
+
+// A real refused Unix connection takes the existing retry command, not a
+// reconstructed model or a replay of the failed resource command. Same-daemon
+// catch-up must retain its revision fence and local unknown-outcome evidence.
+func TestWatchInstanceReconnectsWithoutReplayingUnknownOperation(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("RADAR_STATE", filepath.Join(home, "state.db"))
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	store, err := state.NewStore(logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := func(title string) {
+		store.SetTasks([]protocol.Task{{Title: title, Attention: "attention", SourceRefs: []protocol.SourceRef{{ID: "github:pr:org/repo:1", Source: "github", Kind: "pull_request", Role: protocol.SourceRefRoleAuthoritative, Title: title}}}})
+	}
+	publish("Before disconnect")
+	dir, err := os.MkdirTemp("", "radar-reconnect-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "s")
+	stop := startWatchInstanceServer(t, path, store, logger)
+	m := newModel(path)
+	m.width, m.height = 120, 40
+	m = updateOperation(m, m.fetch("tasks")())
+	task, daemonID, revision := m.tasks[0], m.daemonID, m.revision
+	var dispatches atomic.Int32
+	unknown := errors.New("cleanup transport outcome unknown; inspect before any new consent")
+	initial := m.startOperation(task, "cleanup", "Cleaning up…", "Cleanup failed", taskAction(func() tea.Msg {
+		dispatches.Add(1)
+		return actionMsg{err: unknown}
+	}))
+	cleanupID := m.cleanupOperation.id
+	m = updateOperation(m, nativeCommandResult(initial))
+	// The failure dialog deliberately pins its original task context. Return to
+	// the dashboard before checking that its ordinary rows visibly catch up.
+	m = updateOperation(m, tea.KeyMsg{Type: tea.KeyEsc})
+	m.startOperation(task, "session", "Opening session…", "Session open failed", nil)
+	sessionID := m.operation.id
+	stale := store.DashboardSnapshot()
+	stop()
+	failed := m.watch(m.revision)().(watchMsg)
+	if failed.err == nil {
+		t.Fatal("fixture did not disconnect its native socket")
+	}
+	updated, retry := m.Update(failed)
+	m = updated.(model)
+	if retry == nil || m.watching || m.err == nil || m.daemonID != daemonID || m.revision != revision || m.operation.id != sessionID || len(m.taskFailures) != 1 || m.taskFailures[0].operation.id != cleanupID {
+		t.Fatal("disconnect lost the revision fence, active request or unknown outcome")
+	}
+	publish("Caught up after disconnect")
+	startWatchInstanceServer(t, path, store, logger)
+	// Invoke the actual existing two-second retry command; no periodic collector
+	// or resource action is run by recovery.
+	updated, catchup := m.Update(retry())
+	m = updated.(model)
+	if catchup == nil || !m.watching {
+		t.Fatal("retry did not establish one sequential watch")
+	}
+	m = updateOperation(m, catchup())
+	if m.daemonID != daemonID || m.revision <= revision || m.err != nil || len(m.tasks) != 1 || m.tasks[0].Title != "Caught up after disconnect" || !strings.Contains(ansi.Strip(m.View()), "Caught up after disconnect") {
+		t.Fatalf("authoritative native catch-up did not replace disconnected view: daemon=%q want=%q revision=%d old=%d tasks=%+v err=%v view=%s", m.daemonID, daemonID, m.revision, revision, m.tasks, m.err, ansi.Strip(m.View()))
+	}
+	m.applyResponse(stale, false)
+	if m.tasks[0].Title != "Caught up after disconnect" || dispatches.Load() != 1 || m.operation.id != sessionID || len(m.taskFailures) != 1 || !errors.Is(m.taskFailures[0].err, unknown) {
+		t.Fatal("reconnect replayed work, accepted stale state, or certified an unknown request")
 	}
 }

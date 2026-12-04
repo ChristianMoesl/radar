@@ -2,6 +2,8 @@
 
 CHR-31 / part 1 of CHR-30. Runtime source audited at `4684de54054d` on 2026-11-17. This change adds fixtures and a contract, **not** operation concurrency, a watcher, a new transport, or a latency guarantee. The existing [workspace performance report](workspace-performance.md) separately measures provider execution and cleanup safety phases; those timings are not keyboard latency.
 
+> Historical audit and measurements below describe the initial baseline, not current cleanup scheduling or activation restrictions. Current managed success/partial outcomes request prompt reconciliation, and unrelated existing-target activation is allowed through fresh backend guards. See [integrated recovery qualification](reactive-workflow.md) for the final evidence map and remaining polling.
+
 ## Authority and trigger audit
 
 | Displayed fact | Authority and current trigger | Gap / intended event coverage |

@@ -191,7 +191,9 @@ Supported levels: `debug`, `info`, `warn`, `error`. Default is `info`.
 
 `workspace-context --resources-only` is the fresh lifecycle projection used by Pi. It returns member instructions/skills and owned sandbox/shared-directory routing without ports, dirty status, repository discovery, opening resources or a reconciliation revision. Use full `workspace-context` before reconciliation.
 
-Completed cleanup and reconciliation responses can contain `resource_refresh_pending: true`. Removal/provisioning has completed; the cached task/resource list is explicitly pending the next local collection. Partial cleanup failures include their successful removal prefix. The dashboard labels pending lists. A complete collection started after the mutation clears the marker; failed or canceled collection keeps it pending.
+Cleanup and reconciliation responses can contain `resource_refresh_pending: true`. This marks cached observations, not proof that every requested removal/provisioning succeeded. Native results/errors describe completion and any successful prefix. Managed success and partial/error outcomes promptly request background local reconciliation without waiting for it; the existing polls and explicit `refresh-local` remain recovery paths. The dashboard labels pending lists. A complete collection started after the mutation clears the marker; failed or canceled collection keeps it pending.
+
+CLI daemon task mutations, GC and agent requests only start/reissue after a failed socket **dial**, which proves non-dispatch. A write/read/decode failure instead reports that the outcome may be partial or unknown and does not automatically replay the request. Reconnect and inspect authoritative state/resources before deciding on a new action; an error is not proof of no effects. See [integrated recovery qualification](reactive-workflow.md).
 
 Authored-note identity conflicts are never automatically merged or reset. `repair-task-links` defaults to a read-only JSON plan; applying requires explicit ownership/history decisions, an offline state lock and a new SQLite backup. See [task link repair](task-link-repair.md).
 

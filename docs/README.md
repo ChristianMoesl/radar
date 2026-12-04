@@ -42,6 +42,7 @@ Offline: use `man radar` and `man radar-config`, or [ask Pi about Radar](integra
 
 - [Contributing](../CONTRIBUTING.md) — build, test and develop locally.
 - [Workspace performance](workspace-performance.md) — bounded inspection/cleanup optimizations, timing diagnostics, measurements and deferred decisions.
+- [Reactive workflow qualification](reactive-workflow.md) — native acceptance tests, event coverage, polling fallback, measurements and unknown-outcome recovery.
 - [Architecture](../ARCHITECTURE.md) — components, task model and process boundaries.
 - [Integration development](integrations.md) — provider contracts and adding a source.
 - [Live agent MCP](mcp-live.md) — independent Jira/Datadog MCP setup, native reads and encrypted CI sessions.

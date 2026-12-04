@@ -335,15 +335,9 @@ func callDaemonRequest(request protocol.Request) protocol.Response {
 	if err := ensureDaemonCurrent(path); err != nil {
 		fatal(err)
 	}
-	response, err := client.CallRequest(path, request)
+	response, err := requestWithDaemonStartup(path, request, startDaemonAndWait)
 	if err != nil {
-		if startErr := startDaemonAndWait(path); startErr != nil {
-			fatal(startErr)
-		}
-		response, err = client.CallRequest(path, request)
-		if err != nil {
-			fatal(err)
-		}
+		fatal(err)
 	}
 	if !response.OK {
 		fatal(errors.New(response.Error))
@@ -700,15 +694,9 @@ func runGarbageCollection(args []string) {
 	if err := ensureDaemonCurrent(path); err != nil {
 		fatal(err)
 	}
-	response, err := client.Call(path, "gc")
+	response, err := requestWithDaemonStartup(path, protocol.Request{Method: "gc"}, startDaemonAndWait)
 	if err != nil {
-		if startErr := startDaemonAndWait(path); startErr != nil {
-			fatal(startErr)
-		}
-		response, err = client.Call(path, "gc")
-		if err != nil {
-			fatal(err)
-		}
+		fatal(err)
 	}
 	if !response.OK {
 		fatal(errors.New(response.Error))

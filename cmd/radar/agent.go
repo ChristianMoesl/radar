@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"radar/internal/agentservice"
-	"radar/internal/client"
 	"radar/internal/integration"
 	"radar/internal/protocol"
 	"radar/internal/socket"
@@ -29,13 +28,7 @@ func agentCall(request protocol.AgentRequest) (json.RawMessage, error) {
 	if err := ensureDaemonCurrent(path); err != nil {
 		return nil, err
 	}
-	response, err := client.CallRequest(path, protocol.Request{Method: "agent", Agent: &request})
-	if err != nil {
-		if startErr := startDaemonAndWait(path); startErr != nil {
-			return nil, startErr
-		}
-		response, err = client.CallRequest(path, protocol.Request{Method: "agent", Agent: &request})
-	}
+	response, err := requestWithDaemonStartup(path, protocol.Request{Method: "agent", Agent: &request}, startDaemonAndWait)
 	if err != nil {
 		return nil, err
 	}

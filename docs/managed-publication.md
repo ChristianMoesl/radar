@@ -64,5 +64,7 @@ cancelled or incomplete read cannot clear pending or overwrite newer state. A
 complete local reread clears pending only for its current epoch and publishes a
 new revision even if observations are identical. Local publication can converge
 while a remote collector is stalled; remote facts and health remain independent.
-No filesystem watcher, synthesized deletion, per-file collector or live mutation
-authorization is added here.
+This publication path does not synthesize deletion, add per-file collection or
+grant live mutation authorization. The separate targeted anchor-presence watcher
+feeds the same local scheduler; see [integrated recovery qualification](reactive-workflow.md)
+for supported event coverage, polling fallback and unknown-outcome diagnosis.

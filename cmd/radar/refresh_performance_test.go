@@ -204,6 +204,75 @@ func TestRefreshSlowFullDoesNotPauseLocalSchedule(t *testing.T) {
 	})
 }
 
+// Deliberately omit every invalidation request: polling must still discover a
+// changed fact after a failed provider attempt. Real task-service publication
+// runs under the unchanged production cadence; only time and provider facts
+// are controlled. No watcher or live provider is needed for this recovery path.
+func TestRefreshPollRecoversLostInvalidationAndUnavailableProvider(t *testing.T) {
+	var changed, unavailable atomic.Bool
+	var calls atomic.Int32
+	local := refreshProbeSource{name: "local", local: true, collect: func(context.Context) integration.CollectResult {
+		calls.Add(1)
+		if unavailable.Load() {
+			return integration.CollectResult{SourceStatus: &protocol.SourceStatus{Name: "local", Status: "partial", Detail: "fixture provider temporarily unavailable"}}
+		}
+		title := "Before lost event"
+		if changed.Load() {
+			title = "Recovered by periodic observation"
+		}
+		return integration.CollectResult{Complete: true, Observations: []integration.Observation{{Ref: protocol.SourceRef{ID: "local:1", Kind: "item", Title: title, Role: protocol.SourceRefRoleAuthoritative, Lifecycle: protocol.SourceRefLifecycleWorkItem, Authority: protocol.SourceRefAuthorityContributing}, Signal: integration.SignalInProgress}}}
+	}}
+	store, tasks, _, _ := refreshProbeFixture(t, local)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		var mu sync.Mutex
+		read := localRefresher(ctx, &mu, tasks)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			refreshLoop(ctx, func(refreshScope, bool) { read() })
+		}()
+		defer func() { cancel(); <-done }()
+		synctest.Wait()
+		if len(store.Tasks()) != 1 || store.Tasks()[0].Title != "Before lost event" || calls.Load() != 1 {
+			t.Fatal("initial authoritative observation did not finish")
+		}
+		revision := store.Revision()
+		changed.Store(true)
+		unavailable.Store(true)
+		time.Sleep(localRefreshInterval - time.Nanosecond)
+		synctest.Wait()
+		if store.Revision() != revision || calls.Load() != 1 {
+			t.Fatal("fixture did not lose its event or polling cadence changed")
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		if calls.Load() != 2 {
+			t.Fatal("lost invalidation disabled the periodic provider attempt")
+		}
+		// This non-authoring fixture returns no observations on failure; source
+		// health, not a fabricated fresh row or managed-mutation marker, is the
+		// evidence of that incomplete read. Provider-specific retention is not
+		// part of this scheduler contract.
+		for _, task := range store.Tasks() {
+			if task.Title == "Recovered by periodic observation" {
+				t.Fatal("failed provider fabricated the changed fact")
+			}
+		}
+		snapshot := tasks.ResourceSnapshot()
+		if len(snapshot.Sources) != 1 || snapshot.Sources[0].Status != "partial" {
+			t.Fatalf("failed periodic attempt not diagnosed: %+v", snapshot.Sources)
+		}
+		unavailable.Store(false)
+		time.Sleep(localRefreshInterval)
+		synctest.Wait()
+		snapshot = tasks.ResourceSnapshot()
+		if calls.Load() != 3 || len(snapshot.Tasks) != 1 || len(snapshot.Tasks[0].SourceRefs) != 1 || snapshot.Tasks[0].SourceRefs[0].Title != "Recovered by periodic observation" || snapshot.ResourceRefreshPending || len(snapshot.Sources) != 1 || snapshot.Sources[0].Status != "ok" {
+			t.Fatalf("periodic recovery did not converge: calls=%d snapshot=%+v", calls.Load(), snapshot)
+		}
+	})
+}
+
 func TestRefreshNotifiesLocalAttentionOnceAcrossFullPublication(t *testing.T) {
 	local := refreshProbeSource{name: "local", local: true, collect: func(context.Context) integration.CollectResult {
 		return integration.CollectResult{Complete: true, Observations: []integration.Observation{{Ref: protocol.SourceRef{ID: "local:1", Kind: "item", Title: "Needs attention", Role: protocol.SourceRefRoleAuthoritative, Lifecycle: protocol.SourceRefLifecycleWorkItem, Authority: protocol.SourceRefAuthorityContributing, CanonicalKey: "local:1"}, Signal: integration.SignalAttention}}}

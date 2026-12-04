@@ -93,7 +93,9 @@ async function harness(t: TestContext, registered: unknown = true) {
       }
       if (args[0] === "reconcile-workspace") {
         assert.ok(responses.length, "unexpected reconciliation operation");
-        return { code: 0, stdout: JSON.stringify(responses.shift()), stderr: "" };
+        const response = responses.shift();
+        if (response instanceof Error) throw response;
+        return { code: 0, stdout: JSON.stringify(response), stderr: "" };
       }
       if (args[0] === "documentation") return documentationResponse;
       if (args[0] === "activity" && activityExec) return activityExec(args.at(-1)!);
@@ -512,6 +514,22 @@ test("partial reconciliation retains progress and queues a resource reload", asy
   assert.ok(result.content[0].text.includes("1 worktree added"));
   assert.ok(result.content[0].text.includes("Re-inspect and retry"));
   assert.deepEqual(h.messages, ["/radar-reload-workspace-resources"]);
+});
+
+test("unknown reconciliation outcome never redispatches or silently replans", async t => {
+  const h = await harness(t);
+  await h.start();
+  h.responses.push(plan, new Error("fixture native reply lost; outcome unknown"), { ...plan, plan_id: "must-not-replan" }, { ok: true });
+  h.approvals.push(true);
+  await assert.rejects(h.reconcile(), /fixture native reply lost; outcome unknown/);
+  const calls = h.calls.filter(call => call.args[0] === "reconcile-workspace");
+  assert.equal(calls.length, 2, "only the accepted preview and single apply may execute");
+  assert.ok(calls[0].args.includes("--preview"));
+  assert.equal(calls[1].args.includes("--preview"), false);
+  assert.ok(calls[1].args.includes(plan.plan_id));
+  assert.equal(h.responses.length, 2, "ambiguous apply must not consume a new plan or result");
+  assert.equal(h.confirmations.length, 1);
+  assert.deepEqual(h.messages, [], "unknown outcome must not claim completed resource changes");
 });
 
 // Exercise the installed Pi runtime's real UI wrapper, not a hand-written
