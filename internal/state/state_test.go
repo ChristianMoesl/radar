@@ -62,7 +62,7 @@ func TestReconcileStateDurablyLinksPullRequestAndWorktreeByOriginAndBranch(t *te
 	}
 }
 
-func TestReconcileStateLinksPullRequestThroughRemovedWorkspaceMember(t *testing.T) {
+func TestReconcileStateLinksPullRequestThroughRemovedStandaloneWorktree(t *testing.T) {
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 	primary := withWorkspaceGroup(testGitWorktreeRef("git:worktree:/workspaces/primary/work", "/workspaces/primary/work", "acme/primary", "work"), "group-a")
 	member := withWorkspaceGroup(testGitWorktreeRef("git:worktree:/workspaces/app/feature", "/workspaces/app/feature", "acme/app", "feature/no-ticket"), "group-a")
@@ -95,7 +95,7 @@ func TestReconcileStateLinksPullRequestThroughRemovedWorkspaceMember(t *testing.
 	}
 }
 
-func TestReconcileStateDoesNotLinkThroughRemovedMemberOfClosedWorkspace(t *testing.T) {
+func TestReconcileStateDoesNotLinkThroughClosedStandaloneWorktrees(t *testing.T) {
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 	primary := withWorkspaceGroup(testGitWorktreeRef("git:worktree:/workspaces/primary/work", "/workspaces/primary/work", "acme/primary", "work"), "group-a")
 	member := withWorkspaceGroup(testGitWorktreeRef("git:worktree:/workspaces/app/feature", "/workspaces/app/feature", "acme/app", "feature/no-ticket"), "group-a")
@@ -113,7 +113,7 @@ func TestReconcileStateDoesNotLinkThroughRemovedMemberOfClosedWorkspace(t *testi
 	}
 }
 
-func TestReconcileStateDoesNotLinkAmbiguousHistoricalWorkspaceBranch(t *testing.T) {
+func TestReconcileStateDoesNotLinkAmbiguousHistoricalStandaloneBranch(t *testing.T) {
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 	primaryA := withWorkspaceGroup(testGitWorktreeRef("git:worktree:/workspaces/primary-a/work", "/workspaces/primary-a/work", "acme/primary-a", "work-a"), "group-a")
 	memberA := withWorkspaceGroup(testGitWorktreeRef("git:worktree:/workspaces/app-a/feature", "/workspaces/app-a/feature", "acme/app", "feature/shared"), "group-a")

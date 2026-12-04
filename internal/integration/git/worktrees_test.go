@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"radar/internal/integration"
@@ -48,8 +49,8 @@ func TestWorktreesSkipsPrunableEntries(t *testing.T) {
 }
 
 func TestRegisteredWorktreeSourceRefIncludesWorkspaceLinks(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "repo", "work")
-	ref := (worktree{Path: path, Branch: "feature", Head: "abc"}).SourceRef(context.Background(), linking.MarkMatcher{}, workspaceGroupLink{
+	path := filepath.Join(t.TempDir(), "ABC-123", "repo--ABC-456")
+	ref := (worktree{Path: path, Branch: "ABC-456", Head: "abc"}).SourceRef(context.Background(), linking.NewMarkMatcher([]string{"ABC"}), workspaceGroupLink{
 		ID: "workspace-id", TaskLinkingKey: "obsidian:task:one",
 	})
 	if ref.ProvidesWorkspace {
@@ -66,6 +67,10 @@ func TestRegisteredWorktreeSourceRefIncludesWorkspaceLinks(t *testing.T) {
 		if !found[want] {
 			t.Fatalf("linking keys = %+v, want %q", ref.LinkingKeys, want)
 		}
+	}
+	want := linking.Keys(linking.WorkspaceKey(path), "workspace-group:workspace-id", "obsidian:task:one")
+	if !reflect.DeepEqual(ref.LinkingKeys, want) {
+		t.Fatalf("registered membership inferred ticket ownership: keys=%v, want %v", ref.LinkingKeys, want)
 	}
 }
 

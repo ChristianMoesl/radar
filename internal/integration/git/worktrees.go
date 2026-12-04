@@ -216,7 +216,13 @@ func (w worktree) SourceRef(ctx context.Context, marks linking.MarkMatcher, work
 		metadata["workspace_id"] = workspaceID
 	}
 	canonicalKey := linking.WorkspaceKey(w.Path)
-	linkingKeys := linking.Keys(append(marks.Keys(w.Branch, w.Path, originRepo), canonicalKey, linking.BranchKey(originRepo, linking.BranchName(w.Branch)), linking.WorkspaceGroupKey(workspaceID), taskLinkingKey)...)
+	linkingKeys := linking.Keys(canonicalKey, linking.WorkspaceGroupKey(workspaceID), taskLinkingKey)
+	if workspaceID == "" {
+		// Standalone worktrees can identify their task by branch or ticket.
+		// Registered members belong to the explicitly selected workspace task;
+		// a different issue's branch is a resource, not a task-ownership bridge.
+		linkingKeys = linking.Keys(append(marks.Keys(w.Branch, w.Path, originRepo), canonicalKey, linking.BranchKey(originRepo, linking.BranchName(w.Branch)))...)
+	}
 
 	providesWorkspace := workspaceID == ""
 	if main, err := mainWorkingTree(ctx, w.Path); err == nil && main {

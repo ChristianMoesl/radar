@@ -60,7 +60,7 @@ func TestStackedPullRequestKeepsWorkspaceBundlesSeparate(t *testing.T) {
 	}
 }
 
-func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspace(t *testing.T) {
+func TestReconciledWorktreeDoesNotTransferJiraTaskOwnership(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not found")
 	}
@@ -80,14 +80,14 @@ func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspa
 	primaryPath := filepath.Join(anchor, "primary--work")
 
 	initLinkingRepository(t, ctx, primaryRepo, "https://github.com/acme/primary.git")
-	runLinkingGit(t, ctx, primaryRepo, "branch", "feature/api")
+	runLinkingGit(t, ctx, primaryRepo, "branch", "ABC-2-work")
 	if err := os.MkdirAll(filepath.Dir(primaryPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	runLinkingGit(t, ctx, primaryRepo, "worktree", "add", "-b", "work", primaryPath, "HEAD")
 
 	group := workspacegroup.Workspace{
-		ID: workspacegroup.ID(anchor), Name: "work", Path: anchor,
+		ID: workspacegroup.ID(anchor), Name: "work", Path: anchor, TaskLinkingKey: "mark:ABC-1",
 		Members: []workspacegroup.Member{{Repository: primaryRepo, Path: primaryPath, Branch: "work", SetupScheduled: true}},
 	}
 	if err := workspacegroup.Save(workspaceRoot, workspacegroup.Registry{Version: workspacegroup.Version, Workspaces: []workspacegroup.Workspace{group}}); err != nil {
@@ -98,7 +98,7 @@ func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspa
 	if err := os.MkdirAll(filepath.Join(configHome, "radar"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	config := `{linking_mark_prefixes: ["XYZ"],workspace: {root_dir: "` + workspaceRoot + `"},"repository_dirs":["` + sources + `"]}`
+	config := `{linking_mark_prefixes: ["ABC"],workspace: {root_dir: "` + workspaceRoot + `"},"repository_dirs":["` + sources + `"]}`
 	if err := os.WriteFile(filepath.Join(configHome, "radar", "config.yaml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -110,14 +110,29 @@ func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspa
 	if err != nil {
 		t.Fatal(err)
 	}
-	pr := githubPullRequestRef("github:pr:acme/primary:7", "acme/primary", 7, "Feature without ticket", "https://github.com/acme/primary/pull/7", "open PR", "feature/api")
-	initialWorktrees, status := gitsource.FetchWorktrees(ctx, logger, linking.NewMarkMatcher([]string{"XYZ"}))
+	pr := githubPullRequestRef("github:pr:acme/primary:7", "acme/primary", 7, "Feature without ticket", "https://github.com/acme/primary/pull/7", "open PR", "ABC-2-work")
+	prTasks := []protocol.Task{taskForLinkingTest(pr)}
+	applyLinkingMarks(prTasks, linking.NewMarkMatcher([]string{"ABC"}))
+	pr = prTasks[0].SourceRefs[0]
+	jira := func(key string) protocol.SourceRef {
+		return protocol.SourceRef{ID: "jira:issue:" + key, EntityID: "jira:issue:" + key, Source: "jira", Kind: "issue",
+			Role: protocol.SourceRefRoleAuthoritative, Lifecycle: protocol.SourceRefLifecycleWorkItem,
+			Authority: protocol.SourceRefAuthorityContributing, CanonicalKey: "jira:issue:" + key, LinkingKeys: []string{linking.MarkKey(key)}}
+	}
+	owner, other := jira("ABC-1"), jira("ABC-2")
+	anchors := (workspace.Source{}).Collect(ctx, integration.CollectRequest{Logger: logger})
+	if !anchors.Complete || len(anchors.Observations) != 1 {
+		t.Fatalf("anchors=%+v", anchors)
+	}
+	anchorRef := anchors.Observations[0].Ref
+	initialWorktrees, status := gitsource.FetchWorktrees(ctx, logger, linking.NewMarkMatcher([]string{"ABC"}))
 	if status.Status != "ok" || len(initialWorktrees) != 1 {
 		t.Fatalf("initial worktrees=%+v status=%+v", initialWorktrees, status)
 	}
 	store.SetTasks([]protocol.Task{
 		taskForLinkingTest(pr),
 		taskForLinkingTest(initialWorktrees[0]),
+		taskForLinkingTest(owner), taskForLinkingTest(other), taskForLinkingTest(anchorRef),
 	})
 	if tasks := store.Tasks(); len(tasks) != 2 {
 		t.Fatalf("tasks before reconciliation=%+v, want separate PR and workspace tasks", tasks)
@@ -129,7 +144,7 @@ func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspa
 	}
 	desired := inspected.Desired
 	desired.Worktrees = append(desired.Worktrees, integration.DesiredWorkspaceWorktree{
-		Repository: primaryRepo, BranchMode: integration.WorkspaceBranchExisting, Branch: "feature/api",
+		Repository: primaryRepo, BranchMode: integration.WorkspaceBranchExisting, Branch: "ABC-2-work",
 	})
 	request := integration.WorkspaceReconcileRequest{
 		Workspace: primaryPath, WorkspaceRoot: workspaceRoot, Revision: inspected.Revision, Desired: desired,
@@ -147,7 +162,7 @@ func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspa
 		t.Fatalf("reconciliation result=%+v", result)
 	}
 
-	refreshedWorktrees, status := gitsource.FetchWorktrees(ctx, logger, linking.NewMarkMatcher([]string{"XYZ"}))
+	refreshedWorktrees, status := gitsource.FetchWorktrees(ctx, logger, linking.NewMarkMatcher([]string{"ABC"}))
 	if status.Status != "ok" || len(refreshedWorktrees) != 2 {
 		t.Fatalf("refreshed worktrees=%+v status=%+v", refreshedWorktrees, status)
 	}
@@ -160,14 +175,68 @@ func TestReconciledSameRepositoryWorktreeLinksExistingGitHubPullRequestToWorkspa
 	}
 	store.SetTasksForSources(localTasks, []string{"git"})
 
-	tasks := store.Tasks()
-	if len(tasks) != 1 {
-		t.Fatalf("tasks after reconciliation=%+v, want one linked task", tasks)
-	}
-	for _, id := range []string{"github:pr:acme/primary:7", "git:worktree:" + primaryPath, "git:worktree:" + plan.Changes[0].Path} {
-		if !taskHasSourceRef(tasks[0], id) {
-			t.Fatalf("linked task is missing %q: %+v", id, tasks[0].SourceRefs)
+	assertOwnership := func(memberPresent bool) {
+		t.Helper()
+		tasks := store.Tasks()
+		if len(tasks) != 2 {
+			t.Fatalf("membership merged independent Jira tasks: %+v", tasks)
 		}
+		for _, task := range tasks {
+			if taskHasSourceRef(task, owner.ID) {
+				if !taskHasSourceRef(task, anchorRef.ID) || !taskHasSourceRef(task, initialWorktrees[0].ID) || taskHasSourceRef(task, pr.ID) || taskHasSourceRef(task, other.ID) {
+					t.Fatalf("workspace owner changed: %+v", task)
+				}
+				if taskHasSourceRef(task, "git:worktree:"+plan.Changes[0].Path) != memberPresent {
+					t.Fatalf("member projection changed: %+v", task)
+				}
+			} else if !taskHasSourceRef(task, other.ID) || !taskHasSourceRef(task, pr.ID) || len(task.SourceRefs) != 2 {
+				t.Fatalf("other issue acquired workspace association or lost its PR: %+v", task)
+			}
+		}
+	}
+	assertOwnership(true)
+	// Repeated collection and persistent-store reload must not recreate a bridge.
+	for range 2 {
+		store.SetTasksForSources(localTasks, []string{"git"})
+		assertOwnership(true)
+	}
+	store, err = state.NewStore(logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertOwnership(true)
+	// A normal resource edit removes the added member without splitting records.
+	inspected, err = workspace.InspectWorkspace(ctx, workspace.ExecRunner{}, primaryPath, workspaceRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	desired = inspected.Desired
+	desired.Worktrees = slices.DeleteFunc(desired.Worktrees, func(w integration.DesiredWorkspaceWorktree) bool { return w.Branch == "ABC-2-work" })
+	request = integration.WorkspaceReconcileRequest{Workspace: primaryPath, WorkspaceRoot: workspaceRoot, Revision: inspected.Revision, Desired: desired}
+	removal, err := (workspace.Source{}).PreviewReconcile(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.ExpectedPlanID = removal.PlanID
+	removed, err := (workspace.Source{}).ApplyReconcile(ctx, nil, request)
+	if err != nil || !removed.OK || removed.WorktreesRemoved != 1 {
+		t.Fatalf("remove=%+v err=%v", removed, err)
+	}
+	refreshedWorktrees, status = gitsource.FetchWorktrees(ctx, logger, linking.NewMarkMatcher([]string{"ABC"}))
+	if status.Status != "ok" || len(refreshedWorktrees) != 1 {
+		t.Fatalf("removed worktrees=%+v status=%+v", refreshedWorktrees, status)
+	}
+	store.SetTasksForSources([]protocol.Task{taskForLinkingTest(refreshedWorktrees[0])}, []string{"git"})
+	store.SetTasksForSources([]protocol.Task{taskForLinkingTest(pr)}, []string{"github"})
+	assertOwnership(false)
+	store, err = state.NewStore(logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertOwnership(false)
+	loaded, err := workspacegroup.Load(workspaceRoot)
+	if err != nil || len(loaded.Workspaces) != 1 || loaded.Workspaces[0].TaskLinkingKey != "mark:ABC-1" {
+		t.Fatalf("workspace ownership registry changed: %+v err=%v", loaded, err)
 	}
 }
 

@@ -18,6 +18,13 @@ Enter presses reopen the same workspace. Informational refs and matching titles
 do not establish ownership. This prevents new splits; it does not repair existing
 unassociated tasks or workspaces.
 
+Adding a worktree does not change task ownership. If a branch's PR belongs to
+`ABC-456`, adding it to `ABC-123`'s workspace keeps those tasks separate: the
+workspace retains its selected task association and the PR stays with its issue.
+Registered members do not contribute branch or ticket hints to task linking,
+including after removal. Standalone worktrees still link by branch and ticket.
+This prevents new merges; it does not split previously merged records.
+
 Open the interactive workspace creation flow:
 
 ```sh

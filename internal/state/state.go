@@ -847,8 +847,9 @@ func sourceRefLinkGroups(refs []SourceRefRecord) [][]SourceRefRecord {
 	return groups
 }
 
-// relinkHistoricalWorkspaceBranches lets a removed worktree preserve its
-// repository/branch association while the workspace task itself remains open.
+// relinkHistoricalWorkspaceBranches lets a removed standalone worktree preserve
+// its repository/branch association while its task remains open. Registered
+// membership is never task ownership, including hints retained before removal.
 // Ambiguous historical branches are deliberately ignored.
 func relinkHistoricalWorkspaceBranches(state persistedState, blocked map[string]bool) persistedState {
 	activeWorkspaceRecords := map[string]bool{}
@@ -860,7 +861,7 @@ func relinkHistoricalWorkspaceBranches(state persistedState, blocked map[string]
 
 	targetsByBranch := map[string]map[string]bool{}
 	for _, ref := range state.SourceRefs {
-		if ref.Active || !activeWorkspaceRecords[ref.TaskRecordID] || !authoritativeRef(ref.Snapshot) || ref.Snapshot.Lifecycle != protocol.SourceRefLifecycleWorkspace {
+		if ref.Active || !activeWorkspaceRecords[ref.TaskRecordID] || !authoritativeRef(ref.Snapshot) || ref.Snapshot.Lifecycle != protocol.SourceRefLifecycleWorkspace || strings.TrimSpace(ref.Snapshot.WorkspaceID) != "" {
 			continue
 		}
 		for _, key := range branchLinkKeys(ref.Snapshot) {
