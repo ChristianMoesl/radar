@@ -86,6 +86,29 @@ unchanged after the last workspace reference disappears. This preserves the
 canonical note; it is **not** a recovery archive for discarded workspace files
 or commits.
 
+### Cleanup overlap and the note transaction
+
+Backend cleanup admission protects actual canonical paths, protected references,
+runtime names and native incarnations, not just task IDs. The complete ordered
+tmux → SBX → Git → workspace bundle is qualified with paused native commands
+against unrelated registered live-session navigation and missing-runtime recovery.
+Matching resources and physically aliased references still refuse activation.
+Provider failure reports only the completed prefix; an unverified Git removal
+retains its member registration even when the checkout has already disappeared.
+These are offline transport tests, not native macOS, WSL or KVM qualification.
+
+The remaining Obsidian transaction intentionally keeps fresh canonical-reference
+checks, SQLite move journaling and the no-overwrite archive/restore/trash rename
+together with workspace note association. Shared reference leases prevent
+deletion; they do not prevent another writer from adding a reference between a
+check and a move. Splitting that transaction would require a separately reviewed
+relocation/association protocol, not simply releasing a lock before filesystem
+I/O. Live registered navigation does not take this note lock; missing-runtime
+recovery and Create(existing) still do. Consequently a paused note transaction
+can delay them, and filesystem/SQLite latency inside it has no independent
+responsiveness guarantee. This qualification does not remove the TUI's existing
+blanket Enter gate or claim end-to-end UI overlap acceptance.
+
 ### Before installing this policy
 
 Already-done registered workspaces use their **existing `DoneAt`**. Those already
