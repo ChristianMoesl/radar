@@ -198,6 +198,25 @@ esac
 					}
 					wait("exit status 23", 1)
 				} else {
+					// Request/spinner redraws can repeat the title before the
+					// foreground executor starts. Do not send q until the actual
+					// attach boundary; a title count is not handoff evidence.
+					for {
+						calls, _ := os.ReadFile(filepath.Join(home, "calls"))
+						if strings.Contains(string(calls), "attach-session -t $7") {
+							break
+						}
+						select {
+						case chunk, ok := <-chunks:
+							if !ok {
+								t.Fatalf("dashboard closed before native attachment: %s", output.String())
+							}
+							output.WriteString(chunk)
+						case <-time.After(5 * time.Millisecond):
+						case <-ctx.Done():
+							t.Fatalf("waiting for native attachment: %s", output.String())
+						}
+					}
 					wait("Fixture workspace", 2)
 				}
 				if _, err := terminal.WriteString("q"); err != nil {

@@ -108,8 +108,17 @@ recovery and Create(existing) still do. Consequently a paused note transaction
 can delay them, and filesystem/SQLite latency inside it has no independent
 responsiveness guarantee. Dashboard Enter uses these backend guards for existing
 registered workspaces, standalone worktrees and live sessions; it does not infer
-safety from different task IDs. This is not a guarantee of progress during an
-arbitrary pause inside the remaining note transaction.
+safety from different task IDs. Tab and Agents detail navigation also remain
+available during cleanup. Opening an agent's associated or presented existing
+workspace uses the same protected backend path. Read-only inspection, logs,
+conversations, schedules and agent status refresh remain available; agent
+lifecycle/actions/messages, resource editing and an occupied activation slot do
+not gain concurrent mutation permission. Agents views keep target-labeled local
+request progress and failures separate from polled agent status and from
+daemon-confirmed operation/freshness publication. Native frontend fixtures cover
+live/recreated sessions, reversed completion and canonical/shared conflicts for
+these entry points too. This is not a guarantee of progress during an arbitrary
+pause inside the remaining note transaction.
 
 ### Before installing this policy
 

@@ -69,3 +69,37 @@ func TestWorkspaceResultDoesNotUndoAlreadyReconciledPublication(t *testing.T) {
 		t.Fatal("workspace completion overwrote the authoritative fresh snapshot")
 	}
 }
+
+func TestManagedPublicationPreservesOverlappingRequestsInAgentView(t *testing.T) {
+	f := newReactivityBaselineFixture(t)
+	task := f.model.tasks[0]
+	f.model.activeView = "agents"
+	f.model.startOperation(task, "cleanup", "Cleaning up…", "Cleanup failed", nil)
+	f.model.startOperation(f.model.agentWorkspaceTask("/work/other"), "session", "Opening workspace…", "Workspace open failed", nil)
+	cleanupID, sessionID := f.model.cleanupOperation.id, f.model.operation.id
+	id := f.store.BeginOperation("cleanup", task.ID, task.SourceRefs[0].WorkspaceID)
+	f.model = updateOperation(f.model, f.model.watch(f.model.revision)())
+	running := f.model.managedOperations[0]
+	stale := f.model.fetch("tasks")()
+	f.store.FinishOperation(id, protocol.ManagedOperation{Status: "partial", TaskID: task.ID, CompletedTargets: 1, TotalTargets: 2})
+	f.service.MarkResourceRefreshPending()
+	f.model = updateOperation(f.model, f.model.watch(f.model.revision)())
+	f.model = updateOperation(f.model, stale)
+	op, ok := f.model.managedOperation(task)
+	if !ok || op.ID != running.ID || op.Status != "partial" || !f.model.resourceRefreshPending {
+		t.Fatal("delayed read undid daemon-confirmed partial result/pending evidence")
+	}
+	view := ansi.Strip(f.model.View())
+	if strings.Count(view, "Local request:") != 2 || f.model.cleanupOperation.id != cleanupID || f.model.operation.id != sessionID {
+		t.Fatal("watch completion lost/retargeted a local request or hid Agents feedback")
+	}
+	// Reconciliation certifies freshness, never client-command completion.
+	f.service.Refresh(context.Background(), true)
+	f.model = updateOperation(f.model, f.model.watch(f.model.revision)())
+	if f.model.resourceRefreshPending || f.model.cleanupOperation.id != cleanupID || f.model.operation.id != sessionID {
+		t.Fatal("fresh resource publication finished a local command")
+	}
+	if detail := ansi.Strip(f.model.operationDetails(task, 120)); !strings.Contains(detail, "Local request:") || !strings.Contains(detail, "Daemon: cleanup partial (1/2 targets)") {
+		t.Fatal("client feedback and daemon execution were conflated", detail)
+	}
+}

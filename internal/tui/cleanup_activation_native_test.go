@@ -100,7 +100,7 @@ func nativeReply(t *testing.T, finished <-chan tea.Msg) tea.Msg {
 	}
 }
 
-func newNativeActivationFixture(t *testing.T, live bool) *nativeActivationFixture {
+func newNativeActivationFixture(t *testing.T, live bool, cleanupAlias ...bool) *nativeActivationFixture {
 	t.Helper()
 	home := t.TempDir()
 	f := &nativeActivationFixture{model: operationFixture(), bin: filepath.Join(home, "bin"), root: filepath.Join(home, "workspaces")}
@@ -184,7 +184,14 @@ esac
 		}
 	}
 	owner := f.groups[0]
-	preview := protocol.CleanupPreview{TaskID: f.tasks[0].ID, Targets: []protocol.CleanupTarget{{Source: "tmux", Kind: "session", SourceRefID: "tmux:session:12:34:$7", ResourceID: "$7", Title: owner.SessionName, Path: owner.Path, WorkspaceID: owner.ID}}}
+	cleanupPath := owner.Path
+	if len(cleanupAlias) > 0 && cleanupAlias[0] {
+		cleanupPath = filepath.Join(home, "cleanup-alias")
+		if err := os.Symlink(owner.Path, cleanupPath); err != nil {
+			t.Fatal(err)
+		}
+	}
+	preview := protocol.CleanupPreview{TaskID: f.tasks[0].ID, Targets: []protocol.CleanupTarget{{Source: "tmux", Kind: "session", SourceRefID: "tmux:session:12:34:$7", ResourceID: "$7", Title: owner.SessionName, Path: cleanupPath, WorkspaceID: owner.ID}}}
 	initial := f.startOperation(f.tasks[0], "cleanup", "Cleaning up…", "Cleanup failed", taskAction(func() tea.Msg {
 		_, err := cleanup.New([]integration.CleanupProvider{tmux.Source{}}).Execute(context.Background(), preview, cleanup.ExecuteOptions{Mode: integration.CleanupConfirmed})
 		return actionMsg{err: err, response: &protocol.Response{ResourceRefreshPending: true}}
@@ -195,16 +202,27 @@ esac
 }
 
 func TestDashboardNativeActivationOverlapsCleanupInEitherDeliveryOrder(t *testing.T) {
-	for _, live := range []bool{false, true} {
+	for _, scenario := range []struct {
+		entry string
+		live  bool
+	}{
+		{"dashboard", false}, {"dashboard", true},
+		{"associated", false}, {"associated", true},
+		{"presented", false}, {"presented", true},
+	} {
+		live := scenario.live
 		for _, first := range []string{"cleanup", "session"} {
 			for _, fail := range []bool{false, true} {
-				t.Run(fmt.Sprintf("live=%t/%s-first/fail=%t", live, first, fail), func(t *testing.T) {
+				t.Run(fmt.Sprintf("%s/live=%t/%s-first/fail=%t", scenario.entry, live, first, fail), func(t *testing.T) {
 					f := newNativeActivationFixture(t, live)
 					if fail {
 						nativeFixtureFile(t, filepath.Join(f.bin, "fail-cleanup"))
 						nativeFixtureFile(t, filepath.Join(f.bin, "fail-activation"))
 					}
 					f.cursor = 1
+					if scenario.entry != "dashboard" {
+						f.selectAgentWorkspace(scenario.entry, f.groups[1].Path)
+					}
 					cleanupID := f.cleanupOperation.id
 					updated, cmd := f.Update(tea.KeyMsg{Type: tea.KeyEnter})
 					f.model = updated.(model)

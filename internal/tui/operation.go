@@ -229,6 +229,22 @@ func (m model) operationDetails(task protocol.Task, width int) string {
 	return ansi.Wrap(strings.Join(lines, "\n"), max(1, width), "")
 }
 
+// Agent views have no workspace task rows. Keep every local request/failure
+// visible there with its initiating target, independent of agent polling and
+// selection. These are client requests, never daemon execution confirmations.
+func (m model) localOperationDetails(width int) string {
+	var lines []string
+	for _, op := range m.localOperations() {
+		if op.kind != "" {
+			lines = append(lines, m.operationMarker(op)+" Local request: "+op.label+" · "+op.task.Title)
+		}
+	}
+	for _, failure := range m.taskFailures {
+		lines = append(lines, failure.operation.failure+" · "+failure.operation.task.Title, failure.err.Error())
+	}
+	return ansi.Wrap(ansi.Strip(strings.Join(lines, "\n")), max(1, width), "")
+}
+
 func (m model) managedOperation(task protocol.Task) (protocol.ManagedOperation, bool) {
 	var latest protocol.ManagedOperation
 	for i := len(m.managedOperations) - 1; i >= 0; i-- {
@@ -278,6 +294,20 @@ func operationNavigationKey(key string) bool {
 func (m model) operationKeyAllowed(key string) bool {
 	if !m.hasActiveOperation() {
 		return true
+	}
+	if m.mode == "" && key == "tab" {
+		return true
+	}
+	if m.mode == "agent" {
+		if key == "enter" {
+			return m.agentChoiceAllowedDuringOperation()
+		}
+		if key == "r" && !m.agent.input && m.agent.detail == "" {
+			return true // Read-only agent status refresh, not a lifecycle action.
+		}
+	}
+	if key == "enter" && m.mode == "" && m.activeView == "agents" {
+		return true // Opening agent details never starts or changes the agent.
 	}
 	if key == "enter" && m.operation.kind == "" {
 		if m.mode == "worktree_session" {

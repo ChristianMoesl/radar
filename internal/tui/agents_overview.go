@@ -209,14 +209,17 @@ func (m model) agentOverviewHelp(width int) string {
 	groups := [][]keyHint{{{"↑/k ↓/j", "select"}, {"enter/i", "agent details"}, {"/", "search agents"}}}
 	var global []keyHint
 	for _, hint := range mainKeyHints[1] {
-		if !slices.Contains([]string{"w", "x", "/", "esc"}, hint.keys) {
+		if !slices.Contains([]string{"w", "x", "/", "esc"}, hint.keys) && m.operationKeyAllowed(hint.keys) {
 			global = append(global, hint)
 		}
 	}
 	if m.agents.query != "" {
 		global = append(global, keyHint{"esc", "clear search"})
 	}
-	groups = append(groups, global, []keyHint{{"n", "new task"}})
+	groups = append(groups, global)
+	if m.operationKeyAllowed("n") {
+		groups = append(groups, []keyHint{{"n", "new task"}})
+	}
 	return renderKeyHints(width, groups)
 }
 
@@ -240,6 +243,9 @@ func (m model) agentOverviewSections() ([]string, []string) {
 		before = append(before, singleLine(m.message, width))
 	}
 	after := []string{}
+	if operations := m.localOperationDetails(width); operations != "" {
+		after = append(after, operations)
+	}
 	if len(m.sources) > 0 {
 		after = append(after, m.sourceList(width))
 	}

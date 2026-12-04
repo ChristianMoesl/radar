@@ -116,6 +116,44 @@ func (m model) agentChoices() []agentChoice {
 	return choices
 }
 
+// Only existing-workspace activation and explicit read-only choices may overlap
+// cleanup. Agent input, resource editing and lifecycle actions remain serialized.
+func (m model) agentChoiceAllowedDuringOperation() bool {
+	if m.agent.unavailable || m.agent.busy || m.agent.input || m.agent.detail != "" {
+		return false
+	}
+	choices := m.agentChoices()
+	if len(choices) == 0 {
+		return false
+	}
+	choice := choices[max(0, min(m.agent.cursor, len(choices)-1))]
+	switch choice.operation {
+	case "open":
+		return m.operation.kind == ""
+	case "inspect_workspace", "conversation", "logs", "schedules":
+		return true
+	}
+	return false
+}
+
+// Prefer the actual cached workspace task for row/Inspect feedback. Presented
+// workspaces may not be collected yet; retain a stable path identity so their
+// failure is request-local too, rather than a notification cleared by polling.
+func (m model) agentWorkspaceTask(path string) protocol.Task {
+	identity := protocol.SourceRef{ID: "local-workspace-path:" + path, Source: "workspace", Kind: "workspace", Path: path}
+	for _, task := range m.rawTasks {
+		for _, ref := range task.SourceRefs {
+			if ref.Source == "workspace" && ref.Path == path && ref.WorkspaceID != "" {
+				// Request-only identity, not a collected fact. Copy before appending
+				// so a later snapshot/retry can still match an initially uncached path.
+				task.SourceRefs = append(append([]protocol.SourceRef(nil), task.SourceRefs...), identity)
+				return task
+			}
+		}
+	}
+	return protocol.Task{Title: path, SourceRefs: []protocol.SourceRef{identity}}
+}
+
 func (m model) updateAgent(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.String() == "ctrl+c" {
 		return m, tea.Quit
@@ -213,7 +251,7 @@ func (m model) updateAgent(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if choice.operation == "open" {
-			task := protocol.Task{Title: choice.label}
+			task := m.agentWorkspaceTask(choice.workspace)
 			return m, m.startOperation(task, "session", "Opening workspace…", "Workspace open failed", taskAction(m.openRegisteredWorkspace(protocol.SourceRef{Path: choice.workspace})))
 		}
 		if choice.operation == "interact" {
@@ -392,6 +430,9 @@ func (m model) agentView() string {
 	}
 	lines = append([]string{titleStyle.Render(ansi.Strip(title)), runtimeStatus, "", strings.Join(summaryLines, "\n")}, lines...)
 	lines = append(lines, fmt.Sprintf("Workspace: %s · %s", ansi.Strip(s.Workspace.Path), ansi.Strip(s.Workspace.Mode)))
+	if operations := m.localOperationDetails(width); operations != "" {
+		lines = append(lines, operations)
+	}
 	if s.Collection != "" {
 		lines = append(lines, fmt.Sprintf("Collection: %s · %d pending deliveries", ansi.Strip(s.Collection), s.CollectionPending))
 	}
@@ -457,7 +498,13 @@ func (m model) agentView() string {
 				}
 			}
 		}
-		lines = append(lines, "", helpStyle.Render("↑/↓ choose · enter select · s summary · r refresh · esc back"))
+		help := "↑/↓ choose · "
+		if m.operationKeyAllowed("enter") {
+			help += "enter select · "
+		} else {
+			help += "selected action waits for workspace operation · "
+		}
+		lines = append(lines, "", helpStyle.Render(help+"s summary · r refresh · esc back"))
 	}
 	if m.agent.busy {
 		lines = append(lines, subtleStyle.Render("Working…"))
