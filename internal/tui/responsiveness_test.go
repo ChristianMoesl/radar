@@ -26,7 +26,7 @@ type responsivenessState struct {
 	entered, applied                  time.Time
 	revision                          int64
 	selectedID, scroll, failureTaskID int
-	operationID                       uint64
+	operationID, activationID         uint64
 	mode, query, marker               string
 }
 type responsivenessView struct {
@@ -52,7 +52,7 @@ func (m responsivenessModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	entered := time.Now()
 	next, cmd := m.model.Update(msg)
 	m.model = next.(model)
-	state := responsivenessState{entered: entered, applied: time.Now(), revision: m.revision, scroll: m.scroll, operationID: m.cleanupOperation.id, mode: m.mode, query: m.searchQuery}
+	state := responsivenessState{entered: entered, applied: time.Now(), revision: m.revision, scroll: m.scroll, operationID: m.cleanupOperation.id, activationID: m.operation.id, mode: m.mode, query: m.searchQuery}
 	if m.selectedSection == "" && m.cursor >= 0 && m.cursor < len(m.tasks) {
 		state.selectedID = m.tasks[m.cursor].ID
 	}

@@ -109,7 +109,7 @@ Qualification uses fake-clock tests for filtering, overflow/channel loss, unavai
 
 ## Native command-loop qualification
 
-The [native TUI responsiveness report](tui-responsiveness.md) extends the historical model-only baseline with actual pipe input, Bubble Tea queueing/default renderer output, native revision bursts and correlated operation/error/focus regression tests. It retains all samples and distinguishes controlled output-boundary results from terminal paint and unfinished integrated activation acceptance; it does not weaken the shared budgets or authorize a rendering rewrite.
+The [native TUI responsiveness report](tui-responsiveness.md) extends the historical model-only baseline with actual pipe input, Bubble Tea queueing/default renderer output, native revision bursts and correlated operation/error/focus regression tests. It retains all samples, including the final integrated live/reopened activation fixture, and distinguishes controlled output-boundary results from terminal paint and the remaining cross-entry-point recovery/convergence qualification. It does not weaken the shared budgets or authorize a rendering rewrite.
 
 ## Daemon replacement recovery
 
