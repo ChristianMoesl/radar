@@ -627,6 +627,13 @@ key and work-item intent, never arbitrary metadata or raw provider errors.
 Stable binding IDs hash the owning retained ref and the binding's identity;
 identical repeated entries have one ID with an `occurrences` count. Neither a
 binding nor its presence proves that the remote entity currently exists.
+Pi validates the complete binding envelope, page, row and finite declaration
+before text/details output, including unavailable responses. Exact retained-ref
+and binding selectors, sorted semantic IDs, occurrence counts and canonical
+snapshot-bound cursor progress must agree. Unknown private fields, malformed JSON
+and host errors fail closed without quoting raw input, state fallback or retry.
+Native clipped text and optional unowned-task identities remain observations,
+not fresh provider access, ownership or action permission.
 `parent_id` on unrelated sections is rejected, not ignored.
 
 Use `section: "workspace_resources", parent_id: "<registered workspace ID>"`
