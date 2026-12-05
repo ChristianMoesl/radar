@@ -250,6 +250,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           if (section === "workspaces") throw new Error("Radar workspace metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "integrations") throw new Error("Radar integration metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "operations") throw new Error("Radar managed-operation metadata unavailable; no raw-state fallback or automatic retry");
+          if (section === "agents") throw new Error("Radar agent metadata unavailable; no raw-state fallback or automatic retry");
           if (cleanupCheck) throw new Error("Cleanup guard check unavailable; coordination/Git metadata effects may remain. No Cleanup dispatch was requested. Do not automatically retry.");
           if (maintenance) throw new Error("Refresh request failed; after dispatch its outcome may be unknown. Do not replay or automatically retry.");
           throw error;
@@ -284,7 +285,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           data.loaded_pi_radar_version = radarPackageVersion;
           return { content: [{ type: "text" as const, text: JSON.stringify(data) }], details: data };
         }
-        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : section === "operations" ? parseOperationDiagnostics(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
+        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : section === "operations" ? parseOperationDiagnostics(result.stdout, params) : section === "agents" ? parseAgentInventory(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
         if (!data || data.diagnostics_schema !== 44 || data.section !== section) throw new Error("Invalid Radar diagnostics response");
         if (inventory && data.available === true) {
           const page = data.inventory as Record<string, unknown> | undefined;
@@ -293,7 +294,6 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
         if (section === "repository_policy") validateRepositoryPolicy(data, params);
         if (section === "workspace_policy") validateWorkspacePolicy(data, params);
         if (section === "runtime_probe") validateRuntimeProbe(data, params);
-        if (section === "agents") validateAgentInventory(data, params);
         if (section === "agent_probe") {
           if (Object.keys(data).some(key => !["diagnostics_schema", "section", "scope", "available", "feedback_workspace_id", "origin_workspace_id", "evidence", "reason", "inventory"].includes(key)) || data.scope !== (params.scope ?? "origin") || typeof data.available !== "boolean" || typeof data.feedback_workspace_id !== "string" || data.feedback_workspace_id.length < 1 || data.feedback_workspace_id.length > 512 || (data.origin_workspace_id !== undefined && (typeof data.origin_workspace_id !== "string" || data.origin_workspace_id.length < 1 || data.origin_workspace_id.length > 512))) throw new Error("Invalid Radar probe/preview envelope");
           if (data.available === false && (data.evidence !== "unavailable" || data.inventory !== undefined || !["origin_not_registered", "daemon_unavailable", "snapshot_changed_restart_pagination"].includes(String(data.reason)))) throw new Error("Invalid unavailable Radar probe/preview");
@@ -501,12 +501,28 @@ function validateCleanupCheck(data: any, params: {scope?:string;parent_id?:strin
 
 // Validate the whole agent projection before model-facing text/details, not
 // only supervision. Cached checkpoints must never carry private sibling payloads.
+export function parseAgentInventory(stdout: string, params: { scope?: string; id?: string; limit?: number; cursor?: string }): Record<string, any> {
+  try {
+    if (Buffer.byteLength(stdout, "utf8") > 300 * 1024) throw new Error();
+    const data = JSON.parse(stdout);
+    validateAgentInventory(data, params);
+    return data;
+  } catch { throw new Error("Invalid Radar agent supervision evidence"); }
+}
 function validateAgentInventory(data: Record<string, unknown>, params: { scope?: string; id?: string; limit?: number; cursor?: string }): void {
   const fail = (): never => { throw new Error("Invalid Radar agent supervision evidence"); };
   const object = (v: any, allowed: string[]): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every(k => allowed.includes(k));
   // DiagnosticText may replace each sliced source byte and append an ellipsis.
   const text = (v: any, max = 1539, empty = false) => typeof v === "string" && (empty || v.length > 0) && Buffer.byteLength(v, "utf8") <= max;
   const integer = (v: any) => Number.isSafeInteger(v) && v >= 0;
+  const cursorOffset = (value: any, snapshot: string): number => {
+    if (!text(value, 512) || !/^[A-Za-z0-9_-]+$/.test(value)) fail();
+    const decoded = Buffer.from(value, "base64url").toString("utf8"), parts = decoded.split(":");
+    if (Buffer.from(decoded).toString("base64url") !== value || parts.length !== 2 || parts[0] !== snapshot || !/^(?:0|[1-9][0-9]*)$/.test(parts[1])) fail();
+    const offset = Number(parts[1]);
+    if (!integer(offset)) fail();
+    return offset;
+  };
   const time = (v: any) => text(v, 35) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 19) === v.slice(0, 19);
   const limitations = ["registration_and_checkpoints_are_not_runner_liveness", "current_daemon_id_keyed_retry_and_schedule_error_memory_only", "no_retry_record_is_not_success_health_or_stopped_state", "busy_missing_or_ambiguous_supervisor_is_unknown", "observed_at_is_page_capture_not_retry_or_runner_observation_time", "registrations_checkpoints_and_supervision_are_not_atomic", "no_pre_restart_history_or_registration_lifetime_attestation", "retry_not_before_is_not_a_scheduled_execution_guarantee", "stopped_registration_still_holds_ownership", "no_runner_runtime_lease_network_probe_or_maintenance", "private_errors_definitions_and_payloads_withheld", "nested_lists_limited_to_16_entries", "text_fields_limited_to_512_bytes"];
   const evidence = "fresh_registration_persisted_checkpoints_and_available_daemon_supervision";
@@ -518,7 +534,10 @@ function validateAgentInventory(data: Record<string, unknown>, params: { scope?:
   }
   const page = data.inventory as Record<string, any>;
   if (data.available !== true || data.reason !== undefined || data.evidence !== evidence || (scope === "origin" && !text(data.origin_workspace_id, 512)) || !object(page, ["diagnostics_schema", "section", "evidence", "observed_at", "revision", "snapshot", "total", "items", "next_cursor", "pagination_complete", "resource_refresh_pending", "limitations"]) || page.diagnostics_schema !== 44 || page.section !== "agents" || page.evidence !== evidence || !time(page.observed_at) || !integer(page.revision) || !text(page.snapshot, 64) || !/^[a-f0-9]{64}$/.test(page.snapshot) || !integer(page.total) || !Array.isArray(page.items) || page.items.length > (params.limit ?? 20) || page.items.length > page.total || typeof page.pagination_complete !== "boolean" || typeof page.resource_refresh_pending !== "boolean" || (page.pagination_complete ? page.next_cursor !== undefined : !text(page.next_cursor, 512)) || (page.total === 0 && (!page.pagination_complete || page.items.length !== 0)) || !Array.isArray(page.limitations) || page.limitations.length !== limitations.length || new Set(page.limitations).size !== limitations.length || page.limitations.some((v: any) => !limitations.includes(v))) fail();
-  if (Buffer.byteLength(JSON.stringify(page), "utf8") > 256 * 1024 || (page.total > 0 && page.items.length === 0) || (!params.cursor && (page.pagination_complete ? page.items.length !== page.total : page.items.length >= page.total)) || (params.id !== undefined && page.total > 1)) fail();
+  if (Buffer.byteLength(JSON.stringify(page), "utf8") > 256 * 1024 || (params.id !== undefined && page.total > 1)) fail();
+  const offset = params.cursor === undefined ? 0 : cursorOffset(params.cursor, page.snapshot), end = offset + page.items.length;
+  if (offset > page.total || !integer(end) || end > page.total || page.pagination_complete !== (end === page.total)) fail();
+  if (!page.pagination_complete && (page.items.length === 0 || cursorOffset(page.next_cursor, page.snapshot) !== end)) fail();
   let previous = "";
   for (const row of page.items) {
     if (!object(row, ["id", "agent"]) || !text(row.id, 64) || !/^[a-z0-9_-]+$/.test(row.id) || row.id <= previous || (params.id !== undefined && row.id !== params.id)) fail();

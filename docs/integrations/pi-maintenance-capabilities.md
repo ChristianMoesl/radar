@@ -50,6 +50,11 @@ snapshot offsets, with sanitized malformed-reply/host errors and no replay.
 This does not extend the current daemon's observation window, reconstruct
 pre-restart history or upgrade handler/dispatch facts to resource outcomes.
 
+Agent inventory continuation also binds the native registration, checkpoint and
+current-daemon supervision snapshot to exact row offsets. Stale or contradictory
+pages and private malformed/host errors fail closed without fallback or retry.
+This adds no runner/lease probe or history; stopped registrations remain owners.
+
 There is no consolidated diagnostic-bundle export in this tool. The bounded
 inventory, operation drill-down and filtered redacted log metadata are already
 available separately; raw private logs, payloads, credentials and arbitrary paths

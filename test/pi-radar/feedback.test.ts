@@ -762,6 +762,53 @@ function agentSupervisionFixture(scope = "origin"): any {
   const evidence = "fresh_registration_persisted_checkpoints_and_available_daemon_supervision";
   return {diagnostics_schema:44,section:"agents",scope,available:true,feedback_workspace_id:"feedback",origin_workspace_id:"origin",evidence,inventory:{diagnostics_schema:44,section:"agents",evidence,observed_at:"2026-11-17T13:00:00.123456789Z",revision:1,snapshot:"c".repeat(64),total:1,items:[{id:"stopped-owner",agent:{id:"stopped-owner",registered:true,desired:false,workspace:{id:"backing",path:"/work/origin/backing",mode:"local"},ownership_hold:"registered_owner_even_when_stopped",runner_evidence:"unknown_not_probed",lease_evidence:"unknown_not_inspected",snapshot_evidence:"missing_no_runtime_conclusion",collection_evidence:"not_configured",schedules_evidence:"fresh_checkpoint_runtime_errors_unknown",schedule_count:0,schedules:[],truncated:false,supervision_evidence:"current_daemon_retry_and_schedule_errors",supervision:{retry_record_evidence:"current_record",retry:{failed_start_attempts:3,retry_not_before:"2026-11-17T13:00:08Z",start_problem:true},schedule_delivery_problem:true}}}],pagination_complete:true,resource_refresh_pending:false,limitations:[...supervisionLimitations]}};
 }
+const agentInventoryCursor = (offset: number | string, snapshot = "c".repeat(64)) => Buffer.from(`${snapshot}:${offset}`).toString("base64url");
+for (const scope of ["origin", "feedback", "installation"]) {
+ for (const kind of ["first", "middle", "last", "empty", "end-offset", "zero-offset"]) test(`agents preserve native snapshot cursor coverage: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const data=agentSupervisionFixture(scope),page=data.inventory,params:any={section:"agents",scope,limit:1};
+  if(kind==="first"||kind==="middle"){page.total=4;page.pagination_complete=false;page.next_cursor=agentInventoryCursor(kind==="first"?1:2);}
+  if(kind==="middle")params.cursor=agentInventoryCursor(1);
+  if(kind==="last"){params.cursor=agentInventoryCursor(3);page.total=4;}
+  if(kind==="empty"){page.items=[];page.total=0;}
+  if(kind==="end-offset"){params.cursor=agentInventoryCursor(4);page.items=[];page.total=4;}
+  if(kind==="zero-offset")params.cursor=agentInventoryCursor(0);
+  let calls=0;h.pi.exec=async()=>{calls++;return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  const result=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
+  assert.deepEqual(result.details.inventory,page);assert.deepEqual(JSON.parse(result.content[0].text).inventory,page);
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+ for (const kind of ["incoming-format", "incoming-snapshot", "incoming-leading-zero", "incoming-padding", "incoming-overrun", "incoming-unsafe", "next-format", "next-snapshot", "next-repeat", "next-skip", "next-negative", "next-fractional", "next-leading-zero", "next-padding", "next-unsafe", "premature-complete", "false-incomplete"]) test(`agents reject snapshot cursor drift: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const data=agentSupervisionFixture(scope),page=data.inventory;
+  const params:any={section:"agents",scope,limit:1,cursor:agentInventoryCursor(1)};
+  page.total=4;page.pagination_complete=false;page.next_cursor=agentInventoryCursor(2);
+  if(kind==="incoming-format")params.cursor="synthetic-private-cursor-marker";
+  if(kind==="incoming-snapshot")params.cursor=agentInventoryCursor(1,"d".repeat(64));
+  if(kind==="incoming-leading-zero")params.cursor=agentInventoryCursor("01");
+  if(kind==="incoming-padding")params.cursor+="=";
+  if(kind==="incoming-overrun")params.cursor=agentInventoryCursor(4);
+  if(kind==="incoming-unsafe")params.cursor=agentInventoryCursor("9007199254740992");
+  if(kind==="next-format")page.next_cursor="synthetic-private-cursor-marker";
+  if(kind==="next-snapshot")page.next_cursor=agentInventoryCursor(2,"d".repeat(64));
+  if(kind==="next-repeat")page.next_cursor=agentInventoryCursor(1);
+  if(kind==="next-skip")page.next_cursor=agentInventoryCursor(3);
+  if(kind==="next-negative")page.next_cursor=agentInventoryCursor(-2);
+  if(kind==="next-fractional")page.next_cursor=agentInventoryCursor(2.5);
+  if(kind==="next-leading-zero")page.next_cursor=agentInventoryCursor("02");
+  if(kind==="next-padding")page.next_cursor+="=";
+  if(kind==="next-unsafe")page.next_cursor=agentInventoryCursor("9007199254740992");
+  if(kind==="premature-complete"){page.pagination_complete=true;delete page.next_cursor;}
+  if(kind==="false-incomplete"){page.total=2;page.next_cursor=agentInventoryCursor(2);}
+  let calls=0;h.pi.exec=async()=>{calls++;return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx),error=>error instanceof Error&&error.message==="Invalid Radar agent supervision evidence");
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+ for (const kind of ["malformed", "host-error"]) test(`agents sanitize private failed replies: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const marker="synthetic-private-agent-cursor-sentinel";let calls=0;
+  h.pi.exec=async()=>{calls++;if(kind==="host-error")throw new Error(marker);return {code:0,stdout:`{"private":"${marker}",`,stderr:marker,killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"agents",scope},undefined,undefined,h.ctx),error=>error instanceof Error&&!error.message.includes(marker)&&/^(Invalid Radar agent supervision evidence|Radar agent metadata unavailable; no raw-state fallback or automatic retry)$/.test(error.message));
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+}
 for (const scope of ["origin", "feedback", "installation"]) {
   test(`agent inventories use the fixed facade and explicit ${scope} scope`, async () => {
     const h=harness();h.activate();
@@ -778,7 +825,7 @@ for (const state of ["retry", "no-record", "unavailable", "page", "empty"]) test
  const h=harness();h.activate();const data=agentSupervisionFixture(),page=data.inventory,agent=page.items[0].agent;
  if(state==="no-record"){agent.supervision.retry_record_evidence="no_current_record";delete agent.supervision.retry;agent.supervision.schedule_delivery_problem=false;}
  if(state==="unavailable"){agent.supervision_evidence="unavailable_not_observed";delete agent.supervision;}
- if(state==="page"){page.total=2;page.pagination_complete=false;page.next_cursor="opaque-next";}
+ if(state==="page"){page.total=2;page.pagination_complete=false;page.next_cursor=agentInventoryCursor(1);}
  if(state==="empty"){page.total=0;page.items=[];}
  h.pi.exec=async()=>({code:0,stdout:JSON.stringify(data),stderr:"",killed:false});
  const result=await h.tools.get("radar_diagnostics").execute("call",{section:"agents",limit:1},undefined,undefined,h.ctx);
@@ -1634,7 +1681,7 @@ for(const state of ["full","no-supervision","unavailable-checkpoints","missing-s
  if(state==="safe-snapshot-integers"){agent.snapshot.definition_version=Number.MAX_SAFE_INTEGER;agent.snapshot.pending=Number.MAX_SAFE_INTEGER;agent.snapshot.revision=Number.MAX_SAFE_INTEGER;}
  if(state==="false-snapshot-attention")agent.snapshot.attention=false;
  if(state==="empty-page"){page.items=[];page.total=0;}
- if(state==="later-page"){params.cursor="opaque-previous";page.total=5;}
+ if(state==="later-page"){params.cursor=agentInventoryCursor(4);page.total=5;}
  h.pi.exec=async()=>({code:0,stdout:JSON.stringify(data),stderr:"",killed:false});
  const result=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
  assert.deepEqual(result.details.inventory,page);assert.deepEqual(JSON.parse(result.content[0].text).inventory,page);assert.deepEqual(h.confirmations,[]);
