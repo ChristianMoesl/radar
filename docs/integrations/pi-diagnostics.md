@@ -880,15 +880,16 @@ changes anywhere in the scoped inventory (including availability changes)
 invalidate pagination. No pre-restart evidence is reconstructed. Overview
 capabilities advertise `current_daemon_agent_supervision: true` and
 `agent_supervision_history: false`. CLI, daemon and loaded Pi must match schema
-29; separately installed Pi sources still require updating/reloading independently
+44; separately installed Pi sources still require updating/reloading independently
 of `make install`.
 
-Task views include retained lifecycle state, `DoneAt`, source observation times,
-active/inactive refs, ownership identifiers, acknowledgement/review/activity
-facts and binding/problem counts. `lifecycle_input` uses the exact production
-selection of active authoritative work items (including primary precedence),
-not a second lifecycle policy. Free-form titles/reasons and private payloads are withheld; authored binding
-identities are available only through the bounded `bindings` inventory; historical manual intent is not reconstructed.
+Pi allowlists task envelopes, pages, lifecycle/retention and nested sources
+before text/details, binding exact selectors and snapshot-bound cursors.
+Malformed/private replies fail closed without raw-state fallback or automatic
+retry. Cached facts never imply live access, execution eligibility or consent.
+`lifecycle_input` reuses production's active authoritative work-item selection
+and primary precedence, not truncated display inputs. Private payloads remain
+withheld; authored identities require `bindings`; historical manual intent stays unknown.
 
 Workspace views include registration paths/members/source repositories, note
 association (never its contents), desired SBX/tmux names, mounts/ports/shared

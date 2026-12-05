@@ -9,6 +9,17 @@ import { scheduleCursor, scheduleFixture } from "./fixtures/agent-schedules.ts";
 import { bindingFixture, bindingParent, sourceRefFixture } from "./fixtures/bindings.ts";
 import { resourceFixture, resourceCursor } from "./fixtures/workspace-resources.ts";
 import { gcPlanFixture, gcPlanCursor } from "./fixtures/gc-plan.ts";
+import { taskFixture, taskCursor } from "./fixtures/tasks.ts";
+
+for (const kind of ["envelope", "page", "row", "task", "lifecycle", "retention", "source", "unavailable", "malformed", "host-error"]) test(`task boundary withholds private ${kind} output`, async () => {
+ const h=harness();h.activate();const data=taskFixture(),marker="synthetic-private-task-sentinel";
+ const targets:any={envelope:data,page:data.inventory,row:data.inventory.items[0],task:data.inventory.items[0].task,lifecycle:data.inventory.items[0].task.lifecycle,retention:data.inventory.items[0].task.gc_retention,source:data.inventory.items[0].task.sources[0]};
+ if(targets[kind])targets[kind].private_payload=marker;
+ if(kind==="unavailable"){data.available=false;data.evidence="unavailable";data.reason="daemon_unavailable";delete data.inventory;data.private_payload=marker;}
+ h.pi.exec=async()=>{if(kind==="host-error")throw new Error(marker);return {code:0,stdout:kind==="malformed"?`{"private":"${marker}",`:JSON.stringify(data),stderr:"",killed:false};};
+ await assert.rejects(h.diagnostic("tasks"),error=>error instanceof Error&&!error.message.includes(marker)&&/task metadata.*fallback.*retry/.test(error.message));
+ assert.deepEqual(h.confirmations,[]);
+});
 
 const cleanupLimitations = ["explicit_exact_retained_task_manual_cleanup_proposal_only", "scope_selects_task_entire_related_resource_bundle_including_other_workspaces", "native_provider_reads_and_git_fetch_prune_may_refresh_reference_metadata", "no_cleanup_execution_or_apply_authority", "cached_task_inputs_with_native_point_in_time_checks", "each_page_repeats_native_preview_with_fresh_approval", "snapshot_is_not_an_executable_plan_or_consent", "registered_owner_counts_are_per_target_not_bundle_permission", "runtime_ownership_activity_and_fresh_execution_guards_not_run", "expiry_policy_and_automatic_eligibility_not_evaluated", "raw_paths_messages_names_and_operations_withheld", "at_most_256_active_refs_and_512_targets", "unknown_safety_notices_remain_unknown", "explicit_existing_inode_exclusive_lease_probes_may_transiently_contend", "missing_lease_file_is_unknown_not_no_leases", "lease_observations_are_point_in_time_not_reservations_or_holder_identity", "observed_lease_inode_or_contention_drift_invalidates_preview"];
 
@@ -319,6 +330,7 @@ function harness() {
     exec: async (binary: string, args: string[], options: any) => {
       calls.push({ binary, args, options });
       if (args[args.indexOf("--section") + 1] === "logs") return { code: 0, stdout: JSON.stringify(logFixture()) };
+      if (args[args.indexOf("--section") + 1] === "tasks") return { code: 0, stdout: JSON.stringify(taskFixture()) };
       return { code: 0, stdout: JSON.stringify({ diagnostics_schema:44, section: args[args.indexOf("--section") + 1], version: "v1.2.3", settings:policyFixture(), daemon:{available:false,reason:"daemon_unavailable"}, scope:"installation", private:true, logs:{entries:[],snapshot:"snapshot",pagination_complete:true} }) };
     },
   } as unknown as ExtensionAPI;
@@ -635,16 +647,25 @@ test("oversized host responses are not accepted",async()=>{
 
 test("lifecycle source decisions remain distinct from recorded state without applying them",async()=>{
   const h=harness();h.activate();
-  const task={state:"done",lifecycle:{evidence:"production_lifecycle_evaluation_on_cached_inputs",decision:"activity_or_review_pending",source_state:"active",activity_holds:1,recorded_review_pending:false,next_review_pending:true}};
+  const data=taskFixture(),task=data.inventory.items[0].task;
+  task.lifecycle={...task.lifecycle,decision:"activity_or_review_pending",source_state:"active",activity_holds:1,recorded_review_pending:false,next_review_pending:true};
   h.pi.exec=async(binary,args,options)=>{
     h.calls.push({binary,args,options});
-    return {code:0,stdout:JSON.stringify({diagnostics_schema:44,section:"tasks",available:true,inventory:{diagnostics_schema:44,section:"tasks",items:[{id:"record",task}]}}),stderr:"",killed:false};
+    return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};
   };
   const result=await h.diagnostic("tasks");
   assert.deepEqual(JSON.parse(result.content[0].text).inventory.items[0].task,task);
   assert.equal(h.calls.length,1);
   assert.deepEqual(h.confirmations,[]);
   for (const text of ["exact production transition on cached inputs", "separate from recorded state", "not a mutation or proof of historical manual intent"]) assert.ok(h.session.instructions()!.includes(text));
+});
+
+for (const scope of ["origin", "feedback", "installation"]) test(`complete task inventory binds ${scope} selectors without consuming approval`,async()=>{
+ const h=harness();h.activate();h.approvals.push(true);const data=taskFixture(scope),cursor=taskCursor(0);
+ h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+ const result=await h.tools.get("radar_diagnostics").execute("call",{section:"tasks",scope,id:"7",state:"done",limit:3,cursor},undefined,undefined,h.ctx);
+ assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","tasks","--json","--scope",scope,"--id","7","--state","done","--limit","3","--cursor",cursor]);
+ assert.deepEqual(result.details.inventory,data.inventory);assert.deepEqual(JSON.parse(result.content[0].text).inventory,data.inventory);assert.equal(h.approvals.length,1);assert.deepEqual(h.confirmations,[]);
 });
 
 for (const [section,parent_id] of [["source_refs","123"],["bindings","retained-ref"],["workspace_resources","workspace-id"],["agent_schedules","agent-id"],["gc_plan","123"]]) {
