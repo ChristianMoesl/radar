@@ -477,15 +477,14 @@ The equivalent fixed facade is:
 radar feedback-diagnostics --workspace /registered/feedback --section workspaces --scope installation --state done --limit 20 --json
 ```
 
-Follow `inventory.next_cursor` with the same selectors until
-`pagination_complete` is true; `total` covers all matching top-level records.
-A changed daemon revision, registration projection or refresh-pending state
-invalidates the cursor. Restart at the first page when
-`reason: "snapshot_changed_restart_pagination"` is returned. No long-lived
-snapshot is persisted. Items are sorted by stable ID, pages are capped at
-256 KiB, nested lists at 16 entries, and text fields at 512 bytes. Inspect each
-item's `truncated` and the page's `limitations`; complete pagination is not a
-claim of complete nested evidence or current runtime health.
+Follow `inventory.next_cursor` with unchanged selectors until
+`pagination_complete`; `total` counts matching records. Restart on
+`snapshot_changed_restart_pagination` after revision/registration/pending drift.
+No persisted snapshot. Stable-ID pages: 256 KiB; nested lists: 16; text: 512 bytes.
+Check `truncated`/`limitations`: paging is not full nested evidence or runtime health.
+Complete workspace envelopes/pages, registration/owner summaries and retention
+gates are allowlisted; malformed/private replies fail closed without fallback/retry.
+Stopped owners block removal; unknown ownership is not zero or execution consent.
 
 ## Current-daemon managed operations
 

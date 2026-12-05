@@ -10,6 +10,17 @@ import { bindingFixture, bindingParent, sourceRefFixture } from "./fixtures/bind
 import { resourceFixture, resourceCursor } from "./fixtures/workspace-resources.ts";
 import { gcPlanFixture, gcPlanCursor } from "./fixtures/gc-plan.ts";
 import { taskFixture, taskCursor } from "./fixtures/tasks.ts";
+import { workspaceFixture, workspaceCursor } from "./fixtures/workspaces.ts";
+
+for (const kind of ["envelope", "page", "row", "workspace", "member", "mount", "port", "retention", "gate", "unavailable", "malformed", "host-error"]) test(`workspace boundary withholds private ${kind} output`, async () => {
+ const h=harness();h.activate();const data=workspaceFixture(),view=data.inventory.items[0].workspace,marker="synthetic-private-workspace-sentinel";
+ const targets:any={envelope:data,page:data.inventory,row:data.inventory.items[0],workspace:view,member:view.members[0],mount:view.registered_mounts[0],port:view.registered_ports[0],retention:view.retention[0],gate:view.retention[0].gc_retention};
+ if(targets[kind])targets[kind].private_payload=marker;
+ if(kind==="unavailable"){data.available=false;data.evidence="unavailable";data.reason="daemon_unavailable";delete data.inventory;data.private_payload=marker;}
+ h.pi.exec=async()=>{if(kind==="host-error")throw new Error(marker);return {code:0,stdout:kind==="malformed"?`{"private":"${marker}",`:JSON.stringify(data),stderr:"",killed:false};};
+ await assert.rejects(h.diagnostic("workspaces"),error=>error instanceof Error&&!error.message.includes(marker)&&/workspace metadata.*fallback.*retry/.test(error.message));
+ assert.deepEqual(h.confirmations,[]);
+});
 
 for (const kind of ["envelope", "page", "row", "task", "lifecycle", "retention", "source", "unavailable", "malformed", "host-error"]) test(`task boundary withholds private ${kind} output`, async () => {
  const h=harness();h.activate();const data=taskFixture(),marker="synthetic-private-task-sentinel";
@@ -331,6 +342,7 @@ function harness() {
       calls.push({ binary, args, options });
       if (args[args.indexOf("--section") + 1] === "logs") return { code: 0, stdout: JSON.stringify(logFixture()) };
       if (args[args.indexOf("--section") + 1] === "tasks") return { code: 0, stdout: JSON.stringify(taskFixture()) };
+      if (args[args.indexOf("--section") + 1] === "workspaces") return { code: 0, stdout: JSON.stringify(workspaceFixture()) };
       return { code: 0, stdout: JSON.stringify({ diagnostics_schema:44, section: args[args.indexOf("--section") + 1], version: "v1.2.3", settings:policyFixture(), daemon:{available:false,reason:"daemon_unavailable"}, scope:"installation", private:true, logs:{entries:[],snapshot:"snapshot",pagination_complete:true} }) };
     },
   } as unknown as ExtensionAPI;
@@ -593,13 +605,18 @@ test("a feedback MCP write neither consumes nor replaces fresh private-log appro
 
 for (const scope of [undefined, "origin", "feedback", "installation"]) {
   test(`bounded inventory forwards only fixed selectors (scope=${scope ?? "default"})`, async () => {
-    const h = harness(); h.activate();
-    const params = { section:"workspaces", scope, id:"workspace-id", state:"done", limit:7, cursor:"opaque-cursor" };
-    await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
+    const h = harness(); h.activate(); h.approvals.push(true);
+    const cursor = workspaceCursor(0), data = workspaceFixture(scope);
+    h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+    const params = { section:"workspaces", scope, id:"workspace", state:"done", limit:7, cursor };
+    const result = await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
     const expected = ["feedback-diagnostics","--workspace","/work/feedback","--section","workspaces","--json"];
     if (scope !== undefined) expected.push("--scope",scope);
-    expected.push("--id","workspace-id","--state","done","--limit","7","--cursor","opaque-cursor");
+    expected.push("--id","workspace","--state","done","--limit","7","--cursor",cursor);
     assert.deepEqual(h.calls[0].args,expected);
+    assert.deepEqual(result.details.inventory,data.inventory);
+    assert.deepEqual(JSON.parse(result.content[0].text).inventory,data.inventory);
+    assert.equal(h.approvals.length,1);
     assert.deepEqual(h.confirmations,[]);
     assert.ok(h.session.instructions()!.includes("Cached observations and registration are not live runtime evidence or cleanup permission"));
   });
