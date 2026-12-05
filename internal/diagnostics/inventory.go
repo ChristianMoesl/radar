@@ -225,7 +225,9 @@ func paginate(req protocol.DiagnosticsRequest, items []protocol.DiagnosticItem, 
 	offset := 0
 	if cursor != "" {
 		decoded, err := base64.RawURLEncoding.DecodeString(cursor)
-		if err != nil {
+		// Match the version-matched receiving contracts: newline/unused-bit
+		// aliases are not canonical native continuations, even if they decode.
+		if err != nil || base64.RawURLEncoding.EncodeToString(decoded) != cursor {
 			return protocol.DiagnosticsPage{}, fmt.Errorf("invalid diagnostic cursor")
 		}
 		parts := strings.Split(string(decoded), ":")
@@ -233,7 +235,7 @@ func paginate(req protocol.DiagnosticsRequest, items []protocol.DiagnosticItem, 
 			return protocol.DiagnosticsPage{}, fmt.Errorf("diagnostic snapshot changed; restart pagination")
 		}
 		offset, err = strconv.Atoi(parts[1])
-		if err != nil || offset < 0 || offset > len(items) {
+		if err != nil || offset < 0 || offset > len(items) || strconv.Itoa(offset) != parts[1] {
 			return protocol.DiagnosticsPage{}, fmt.Errorf("invalid diagnostic cursor offset")
 		}
 	}

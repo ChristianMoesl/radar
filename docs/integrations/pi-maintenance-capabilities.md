@@ -55,6 +55,13 @@ current-daemon supervision snapshot to exact row offsets. Stale or contradictory
 pages and private malformed/host errors fail closed without fallback or retry.
 This adds no runner/lease probe or history; stopped registrations remain owners.
 
+The shared native inventory paginator accepts only its canonical unpadded
+base64url snapshot/decimal-offset format, matching the receiving contracts.
+Newline and unused-bit encodings, signed offsets and leading-zero aliases are
+rejected without echoing the cursor. Canonical zero-offset and terminal-empty
+pages remain supported. This does not change snapshot contents, scope selection,
+evidence freshness, probe approval or maintenance consent.
+
 There is no consolidated diagnostic-bundle export in this tool. The bounded
 inventory, operation drill-down and filtered redacted log metadata are already
 available separately; raw private logs, payloads, credentials and arbitrary paths
