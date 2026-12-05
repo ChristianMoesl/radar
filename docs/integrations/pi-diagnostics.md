@@ -620,6 +620,13 @@ owning record/numeric task, and keeps inactive history explicitly marked.
 Omit `parent_id` for the scoped source-ref inventory, or select an exact retained
 ref with `id`. A scoped unowned ref is matched only against itself, never an
 unrelated unowned record. `state` still filters the owning task lifecycle.
+Pi validates the complete source-reference envelope, page, row and finite metadata
+before text/details output, including unavailable responses. Exact record/numeric
+parent and opaque ref selectors, sorted IDs and canonical snapshot-bound cursor
+progress must agree. Unknown private fields, malformed JSON and host errors fail
+closed without quoting raw input, state fallback or retry. Native clipped text,
+inactive history, zero-valued declarations and unowned references remain cached
+observations, not live access, verified ownership or execution permission.
 
 Use `section: "bindings", parent_id: "<retained source-ref ID>"` to page authored
 binding intent. Entries expose provider/kind/target identity, concrete-lifetime

@@ -6,7 +6,7 @@ import { cleanupLimitations as manualCleanupLimitations } from "../../extensions
 import { linearAvailable } from "../../extensions/pi-radar/linear.ts";
 import { logCursor, logFixture } from "./fixtures/logs.ts";
 import { scheduleCursor, scheduleFixture } from "./fixtures/agent-schedules.ts";
-import { bindingFixture, bindingParent } from "./fixtures/bindings.ts";
+import { bindingFixture, bindingParent, sourceRefFixture } from "./fixtures/bindings.ts";
 
 const cleanupLimitations = ["explicit_exact_retained_task_manual_cleanup_proposal_only", "scope_selects_task_entire_related_resource_bundle_including_other_workspaces", "native_provider_reads_and_git_fetch_prune_may_refresh_reference_metadata", "no_cleanup_execution_or_apply_authority", "cached_task_inputs_with_native_point_in_time_checks", "each_page_repeats_native_preview_with_fresh_approval", "snapshot_is_not_an_executable_plan_or_consent", "registered_owner_counts_are_per_target_not_bundle_permission", "runtime_ownership_activity_and_fresh_execution_guards_not_run", "expiry_policy_and_automatic_eligibility_not_evaluated", "raw_paths_messages_names_and_operations_withheld", "at_most_256_active_refs_and_512_targets", "unknown_safety_notices_remain_unknown", "explicit_existing_inode_exclusive_lease_probes_may_transiently_contend", "missing_lease_file_is_unknown_not_no_leases", "lease_observations_are_point_in_time_not_reservations_or_holder_identity", "observed_lease_inode_or_contention_drift_invalidates_preview"];
 
@@ -650,9 +650,9 @@ for (const [section,parent_id] of [["source_refs","123"],["bindings","retained-r
     const h=harness();h.activate();
     h.pi.exec=async(binary,args,options)=>{
       h.calls.push({binary,args,options});
-      const data = section === "agent_schedules" ? scheduleFixture() : section === "bindings" ? bindingFixture() : {diagnostics_schema:44,section,available:true,inventory:{diagnostics_schema:44,section,items:[]}};
+      const data = section === "agent_schedules" ? scheduleFixture() : section === "bindings" ? bindingFixture() : section === "source_refs" ? sourceRefFixture() : {diagnostics_schema:44,section,available:true,inventory:{diagnostics_schema:44,section,items:[]}};
       if (section === "agent_schedules") { data.inventory.items=[]; data.inventory.total=0; }
-      if (section === "bindings") { data.inventory.items=[]; data.inventory.total=0; }
+      if (section === "bindings" || section === "source_refs") { data.inventory.items=[]; data.inventory.total=0; }
       return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};
     };
     await h.tools.get("radar_diagnostics").execute("call",{section,parent_id,scope:"origin",limit:5},undefined,undefined,h.ctx);
@@ -1780,5 +1780,38 @@ for (const scope of ["origin", "feedback", "installation"]) test(`complete bindi
  assert.deepEqual(result.details.inventory, data.inventory);
  assert.deepEqual(JSON.parse(result.content[0].text).inventory, data.inventory);
  assert.equal(h.calls.length, 1); assert.deepEqual(h.confirmations, []);
- assert.ok(h.session.instructions()!.includes("Complete binding envelopes"));
+ assert.ok(h.session.instructions()!.includes("Complete source-reference and binding envelopes"));
+});
+
+for (const placement of ["envelope", "page", "row", "ref", "unavailable", "malformed-json", "host-error"]) {
+ test(`source_refs boundary rejects private ${placement} without exposing input`, async () => {
+  const h = harness(); h.activate();
+  const data = sourceRefFixture(), sentinel = "private-reference-sentinel";
+  if (placement === "envelope") data.private_payload = sentinel;
+  if (placement === "page") data.inventory.private_payload = sentinel;
+  if (placement === "row") data.inventory.items[0].private_payload = sentinel;
+  if (placement === "ref") data.inventory.items[0].source_ref.private_payload = sentinel;
+  if (placement === "unavailable") {
+   data.available = false; data.evidence = "unavailable"; data.reason = "daemon_unavailable";
+   delete data.inventory; data.private_payload = sentinel;
+  }
+  h.pi.exec = async () => {
+   if (placement === "host-error") throw new Error(sentinel);
+   return { code: 0, stdout: placement === "malformed-json" ? `{"private_payload":"${sentinel}",` : JSON.stringify(data), stderr: "", killed: false };
+  };
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call", { section: "source_refs", parent_id: "record" }, undefined, undefined, h.ctx), error => {
+   assert.ok(error instanceof Error); assert.doesNotMatch(error.message, /private-reference-sentinel/);
+   assert.match(error.message, /source.reference metadata.*no.*fallback.*retry/i); return true;
+  });
+  assert.deepEqual(h.confirmations, []);
+ });
+}
+for (const scope of ["origin", "feedback", "installation"]) test(`complete source_refs output preserves ${scope} cached metadata without actions`, async () => {
+ const h = harness(); h.activate(); const data = sourceRefFixture(scope), id = data.inventory.items[0].id;
+ h.pi.exec = async (binary, args, options) => { h.calls.push({ binary, args, options }); return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false }; };
+ const result = await h.tools.get("radar_diagnostics").execute("call", { section: "source_refs", scope, parent_id: "7", id, limit: 3 }, undefined, undefined, h.ctx);
+ assert.deepEqual(result.details.inventory, data.inventory);
+ assert.deepEqual(JSON.parse(result.content[0].text).inventory, data.inventory);
+ assert.equal(h.calls.length, 1); assert.deepEqual(h.confirmations, []);
+ assert.ok(h.session.instructions()!.includes("Complete source-reference and binding envelopes"));
 });

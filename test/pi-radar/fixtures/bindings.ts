@@ -22,3 +22,14 @@ export function bindingFixture(scope = "origin"): any {
     },
   };
 }
+
+export function sourceRefFixture(scope = "origin"): any {
+  const data = bindingFixture(scope), id = "ref:" + "c".repeat(64);
+  data.section = data.inventory.section = "source_refs";
+  data.inventory.items = [{ id, source_ref: { id, provider_id: "jira:ABC-123", record_id: "record", task_id: 7,
+    lifecycle_input: true, source: "jira", kind: "issue", role: "authoritative", lifecycle: "work_item",
+    authority: "primary", active: true, observed_at: "2026-11-18T09:00:00Z", path: "/work/origin",
+    workspace_id: "origin", agent_id: "worker", signal: "done", activity: "idle", authored: true,
+    review: false, muted: false, binding_count: 2, binding_problem: false, cleanup_problem_count: 0 } }];
+  return data;
+}
