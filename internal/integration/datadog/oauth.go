@@ -91,6 +91,9 @@ func pupOAuthSessions(ctx context.Context, cfg connection, system integration.OA
 			if row.Site != cfg.Site {
 				return nil, fmt.Errorf("Pup selected session site changed")
 			}
+			if row.OrgUUID == "" {
+				return nil, fmt.Errorf("Pup selected organization identity unavailable")
+			}
 		}
 	}
 	if selected != 1 {
@@ -103,14 +106,13 @@ func pupOAuthConnectionID(cfg connection, sessions map[pupSessionSelector]string
 	return integration.OAuthConnectionID("datadog", cfg.Site, cfg.Org, sessions[pupSessionSelector{cfg.Site, cfg.Org}])
 }
 
-func samePupOAuthSessions(cfg connection, before, after map[pupSessionSelector]string) bool {
+func samePupOAuthSessions(before, after map[pupSessionSelector]string) bool {
 	if len(before) != len(after) {
 		return false
 	}
-	selected := pupSessionSelector{cfg.Site, cfg.Org}
 	for key, uuid := range before {
 		fresh, exists := after[key]
-		if !exists || fresh != uuid && !(key == selected && uuid == "") {
+		if !exists || fresh != uuid {
 			return false
 		}
 	}
@@ -163,7 +165,7 @@ func (Source) ReconnectOAuth(ctx context.Context, expected string, system integr
 		return fmt.Errorf("Datadog configuration changed before sign-in")
 	}
 	freshSessions, err := pupOAuthSessions(ctx, cfg, system)
-	if err != nil || !samePupOAuthSessions(cfg, sessions, freshSessions) || pupOAuthConnectionID(cfg, freshSessions) != expected {
+	if err != nil || !samePupOAuthSessions(sessions, freshSessions) || pupOAuthConnectionID(cfg, freshSessions) != expected {
 		return fmt.Errorf("Datadog OAuth sessions changed before sign-in")
 	}
 	// Select only this named OAuth session/site. Do not run onboarding, change
@@ -180,10 +182,42 @@ func (Source) ReconnectOAuth(ctx context.Context, expected string, system integr
 		return fmt.Errorf("Datadog configuration changed during sign-in")
 	}
 	after, err := pupOAuthSessions(ctx, current, system)
-	if err != nil || !samePupOAuthSessions(cfg, sessions, after) {
+	if err != nil || !samePupOAuthSessions(sessions, after) {
 		return fmt.Errorf("Pup sign-in changed session identity or another connection; the selected login was not verified")
 	}
-	return verifyPup(ctx, current, system.Output)
+	if err := verifyPup(ctx, current, system.Output); err != nil {
+		return err
+	}
+	return verifyPupOrganization(ctx, current, sessions[pupSessionSelector{cfg.Site, cfg.Org}], system.Output)
+}
+
+// Callback org UUIDs are only routing hints. Verify the selected session's
+// actual authenticated organization independently, without requesting additional
+// scopes or reading credentials. The current-user API needs valid authentication
+// but no additional permissions; do not retain its user attributes or other orgs.
+func verifyPupOrganization(ctx context.Context, cfg connection, expected string, output func(context.Context, setup.Command) (string, error)) error {
+	if !pupOrgUUID.MatchString(expected) {
+		return fmt.Errorf("Datadog expected organization identity unavailable")
+	}
+	data, err := pupOutput(ctx, cfg, pupArgs(cfg, "api", "/api/v2/current_user"), output)
+	var response struct {
+		Data struct {
+			Type          string `json:"type"`
+			Relationships struct {
+				Org struct {
+					Data struct {
+						ID   string `json:"id"`
+						Type string `json:"type"`
+					} `json:"data"`
+				} `json:"org"`
+			} `json:"relationships"`
+		} `json:"data"`
+		Errors []json.RawMessage `json:"errors"`
+	}
+	if err != nil || json.Unmarshal(data, &response) != nil || len(response.Errors) != 0 || response.Data.Type != "users" || response.Data.Relationships.Org.Data.Type != "orgs" || !strings.EqualFold(response.Data.Relationships.Org.Data.ID, expected) {
+		return fmt.Errorf("Datadog authenticated organization could not be verified; the selected login was not verified")
+	}
+	return nil
 }
 
 var _ integration.OAuthReconnector = Source{}

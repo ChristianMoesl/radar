@@ -98,6 +98,9 @@ func TestPupOAuthReconnectTargetsNamedSessionAndVerifiesWithoutChangingSettings(
 				if strings.HasSuffix(strings.Join(c.Args, " "), "auth list") {
 					return pupOAuthSessionsFixture, nil
 				}
+				if strings.Contains(strings.Join(c.Args, " "), "api /api/v2/current_user") {
+					return pupCurrentUserFixture, nil
+				}
 				data := oauthStatus
 				if loggedIn && scenario == "wrong site" {
 					data = strings.ReplaceAll(data, "datadoghq.eu", "datadoghq.com")
@@ -256,6 +259,9 @@ func TestPupReconnectRevalidatesSessionMetadataWithoutAutomaticDowngrade(t *test
 					}
 					return before, nil
 				}
+				if strings.Contains(strings.Join(c.Args, " "), "api /api/v2/current_user") {
+					return pupCurrentUserFixture, nil
+				}
 				if loggedIn {
 					return oauthStatus, nil
 				}
@@ -358,16 +364,133 @@ func TestPupOAuthSessionComparisonIgnoresOrderNotOtherIdentity(t *testing.T) {
 	cfg := connection{Site: "datadoghq.eu", Org: "radar"}
 	selected := pupSessionSelector{cfg.Site, cfg.Org}
 	other := pupSessionSelector{"datadoghq.com", "other"}
-	before := map[pupSessionSelector]string{selected: "", other: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
-	// The native CLI can first attach public routing metadata to the selected
-	// session. That is not independent proof of the authenticated account.
-	after := map[pupSessionSelector]string{other: before[other], selected: "11111111-1111-4111-8111-111111111111"}
-	if !samePupOAuthSessions(cfg, before, after) {
-		t.Fatal("first selected routing hint changed an unrelated identity")
+	before := map[pupSessionSelector]string{selected: "11111111-1111-4111-8111-111111111111", other: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
+	after := map[pupSessionSelector]string{other: before[other], selected: before[selected]}
+	if !samePupOAuthSessions(before, after) {
+		t.Fatal("listing order changed connection identity")
 	}
-	before[selected] = after[selected]
 	after[selected] = "22222222-2222-4222-8222-222222222222"
-	if samePupOAuthSessions(cfg, before, after) {
+	if samePupOAuthSessions(before, after) {
 		t.Fatal("changed known selected UUID was accepted")
+	}
+	before[selected] = ""
+	if samePupOAuthSessions(before, after) {
+		t.Fatal("login with no expected organization was accepted")
+	}
+}
+
+const pupCurrentUserFixture = `{"data":{"id":"user-fixture","type":"users","relationships":{"org":{"data":{"type":"orgs","id":"11111111-1111-4111-8111-111111111111"}}}}}`
+
+func TestPupReconnectRejectsAuthenticatedOrganizationMismatch(t *testing.T) {
+	configureDatadog(t, "tag:team:example")
+	configureDatadogCLI(t)
+	logins, identityReads := 0, 0
+	system := pupOAuthSystem{output: func(_ context.Context, c setup.Command) (string, error) {
+		switch {
+		case c.Args[0] == "--version":
+			return "pup 2.0.0", nil
+		case strings.HasSuffix(strings.Join(c.Args, " "), "auth list"):
+			return pupOAuthSessionsFixture, nil
+		case strings.Contains(strings.Join(c.Args, " "), "api /api/v2/current_user"):
+			identityReads++
+			return strings.ReplaceAll(pupCurrentUserFixture, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"), nil
+		default:
+			return oauthStatus, nil // Local session metadata remains healthy and unchanged.
+		}
+	}, run: func(context.Context, setup.Command) error { logins++; return nil }}
+	selected, err := (Source{}).OAuthConnection(context.Background(), system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (Source{}).ReconnectOAuth(context.Background(), selected.ID, system); err == nil {
+		t.Fatal("accepted callback routing metadata without verifying the authenticated organization")
+	}
+	if logins != 1 || identityReads != 1 {
+		t.Fatalf("logins=%d identity reads=%d", logins, identityReads)
+	}
+}
+
+func TestPupReconnectRequiresExpectedOrganizationBeforeAnyLogin(t *testing.T) {
+	configureDatadog(t, "tag:team:example")
+	configureDatadogCLI(t)
+	logins := 0
+	system := pupOAuthSystem{output: func(_ context.Context, c setup.Command) (string, error) {
+		if c.Args[0] == "--version" {
+			return "pup 2.0.0", nil
+		}
+		if strings.HasSuffix(strings.Join(c.Args, " "), "auth list") {
+			return `[{"site":"datadoghq.eu","org":"radar"}]`, nil
+		}
+		return strings.ReplaceAll(oauthStatus, `"has_refresh":true`, `"has_refresh":false`), nil
+	}, run: func(context.Context, setup.Command) error { logins++; return nil }}
+	selected, err := (Source{}).OAuthConnection(context.Background(), system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected.SignInRequired {
+		t.Fatal("missing expected organization UUID triggered automatic sign-in")
+	}
+	if err := (Source{}).ReconnectOAuth(context.Background(), selected.ID, system); err == nil || logins != 0 {
+		t.Fatal("unverifiable selected organization started login")
+	}
+}
+
+func TestPupAuthenticatedOrganizationRequiresCurrentUserOrgRelationship(t *testing.T) {
+	for _, scenario := range []string{"matching", "UUID case", "other organization", "other orgs only", "missing relationship", "wrong resource type", "wrong org type", "malformed", "null", "API errors", "forbidden", "rate limited", "unreachable", "missing expected"} {
+		t.Run(scenario, func(t *testing.T) {
+			cfg := connection{Site: defaultSite, Org: "radar"}
+			expected := "11111111-1111-4111-8111-111111111111"
+			calls := 0
+			data := pupCurrentUserFixture
+			var failure error
+			switch scenario {
+			case "UUID case":
+				expected = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+				data = strings.ReplaceAll(data, "11111111-1111-4111-8111-111111111111", strings.ToUpper(expected))
+			case "other organization":
+				data = strings.ReplaceAll(data, expected, "22222222-2222-4222-8222-222222222222")
+			case "other orgs only":
+				data = strings.ReplaceAll(data, `"org":`, `"other_orgs":`)
+			case "missing relationship":
+				data = `{"data":{"type":"users","id":"private-fixture"}}`
+			case "wrong resource type":
+				data = strings.ReplaceAll(data, `"type":"users"`, `"type":"orgs"`)
+			case "wrong org type":
+				data = strings.ReplaceAll(data, `"type":"orgs"`, `"type":"users"`)
+			case "malformed":
+				data = "private-fixture"
+			case "null":
+				data = "null"
+			case "API errors":
+				data = strings.TrimSuffix(data, "}") + `,"errors":["private-fixture"]}`
+			case "forbidden", "rate limited", "unreachable":
+				failure = errors.New("private-fixture")
+				data = "private-fixture"
+			case "missing expected":
+				expected = ""
+			}
+			output := func(_ context.Context, c setup.Command) (string, error) {
+				calls++
+				if c.Name != "pup" || strings.Join(c.Args, " ") != "--org radar --no-envelope --output json api /api/v2/current_user" {
+					t.Fatalf("unexpected identity request: %+v", c)
+				}
+				env := strings.Join(c.Env, "\n")
+				if !strings.Contains(env, "DD_SITE=datadoghq.eu\n") || !strings.Contains(env, "DD_ORG=radar\n") {
+					t.Fatal("identity request lost selected site/session")
+				}
+				return data, failure
+			}
+			err := verifyPupOrganization(context.Background(), cfg, expected, output)
+			if (err == nil) != (scenario == "matching" || scenario == "UUID case") || err != nil && strings.Contains(err.Error(), "private-fixture") {
+				t.Fatalf("unexpected or unsanitized identity result: %v", err)
+			}
+			want := 1
+			if scenario == "missing expected" {
+				want = 0
+			}
+			if calls != want {
+				t.Fatalf("calls=%d want=%d", calls, want)
+			}
+		})
 	}
 }
