@@ -15,7 +15,7 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { isLinearTool, linearAvailable } from "./linear.ts";
 import { radarPackageVersion } from "./version.ts";
-import { validateOperations } from "./operation-diagnostics.ts";
+import { parseOperationDiagnostics } from "./operation-diagnostics.ts";
 import { parseLogDiagnostics } from "./log-diagnostics.ts";
 import { validateRefresh, type RefreshPreview } from "./refresh-diagnostics.ts";
 
@@ -249,6 +249,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           if (section === "tasks") throw new Error("Radar task metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "workspaces") throw new Error("Radar workspace metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "integrations") throw new Error("Radar integration metadata unavailable; no raw-state fallback or automatic retry");
+          if (section === "operations") throw new Error("Radar managed-operation metadata unavailable; no raw-state fallback or automatic retry");
           if (cleanupCheck) throw new Error("Cleanup guard check unavailable; coordination/Git metadata effects may remain. No Cleanup dispatch was requested. Do not automatically retry.");
           if (maintenance) throw new Error("Refresh request failed; after dispatch its outcome may be unknown. Do not replay or automatically retry.");
           throw error;
@@ -283,7 +284,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           data.loaded_pi_radar_version = radarPackageVersion;
           return { content: [{ type: "text" as const, text: JSON.stringify(data) }], details: data };
         }
-        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
+        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : section === "operations" ? parseOperationDiagnostics(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
         if (!data || data.diagnostics_schema !== 44 || data.section !== section) throw new Error("Invalid Radar diagnostics response");
         if (inventory && data.available === true) {
           const page = data.inventory as Record<string, unknown> | undefined;
@@ -293,7 +294,6 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
         if (section === "workspace_policy") validateWorkspacePolicy(data, params);
         if (section === "runtime_probe") validateRuntimeProbe(data, params);
         if (section === "agents") validateAgentInventory(data, params);
-        if (section === "operations") validateOperations(data, params);
         if (section === "agent_probe") {
           if (Object.keys(data).some(key => !["diagnostics_schema", "section", "scope", "available", "feedback_workspace_id", "origin_workspace_id", "evidence", "reason", "inventory"].includes(key)) || data.scope !== (params.scope ?? "origin") || typeof data.available !== "boolean" || typeof data.feedback_workspace_id !== "string" || data.feedback_workspace_id.length < 1 || data.feedback_workspace_id.length > 512 || (data.origin_workspace_id !== undefined && (typeof data.origin_workspace_id !== "string" || data.origin_workspace_id.length < 1 || data.origin_workspace_id.length > 512))) throw new Error("Invalid Radar probe/preview envelope");
           if (data.available === false && (data.evidence !== "unavailable" || data.inventory !== undefined || !["origin_not_registered", "daemon_unavailable", "snapshot_changed_restart_pagination"].includes(String(data.reason)))) throw new Error("Invalid unavailable Radar probe/preview");

@@ -45,6 +45,11 @@ completion flag is rejected, not silently restarted or retried. Malformed JSON
 and host execution failures use fixed sanitized errors, never private reply/error
 text. These cached pages still establish neither live access nor cache freshness.
 
+Managed-operation pages likewise bind continuation and completion to native
+snapshot offsets, with sanitized malformed-reply/host errors and no replay.
+This does not extend the current daemon's observation window, reconstruct
+pre-restart history or upgrade handler/dispatch facts to resource outcomes.
+
 There is no consolidated diagnostic-bundle export in this tool. The bounded
 inventory, operation drill-down and filtered redacted log metadata are already
 available separately; raw private logs, payloads, credentials and arbitrary paths

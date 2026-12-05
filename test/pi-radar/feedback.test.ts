@@ -1224,6 +1224,53 @@ function operationFixture(scope = "origin"): any {
   const evidence = "volatile_current_daemon_managed_operation_observations";
   return {diagnostics_schema:44,section:"operations",scope,available:true,feedback_workspace_id:"feedback",...(scope==="origin"?{origin_workspace_id:"origin"}:{}),evidence,inventory:{diagnostics_schema:44,section:"operations",evidence,observed_at:"2026-11-17T11:30:00.000000001Z",revision:2,snapshot:"a".repeat(64),total:1,items:[{id:"opaque:2",operation:{id:"opaque:2",kind:"cleanup",status:"partial",task_id:7,execution_evidence:"daemon_handler_result_not_resource_verification",target_evidence:"native_cleanup_successful_prefix_only",timing_evidence:"unknown_not_captured",phase_timing_evidence:"unknown_not_captured",cleanup_target_evidence:"unknown_not_captured",cleanup_execution_evidence:"unknown_not_captured",completed_targets:1,total_targets:3}}],pagination_complete:true,resource_refresh_pending:true,limitations:[...operationLimitations]}};
 }
+const operationCursor = (offset: number | string, snapshot = "a".repeat(64)) => Buffer.from(`${snapshot}:${offset}`).toString("base64url");
+for (const scope of ["origin", "feedback", "installation"]) {
+ for (const kind of ["first", "middle", "last", "empty", "end-offset", "zero-offset"]) test(`operations preserve native snapshot cursor coverage: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const data=operationFixture(scope),page=data.inventory,params:any={section:"operations",scope,limit:1};
+  if(kind==="first"||kind==="middle"){page.total=4;page.pagination_complete=false;page.next_cursor=operationCursor(kind==="first"?1:2);}
+  if(kind==="middle")params.cursor=operationCursor(1);
+  if(kind==="last"){params.cursor=operationCursor(3);page.total=4;}
+  if(kind==="empty"){page.items=[];page.total=0;}
+  if(kind==="end-offset"){params.cursor=operationCursor(4);page.items=[];page.total=4;}
+  if(kind==="zero-offset")params.cursor=operationCursor(0);
+  let calls=0;h.pi.exec=async()=>{calls++;return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  const result=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
+  assert.deepEqual(result.details.inventory,page);assert.deepEqual(JSON.parse(result.content[0].text).inventory,page);
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+ for (const kind of ["incoming-format", "incoming-snapshot", "incoming-leading-zero", "incoming-padding", "incoming-overrun", "incoming-unsafe", "next-format", "next-snapshot", "next-repeat", "next-skip", "next-negative", "next-fractional", "next-leading-zero", "next-padding", "next-unsafe", "premature-complete", "false-incomplete"]) test(`operations reject snapshot cursor drift: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const data=operationFixture(scope),page=data.inventory;
+  const params:any={section:"operations",scope,limit:1,cursor:operationCursor(1)};
+  page.total=4;page.pagination_complete=false;page.next_cursor=operationCursor(2);
+  if(kind==="incoming-format")params.cursor="synthetic-private-cursor-marker";
+  if(kind==="incoming-snapshot")params.cursor=operationCursor(1,"c".repeat(64));
+  if(kind==="incoming-leading-zero")params.cursor=operationCursor("01");
+  if(kind==="incoming-padding")params.cursor+="=";
+  if(kind==="incoming-overrun")params.cursor=operationCursor(4);
+  if(kind==="incoming-unsafe")params.cursor=operationCursor("9007199254740992");
+  if(kind==="next-format")page.next_cursor="synthetic-private-cursor-marker";
+  if(kind==="next-snapshot")page.next_cursor=operationCursor(2,"c".repeat(64));
+  if(kind==="next-repeat")page.next_cursor=operationCursor(1);
+  if(kind==="next-skip")page.next_cursor=operationCursor(3);
+  if(kind==="next-negative")page.next_cursor=operationCursor(-2);
+  if(kind==="next-fractional")page.next_cursor=operationCursor(2.5);
+  if(kind==="next-leading-zero")page.next_cursor=operationCursor("02");
+  if(kind==="next-padding")page.next_cursor+="=";
+  if(kind==="next-unsafe")page.next_cursor=operationCursor("9007199254740992");
+  if(kind==="premature-complete"){page.pagination_complete=true;delete page.next_cursor;}
+  if(kind==="false-incomplete"){page.total=2;page.next_cursor=operationCursor(2);}
+  let calls=0;h.pi.exec=async()=>{calls++;return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx),error=>error instanceof Error&&error.message==="Invalid Radar managed-operation diagnostics");
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+ for (const kind of ["malformed", "host-error"]) test(`operations sanitize private failed replies: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const marker="synthetic-private-operation-sentinel";let calls=0;
+  h.pi.exec=async()=>{calls++;if(kind==="host-error")throw new Error(marker);return {code:0,stdout:`{"private":"${marker}",`,stderr:marker,killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"operations",scope},undefined,undefined,h.ctx),error=>error instanceof Error&&!error.message.includes(marker)&&/^(Invalid Radar managed-operation diagnostics|Radar managed-operation metadata unavailable; no raw-state fallback or automatic retry)$/.test(error.message));
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+}
 for (const scope of ["origin","feedback","installation"]) test(`managed operation diagnostics use fixed ${scope} scope without approval or execution`, async () => {
   const h=harness();h.activate();h.ctx.hasUI=false;const data=operationFixture(scope);
   h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
@@ -1282,12 +1329,12 @@ for(const [name,mutate] of Object.entries(invalidOperations))test(`managed opera
  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"operations",limit:50},undefined,undefined,h.ctx));
 });
 test("managed operation cursor pages preserve scope and exact ID drilldown",async()=>{
- const h=harness();h.activate();const data=operationFixture();data.inventory.total=3;data.inventory.pagination_complete=false;data.inventory.next_cursor="opaque-cursor";
+ const h=harness();h.activate();const data=operationFixture();data.inventory.total=2;data.inventory.pagination_complete=false;data.inventory.next_cursor=operationCursor(1);
  h.pi.exec=async()=>({code:0,stdout:JSON.stringify(data),stderr:"",killed:false});
  const tool=h.tools.get("radar_diagnostics");await tool.execute("call",{section:"operations",limit:1},undefined,undefined,h.ctx);
  data.inventory.pagination_complete=true;delete data.inventory.next_cursor;
- await tool.execute("call",{section:"operations",cursor:"opaque-cursor",limit:1},undefined,undefined,h.ctx);
- await assert.rejects(tool.execute("call",{section:"operations",id:"other",cursor:"opaque-cursor"},undefined,undefined,h.ctx));
+ await tool.execute("call",{section:"operations",cursor:operationCursor(1),limit:1},undefined,undefined,h.ctx);
+ await assert.rejects(tool.execute("call",{section:"operations",id:"other",cursor:operationCursor(1)},undefined,undefined,h.ctx));
 });
 for(const reason of ["origin_not_registered","daemon_unavailable","snapshot_changed_restart_pagination"])test(`managed operation unavailable remains unknown: ${reason}`,async()=>{
  const h=harness();h.activate();const data:any={diagnostics_schema:44,section:"operations",scope:"origin",available:false,feedback_workspace_id:"feedback",evidence:"unavailable",reason};

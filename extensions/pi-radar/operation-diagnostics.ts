@@ -1,9 +1,25 @@
 // Validate the exact privacy allowlist, not a generic job/status payload.
+export function parseOperationDiagnostics(stdout: string, params: { scope?: string; id?: string; limit?: number; cursor?: string }): Record<string, any> {
+  try {
+    if (Buffer.byteLength(stdout, "utf8") > 300 * 1024) throw new Error();
+    const data = JSON.parse(stdout);
+    validateOperations(data, params);
+    return data;
+  } catch { throw new Error("Invalid Radar managed-operation diagnostics"); }
+}
 export function validateOperations(data: Record<string, unknown>, params: { scope?: string; id?: string; limit?: number; cursor?: string }): void {
   function fail(): never { throw new Error("Invalid Radar managed-operation diagnostics"); }
   const object = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
   const text = (v: unknown, max = 512): v is string => typeof v === "string" && v.length > 0 && Buffer.byteLength(v, "utf8") <= max;
   const integer = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+  const cursorOffset = (value: unknown, snapshot: string): number => {
+    if (!text(value) || !/^[A-Za-z0-9_-]+$/.test(value)) fail();
+    const decoded = Buffer.from(value, "base64url").toString("utf8"), parts = decoded.split(":");
+    if (Buffer.from(decoded).toString("base64url") !== value || parts.length !== 2 || parts[0] !== snapshot || !/^(?:0|[1-9][0-9]*)$/.test(parts[1])) fail();
+    const offset = Number(parts[1]);
+    if (!integer(offset)) fail();
+    return offset;
+  };
   const keys = (v: Record<string, any>, allowed: string[]) => Object.keys(v).every(key => allowed.includes(key));
   const scope = params.scope ?? "origin";
   if (!keys(data, ["diagnostics_schema", "section", "scope", "available", "feedback_workspace_id", "origin_workspace_id", "evidence", "reason", "inventory"]) || data.diagnostics_schema !== 44 || data.section !== "operations" || data.scope !== scope || !text(data.feedback_workspace_id) || (data.origin_workspace_id !== undefined && !text(data.origin_workspace_id))) fail();
@@ -17,8 +33,11 @@ export function validateOperations(data: Record<string, unknown>, params: { scop
   if (data.available !== true || data.reason !== undefined || data.evidence !== evidence || (scope === "origin" && !text(data.origin_workspace_id)) || !object(page)) fail();
   if (!keys(page, ["diagnostics_schema", "section", "evidence", "observed_at", "revision", "snapshot", "total", "items", "next_cursor", "pagination_complete", "resource_refresh_pending", "limitations"]) || Buffer.byteLength(JSON.stringify(page), "utf8") > 32 * 1024 || page.diagnostics_schema !== 44 || page.section !== "operations" || page.evidence !== evidence || !text(page.observed_at, 35) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(page.observed_at) || !Number.isFinite(Date.parse(page.observed_at)) || new Date(page.observed_at).toISOString().slice(0, 19) !== page.observed_at.slice(0, 19) || !integer(page.revision) || !text(page.snapshot, 64) || !/^[0-9a-f]{64}$/.test(page.snapshot) || typeof page.resource_refresh_pending !== "boolean" || !integer(page.total) || !Array.isArray(page.items) || page.items.length > (params.limit ?? 20) || page.items.length > page.total || typeof page.pagination_complete !== "boolean") fail();
   if (!Array.isArray(page.limitations) || page.limitations.length !== limitations.length || new Set(page.limitations).size !== limitations.length || page.limitations.some((v: unknown) => typeof v !== "string" || !limitations.includes(v))) fail();
-  if (page.pagination_complete ? page.next_cursor !== undefined : !text(page.next_cursor)) fail();
-  if ((page.total > 0 && page.items.length === 0) || (!params.cursor && (page.pagination_complete ? page.items.length !== page.total : page.items.length >= page.total)) || (params.id !== undefined && page.total > 1)) fail();
+  const offset = params.cursor === undefined ? 0 : cursorOffset(params.cursor, page.snapshot), end = offset + page.items.length;
+  if (offset > page.total || !integer(end) || end > page.total || page.pagination_complete !== (end === page.total) || (params.id !== undefined && page.total > 1)) fail();
+  if (page.pagination_complete) {
+    if (page.next_cursor !== undefined) fail();
+  } else if (page.items.length === 0 || cursorOffset(page.next_cursor, page.snapshot) !== end) fail();
   const kinds = ["agent-remove", "agent-stop", "refresh", "unknown", "cleanup", "workspace", "task-create", "task-done", "task-reopen", "task-priority", "task-mute", "task-unmute", "task-title", "task-note", "task-delete"];
   const states: Record<string, string> = { unknown: "unknown_not_captured", running: "daemon_handler_running", reported: "unverified_client_report_not_daemon_execution", succeeded: "daemon_handler_result_not_resource_verification", failed: "daemon_handler_result_not_resource_verification", partial: "daemon_handler_result_not_resource_verification" };
   const time = (v: unknown): v is string => text(v, 35) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(v) && !v.startsWith("0000-") && !/^0001-01-01T00:00:00(?:\.0{1,9})?Z$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 19) === v.slice(0, 19);
