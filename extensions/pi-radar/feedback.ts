@@ -251,6 +251,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           if (section === "integrations") throw new Error("Radar integration metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "operations") throw new Error("Radar managed-operation metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "agents") throw new Error("Radar agent metadata unavailable; no raw-state fallback or automatic retry");
+          if (["workspace_policy", "repository_policy", "runtime_probe", "agent_probe"].includes(section)) throw new Error("Radar probe or policy metadata unavailable; no private-output fallback or automatic retry");
           if (cleanupCheck) throw new Error("Cleanup guard check unavailable; coordination/Git metadata effects may remain. No Cleanup dispatch was requested. Do not automatically retry.");
           if (maintenance) throw new Error("Refresh request failed; after dispatch its outcome may be unknown. Do not replay or automatically retry.");
           throw error;
@@ -285,7 +286,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           data.loaded_pi_radar_version = radarPackageVersion;
           return { content: [{ type: "text" as const, text: JSON.stringify(data) }], details: data };
         }
-        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : section === "operations" ? parseOperationDiagnostics(result.stdout, params) : section === "agents" ? parseAgentInventory(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
+        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : section === "operations" ? parseOperationDiagnostics(result.stdout, params) : section === "agents" ? parseAgentInventory(result.stdout, params) : parseProbeOrPolicyJSON(result.stdout);
         if (!data || data.diagnostics_schema !== 44 || data.section !== section) throw new Error("Invalid Radar diagnostics response");
         if (inventory && data.available === true) {
           const page = data.inventory as Record<string, unknown> | undefined;
@@ -342,6 +343,13 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
       if (feedback && ctx.hasUI) ctx.ui.setStatus("radar-feedback", available() ? "Improve Radar" : "Improve Radar disabled · linear MCP unavailable");
     },
   };
+}
+
+// JSON syntax errors can quote private input. Keep parsing separate from the
+// existing section-specific allowlists, which still validate every public field.
+function parseProbeOrPolicyJSON(raw: string): Record<string, unknown> {
+  try { return JSON.parse(raw) as Record<string, unknown>; }
+  catch { throw new Error("Invalid Radar probe or policy JSON; no private-output fallback or automatic retry"); }
 }
 
 // Runtime confirmation authorizes the exact native observation, not arbitrary

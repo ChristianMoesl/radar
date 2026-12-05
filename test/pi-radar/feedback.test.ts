@@ -13,6 +13,43 @@ import { taskFixture, taskCursor } from "./fixtures/tasks.ts";
 import { workspaceFixture, workspaceCursor } from "./fixtures/workspaces.ts";
 import { overviewFixture, configurationPolicyFixture as policyFixture } from "./fixtures/overview.ts";
 
+for (const section of ["workspace_policy", "repository_policy", "runtime_probe", "agent_probe"]) {
+ for (const scope of ["origin", "feedback", "installation"]) {
+  const params = {section, scope, parent_id: section === "agent_probe" ? "worker" : "registered", ...(section === "repository_policy" ? {id: "workspace-resource:" + "a".repeat(64)} : {})};
+  for (const kind of ["malformed-json", "host-error", "host-value"]) test(`probe/policy boundary sanitizes private failures: ${section}/${scope}/${kind}`, async () => {
+   const h = harness(); h.activate(); h.approvals.push(true);
+   const marker = "PRIVATE_PROBE_POLICY_SENTINEL";
+   h.pi.exec = async (binary, args, options) => {
+    h.calls.push({binary, args, options});
+    if (kind === "host-error") throw new Error(marker);
+    if (kind === "host-value") throw {message: marker, stdout: marker, stderr: marker};
+    return {code: 0, stdout: `{"private":"${marker}",`, stderr: marker, killed: false};
+   };
+   await assert.rejects(h.tools.get("radar_diagnostics").execute("call", params, undefined, undefined, h.ctx), error => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, kind === "malformed-json" ? "Invalid Radar probe or policy JSON; no private-output fallback or automatic retry" : "Radar probe or policy metadata unavailable; no private-output fallback or automatic retry");
+    assert.ok(!String(error.stack).includes(marker));
+    assert.equal(error.cause, undefined);
+    return true;
+   });
+   assert.equal(h.calls.length, 1);
+   assert.equal(h.confirmations.length, section === "workspace_policy" ? 0 : 1);
+   assert.ok(!h.calls[0].args.includes("--action"));
+   assert.equal(h.calls[0].args[h.calls[0].args.indexOf("--scope") + 1], scope);
+  });
+  test(`probe/policy boundary preserves unavailable evidence: ${section}/${scope}`, async () => {
+   const h = harness(); h.activate(); h.approvals.push(true);
+   const data = {diagnostics_schema:44, section, scope, available:false, feedback_workspace_id:"feedback", evidence:"unavailable", reason:"daemon_unavailable"};
+   h.pi.exec = async (binary, args, options) => {h.calls.push({binary, args, options}); return {code:0, stdout:JSON.stringify(data), stderr:"", killed:false};};
+   const result = await h.tools.get("radar_diagnostics").execute("call", params, undefined, undefined, h.ctx);
+   assert.deepEqual(result.details, {...data, loaded_pi_radar_version: result.details.loaded_pi_radar_version});
+   assert.equal(JSON.parse(result.content[0].text).available, false);
+   assert.equal(h.calls.length, 1);
+   assert.equal(h.confirmations.length, section === "workspace_policy" ? 0 : 1);
+  });
+ }
+}
+
 for (const kind of ["envelope", "capabilities", "origin", "member", "sandbox", "unavailable-origin", "malformed", "host-error"]) test(`overview boundary withholds private ${kind} output`, async () => {
  const h=harness();h.activate();const data=overviewFixture(),marker="synthetic-private-overview-sentinel";
  const targets:any={envelope:data,capabilities:data.capabilities,origin:data.origin,member:data.origin.members[0],sandbox:data.origin.sandbox};

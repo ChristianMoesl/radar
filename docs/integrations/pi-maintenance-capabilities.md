@@ -62,6 +62,13 @@ rejected without echoing the cursor. Canonical zero-offset and terminal-empty
 pages remain supported. This does not change snapshot contents, scope selection,
 evidence freshness, probe approval or maintenance consent.
 
+Workspace/repository policy and exact runtime/agent probe reads also sanitize
+malformed JSON and host execution failures before returning an error. Private
+reply excerpts, exception messages and causes are withheld, without fallback or
+automatic retry. Existing full-response allowlists and unavailable evidence stay
+unchanged. Repository file access and live probes still require their own fresh
+exact-target approval; registered recipe inspection adds no probe or file read.
+
 There is no consolidated diagnostic-bundle export in this tool. The bounded
 inventory, operation drill-down and filtered redacted log metadata are already
 available separately; raw private logs, payloads, credentials and arbitrary paths
