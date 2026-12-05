@@ -359,6 +359,14 @@ function validateRuntimeProbe(data: Record<string, unknown>, params: { scope?: s
   const object = (v: unknown, allowed: string[]): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every(key => allowed.includes(key));
   const text = (v: unknown, max = 512): v is string => typeof v === "string" && v.length > 0 && Buffer.byteLength(v, "utf8") <= max;
   const integer = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+  const cursorOffset = (value: unknown, snapshot: string): number => {
+    if (!text(value) || !/^[A-Za-z0-9_-]+$/.test(value)) fail();
+    const decoded = Buffer.from(value, "base64url").toString("utf8"), parts = decoded.split(":");
+    if (Buffer.from(decoded).toString("base64url") !== value || parts.length !== 2 || parts[0] !== snapshot || !/^(?:0|[1-9][0-9]*)$/.test(parts[1])) fail();
+    const offset = Number(parts[1]);
+    if (!integer(offset)) fail();
+    return offset;
+  };
   const scope = params.scope ?? "origin";
   if (!object(data, ["diagnostics_schema", "section", "scope", "available", "feedback_workspace_id", "origin_workspace_id", "evidence", "reason", "inventory"]) || data.diagnostics_schema !== 44 || data.section !== "runtime_probe" || data.scope !== scope || !text(data.feedback_workspace_id) || (data.origin_workspace_id !== undefined && !text(data.origin_workspace_id))) fail();
   if (data.available === false) {
@@ -371,8 +379,13 @@ function validateRuntimeProbe(data: Record<string, unknown>, params: { scope?: s
   if (Buffer.byteLength(JSON.stringify(page), "utf8") > 256 * 1024 || page.diagnostics_schema !== 44 || page.section !== "runtime_probe" || page.evidence !== evidence || !text(page.observed_at, 35) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(page.observed_at) || page.observed_at.startsWith("0000-") || !Number.isFinite(Date.parse(page.observed_at)) || new Date(page.observed_at).toISOString().slice(0, 19) !== page.observed_at.slice(0, 19) || !integer(page.revision) || !text(page.snapshot, 64) || !/^[a-f0-9]{64}$/.test(page.snapshot) || !integer(page.total) || page.total > 2 || !Array.isArray(page.items) || page.items.length > (params.limit ?? 20) || page.items.length > page.total || typeof page.pagination_complete !== "boolean" || typeof page.resource_refresh_pending !== "boolean") fail();
   const limitations = ["explicit_registered_runtime_listing_and_bounded_agent_registrations_only", "cached_identity_is_not_registration_ownership", "registered_agent_count_is_not_runtime_ownership_or_execution_eligibility", "stopped_registrations_still_hold_ownership", "unavailable_registered_ownership_has_no_count", "leases_not_checked", "unregistered_runtimes_not_classified", "no_startup_refresh_login_or_maintenance", "provider_errors_and_unrelated_listing_rows_withheld", "unknown_is_not_absence", "presence_is_not_health_or_execution_eligibility", "text_fields_limited_to_512_bytes", "each_page_repeats_the_bounded_probe"];
   if (!Array.isArray(page.limitations) || page.limitations.length !== limitations.length || new Set(page.limitations).size !== limitations.length || page.limitations.some((v: unknown) => typeof v !== "string" || !limitations.includes(v))) fail();
-  if (page.pagination_complete ? page.next_cursor !== undefined : !text(page.next_cursor)) fail();
-  if ((page.total > 0 && page.items.length === 0) || (!params.cursor && (page.pagination_complete ? page.items.length !== page.total : page.items.length >= page.total)) || (params.id !== undefined && page.total > 1)) fail();
+  // Every page repeats the approved probe. Bind that returned observation to
+  // the native continuation; never combine changed snapshots or retry it here.
+  const offset = params.cursor === undefined ? 0 : cursorOffset(params.cursor, page.snapshot), end = offset + page.items.length;
+  if (offset > page.total || !integer(end) || end > page.total || page.pagination_complete !== (end === page.total) || (params.id !== undefined && page.total > 1)) fail();
+  if (page.pagination_complete) {
+    if (page.next_cursor !== undefined) fail();
+  } else if (page.items.length === 0 || cursorOffset(page.next_cursor, page.snapshot) !== end) fail();
   let previous = "";
   const providers = new Set<string>();
   let ownership: string | undefined;

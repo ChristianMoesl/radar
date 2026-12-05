@@ -218,6 +218,53 @@ function runtimeProbeFixture(scope = "origin") {
   return {diagnostics_schema:44,section:"runtime_probe",scope,available:true,feedback_workspace_id:"feedback",origin_workspace_id:"origin",evidence,inventory:{diagnostics_schema:44,section:"runtime_probe",evidence,observed_at:"2026-11-18T09:00:00.123456789Z",revision:1,snapshot:"b".repeat(64),total:1,items:[{id,runtime:{id,workspace_id:"registered-workspace",provider:"sbx",registered_name:"registered-runtime",observation:{presence:"present",state:"running",id:"runtime-id:"+"c".repeat(64)},cached_identity_count:1,identity_comparison:"matches_cached_identity",ownership_evidence:"fresh_bounded_registration",agent_owner_count:0,lease_evidence:"unknown_not_checked"}}],pagination_complete:true,resource_refresh_pending:false,limitations:["explicit_registered_runtime_listing_and_bounded_agent_registrations_only", "cached_identity_is_not_registration_ownership", "registered_agent_count_is_not_runtime_ownership_or_execution_eligibility", "stopped_registrations_still_hold_ownership", "unavailable_registered_ownership_has_no_count", "leases_not_checked", "unregistered_runtimes_not_classified", "no_startup_refresh_login_or_maintenance", "provider_errors_and_unrelated_listing_rows_withheld", "unknown_is_not_absence", "presence_is_not_health_or_execution_eligibility", "text_fields_limited_to_512_bytes", "each_page_repeats_the_bounded_probe"]}};
 }
 
+const runtimeProbeCursor = (offset: number | string, snapshot = "b".repeat(64)) => Buffer.from(`${snapshot}:${offset}`).toString("base64url");
+for (const scope of ["origin", "feedback", "installation"]) {
+ for (const kind of ["first", "last", "empty", "end-offset", "zero-offset", "exact-id"]) test(`runtime probes preserve native snapshot cursor coverage: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();h.approvals.push(true);
+  const data:any=runtimeProbeFixture(scope),page=data.inventory,params:any={section:"runtime_probe",scope,parent_id:"registered-workspace",limit:1};
+  if(kind==="first"){page.total=2;page.pagination_complete=false;page.next_cursor=runtimeProbeCursor(1);}
+  if(kind==="last"){params.cursor=runtimeProbeCursor(1);page.total=2;}
+  if(kind==="empty"){page.items=[];page.total=0;}
+  if(kind==="end-offset"){params.cursor=runtimeProbeCursor(2);page.items=[];page.total=2;}
+  if(kind==="zero-offset")params.cursor=runtimeProbeCursor(0);
+  if(kind==="exact-id")params.id=page.items[0].id;
+  h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  const result=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
+  assert.deepEqual(result.details.inventory,page);assert.deepEqual(JSON.parse(result.content[0].text).inventory,page);
+  assert.equal(h.calls.length,1);assert.equal(h.confirmations.length,1);assert.ok(!h.calls[0].args.includes("--action"));
+ });
+ for (const kind of ["incoming-format", "incoming-snapshot", "incoming-leading-zero", "incoming-padding", "incoming-negative", "incoming-fractional", "incoming-newline", "incoming-unsafe", "incoming-overrun", "next-format", "next-snapshot", "next-repeat", "next-skip", "next-leading-zero", "next-padding", "next-negative", "next-fractional", "next-newline", "next-unsafe", "premature-complete", "false-incomplete"]) test(`runtime probes reject snapshot cursor drift: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();h.approvals.push(true);
+  const data:any=runtimeProbeFixture(scope),page=data.inventory,params:any={section:"runtime_probe",scope,parent_id:"registered-workspace",limit:1,cursor:runtimeProbeCursor(0)};
+  page.total=2;page.pagination_complete=false;page.next_cursor=runtimeProbeCursor(1);
+  if(kind==="incoming-format")params.cursor="PRIVATE_RUNTIME_CURSOR_SENTINEL";
+  if(kind==="incoming-snapshot")params.cursor=runtimeProbeCursor(0,"c".repeat(64));
+  if(kind==="incoming-leading-zero")params.cursor=runtimeProbeCursor("00");
+  if(kind==="incoming-padding")params.cursor+="=";
+  if(kind==="incoming-negative")params.cursor=runtimeProbeCursor(-1);
+  if(kind==="incoming-fractional")params.cursor=runtimeProbeCursor(0.5);
+  if(kind==="incoming-newline")params.cursor+="\n";
+  if(kind==="incoming-unsafe")params.cursor=runtimeProbeCursor("9007199254740992");
+  if(kind==="incoming-overrun")params.cursor=runtimeProbeCursor(3);
+  if(kind==="next-format")page.next_cursor="PRIVATE_RUNTIME_CURSOR_SENTINEL";
+  if(kind==="next-snapshot")page.next_cursor=runtimeProbeCursor(1,"c".repeat(64));
+  if(kind==="next-repeat")page.next_cursor=runtimeProbeCursor(0);
+  if(kind==="next-skip")page.next_cursor=runtimeProbeCursor(2);
+  if(kind==="next-leading-zero")page.next_cursor=runtimeProbeCursor("01");
+  if(kind==="next-padding")page.next_cursor+="=";
+  if(kind==="next-negative")page.next_cursor=runtimeProbeCursor(-1);
+  if(kind==="next-fractional")page.next_cursor=runtimeProbeCursor(1.5);
+  if(kind==="next-newline")page.next_cursor+="\n";
+  if(kind==="next-unsafe")page.next_cursor=runtimeProbeCursor("9007199254740992");
+  if(kind==="premature-complete"){page.pagination_complete=true;delete page.next_cursor;}
+  if(kind==="false-incomplete")page.total=1;
+  h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx),error=>error instanceof Error&&error.message==="Invalid Radar runtime probe diagnostics"&&!String(error.stack).includes("PRIVATE_RUNTIME_CURSOR_SENTINEL")&&error.cause===undefined);
+  assert.equal(h.calls.length,1);assert.equal(h.confirmations.length,1);assert.ok(!h.calls[0].args.includes("--action"));
+ });
+}
+
 for (const kind of ["envelope-private", "page-private", "row-private", "runtime-private", "observation-private", "unavailable-private"]) test(`runtime probe rejects private sibling payload before model output: ${kind}`, async () => {
   const h=harness();h.activate();h.approvals.push(true);
   const data:any=runtimeProbeFixture(),page=data.inventory,row=page.items[0],runtime=row.runtime;
@@ -291,7 +338,7 @@ for (const kind of ["empty", "two-providers", "utf8-expansion", "pending", "page
   if(kind==="two-providers" || kind==="paged") {const row=structuredClone(data.inventory.items[0]);row.id=row.runtime.id="runtime:"+"d".repeat(64);row.runtime.provider="tmux";data.inventory.items.push(row);data.inventory.total=2;}
   if(kind==="paged")params.limit=1;
   let n=0;
-  h.pi.exec=async()=>{const reply=structuredClone(data);if(kind==="paged"){reply.inventory.items=[data.inventory.items[n++]];reply.inventory.pagination_complete=n===2;if(n===1)reply.inventory.next_cursor="cursor";}return {code:0,stdout:JSON.stringify(reply),stderr:"",killed:false};};
+  h.pi.exec=async()=>{const reply=structuredClone(data);if(kind==="paged"){reply.inventory.items=[data.inventory.items[n++]];reply.inventory.pagination_complete=n===2;if(n===1)reply.inventory.next_cursor=runtimeProbeCursor(1);}return {code:0,stdout:JSON.stringify(reply),stderr:"",killed:false};};
   const first=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
   assert.equal(first.details.inventory.total,data.inventory.total);
   if(kind==="paged") {const second=await h.tools.get("radar_diagnostics").execute("call",{...params,cursor:first.details.inventory.next_cursor},undefined,undefined,h.ctx);assert.equal(second.details.inventory.pagination_complete,true);assert.equal(h.confirmations.length,2);assert.notEqual(first.details.inventory.items[0].id,second.details.inventory.items[0].id);}
@@ -916,11 +963,11 @@ for (const scope of ["origin","feedback","installation"]) {
     const h=harness();h.activate();h.approvals.push(true);
     const data=runtimeProbeFixture(scope),id=data.inventory.items[0].id;
     h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
-    const params={section:"runtime_probe",scope,parent_id:"registered-workspace",id,limit:1,cursor:"opaque"};
+    const params={section:"runtime_probe",scope,parent_id:"registered-workspace",id,limit:1,cursor:runtimeProbeCursor(0)};
     await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
     assert.equal(h.confirmations.length,1);
     for (const text of ["registered-workspace",scope,id,"No startup, login, refresh, cleanup","does not authorize maintenance or publication"]) assert.ok(h.confirmations[0].includes(text));
-    assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","runtime_probe","--json","--scope",scope,"--id",id,"--parent-id","registered-workspace","--limit","1","--cursor","opaque"]);
+    assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","runtime_probe","--json","--scope",scope,"--id",id,"--parent-id","registered-workspace","--limit","1","--cursor",runtimeProbeCursor(0)]);
     const cancelled=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
     assert.equal(cancelled.details.cancelled,true);assert.equal(h.calls.length,1);assert.equal(h.confirmations.length,2);
     for (const text of ["fresh interactive confirmation","not runtime ownership, leases, orphan absence or execution eligibility"]) assert.ok(h.session.instructions()!.includes(text));

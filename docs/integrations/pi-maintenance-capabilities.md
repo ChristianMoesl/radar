@@ -69,6 +69,12 @@ automatic retry. Existing full-response allowlists and unavailable evidence stay
 unchanged. Repository file access and live probes still require their own fresh
 exact-target approval; registered recipe inspection adds no probe or file read.
 
+Runtime-probe continuation binds the returned native snapshot and exact offsets,
+including terminal-empty pages. Changed snapshots, skipped/repeated offsets and
+contradictory coverage fail closed without combining observations or retrying.
+Each page still repeats the bounded native probe with fresh exact-target approval;
+a cursor is neither cached approval nor runtime ownership or lease evidence.
+
 There is no consolidated diagnostic-bundle export in this tool. The bounded
 inventory, operation drill-down and filtered redacted log metadata are already
 available separately; raw private logs, payloads, credentials and arbitrary paths
