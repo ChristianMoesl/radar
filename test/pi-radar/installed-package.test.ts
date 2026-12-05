@@ -90,7 +90,7 @@ export default function(pi) {
     "package/extensions/pi-radar/retirement-preview.ts",
     "package/extensions/pi-radar/runtime-version.ts",
     "package/extensions/pi-radar/version.ts",
-    "package/extensions/pi-radar/workspace-notice.ts", "package/extensions/pi-radar/workspace-policy.ts", "package/package.json",
+    "package/extensions/pi-radar/workspace-notice.ts", "package/extensions/pi-radar/workspace-policy.ts", "package/extensions/pi-radar/workspace-resource-diagnostics.ts", "package/package.json",
   ]);
   await exec("tar", ["-xzf", tarball, "-C", root]);
   const distribution = join(root, "package");
@@ -118,6 +118,8 @@ export default function(pi) {
     await readFile(join(repository, "extensions/pi-radar/agent-schedules.ts"), "utf8"));
   assert.equal(await readFile(join(distribution, "extensions/pi-radar/binding-diagnostics.ts"), "utf8"),
     await readFile(join(repository, "extensions/pi-radar/binding-diagnostics.ts"), "utf8"));
+  assert.equal(await readFile(join(distribution, "extensions/pi-radar/workspace-resource-diagnostics.ts"), "utf8"),
+    await readFile(join(repository, "extensions/pi-radar/workspace-resource-diagnostics.ts"), "utf8"));
   await exec(process.execPath, [cli, "install", distribution], { cwd: outside, env, timeout: 15000 });
   const settingsPath = join(agent, "settings.json");
   const settings = JSON.parse(await readFile(settingsPath, "utf8"));

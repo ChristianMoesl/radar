@@ -650,6 +650,13 @@ inventory or use `id` to select an exact resource relationship. `state` is
 rejected for this section, not applied to only some resource kinds. All three
 origin/feedback/installation scopes retain the same registered boundaries.
 
+Pi allowlists complete workspace-resource envelopes, pages, typed rows and retention
+gates before output. Exact parent/opaque-row selectors, sorted IDs, counts and
+snapshot-bound cursors must agree. Private fields, inconsistent ownership or malformed
+JSON/host errors fail closed without quoting input, registration fallback or retry.
+Configured ports are not listening-service evidence; retained state/retention is
+not execution permission.
+
 Each `workspace_resource` identifies its workspace, `kind`, evidence and one
 allowlisted `member`, `mount`, `port`, `task` or `agent_id`. `task_owner` includes
 the recorded state/DoneAt/retention gate and a task `record_id` for further task
