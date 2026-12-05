@@ -248,6 +248,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           if (section === "gc_plan") throw new Error("Radar GC plan metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "tasks") throw new Error("Radar task metadata unavailable; no raw-state fallback or automatic retry");
           if (section === "workspaces") throw new Error("Radar workspace metadata unavailable; no raw-state fallback or automatic retry");
+          if (section === "integrations") throw new Error("Radar integration metadata unavailable; no raw-state fallback or automatic retry");
           if (cleanupCheck) throw new Error("Cleanup guard check unavailable; coordination/Git metadata effects may remain. No Cleanup dispatch was requested. Do not automatically retry.");
           if (maintenance) throw new Error("Refresh request failed; after dispatch its outcome may be unknown. Do not replay or automatically retry.");
           throw error;
@@ -282,7 +283,7 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
           data.loaded_pi_radar_version = radarPackageVersion;
           return { content: [{ type: "text" as const, text: JSON.stringify(data) }], details: data };
         }
-        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
+        const data = logs ? parseLogDiagnostics(result.stdout, params) : section === "agent_schedules" ? parseAgentSchedules(result.stdout, params) : section === "bindings" ? parseBindingDiagnostics(result.stdout, params) : section === "source_refs" ? parseSourceRefDiagnostics(result.stdout, params) : section === "workspace_resources" ? parseWorkspaceResources(result.stdout, params) : section === "gc_plan" ? parseGCPlan(result.stdout, params) : section === "tasks" ? parseTaskDiagnostics(result.stdout, params) : section === "workspaces" ? parseWorkspaceDiagnostics(result.stdout, params) : section === "integrations" ? parseIntegrationDiagnostics(result.stdout, params) : JSON.parse(result.stdout) as Record<string, unknown>;
         if (!data || data.diagnostics_schema !== 44 || data.section !== section) throw new Error("Invalid Radar diagnostics response");
         if (inventory && data.available === true) {
           const page = data.inventory as Record<string, unknown> | undefined;
@@ -293,7 +294,6 @@ export function registerFeedbackSession(pi: ExtensionAPI) {
         if (section === "runtime_probe") validateRuntimeProbe(data, params);
         if (section === "agents") validateAgentInventory(data, params);
         if (section === "operations") validateOperations(data, params);
-        if (section === "integrations") validateIntegrationInventory(data, params);
         if (section === "agent_probe") {
           if (Object.keys(data).some(key => !["diagnostics_schema", "section", "scope", "available", "feedback_workspace_id", "origin_workspace_id", "evidence", "reason", "inventory"].includes(key)) || data.scope !== (params.scope ?? "origin") || typeof data.available !== "boolean" || typeof data.feedback_workspace_id !== "string" || data.feedback_workspace_id.length < 1 || data.feedback_workspace_id.length > 512 || (data.origin_workspace_id !== undefined && (typeof data.origin_workspace_id !== "string" || data.origin_workspace_id.length < 1 || data.origin_workspace_id.length > 512))) throw new Error("Invalid Radar probe/preview envelope");
           if (data.available === false && (data.evidence !== "unavailable" || data.inventory !== undefined || !["origin_not_registered", "daemon_unavailable", "snapshot_changed_restart_pagination"].includes(String(data.reason)))) throw new Error("Invalid unavailable Radar probe/preview");
@@ -397,11 +397,27 @@ function validateRuntimeProbe(data: Record<string, unknown>, params: { scope?: s
 
 // Validate the entire native integration boundary, not just its collection
 // subobject. Unknown sibling payloads must not reach the model via details/text.
+export function parseIntegrationDiagnostics(stdout: string, params: { scope?: string; id?: string; limit?: number; cursor?: string }): Record<string, any> {
+  try {
+    if (Buffer.byteLength(stdout, "utf8") > 300 * 1024) throw new Error();
+    const data = JSON.parse(stdout);
+    validateIntegrationInventory(data, params);
+    return data;
+  } catch { throw new Error("Invalid Radar integration inventory"); }
+}
 function validateIntegrationInventory(data: Record<string, unknown>, params: { scope?: string; id?: string; limit?: number; cursor?: string }): void {
   function fail(): never { throw new Error("Invalid Radar integration inventory"); }
   const object = (v: unknown, allowed: string[]): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every(key => allowed.includes(key));
   const text = (v: unknown, max = 512): v is string => typeof v === "string" && v.length > 0 && Buffer.byteLength(v, "utf8") <= max;
   const integer = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+  const cursorOffset = (value: unknown, snapshot: string): number => {
+    if (!text(value) || !/^[A-Za-z0-9_-]+$/.test(value)) fail();
+    const decoded = Buffer.from(value, "base64url").toString("utf8"), parts = decoded.split(":");
+    if (Buffer.from(decoded).toString("base64url") !== value || parts.length !== 2 || parts[0] !== snapshot || !/^(?:0|[1-9][0-9]*)$/.test(parts[1])) fail();
+    const offset = Number(parts[1]);
+    if (!integer(offset)) fail();
+    return offset;
+  };
   const time = (value: unknown): string => {
     if (!text(value, 35) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 19) !== value.slice(0, 19)) fail();
     return `${value.slice(0, 19)}.${(value.split(".")[1]?.slice(0, -1) ?? "").padEnd(9, "0")}Z`;
@@ -419,8 +435,11 @@ function validateIntegrationInventory(data: Record<string, unknown>, params: { s
   time(page.observed_at);
   const limitations = ["cached_status_is_installation_wide_not_workspace_health", "workspace_scope_selects_only_related_retained_refs", "ref_observation_time_is_not_collection_attempt_or_success", "current_daemon_completed_attempts_are_not_reconciliation_publication_or_business_success", "no_active_attempt_or_pre_restart_history", "attempts_do_not_establish_live_access_or_cache_freshness", "effective_enablement_auth_tools_and_rate_limits_unknown", "registered_capability_is_not_execution_permission", "no_provider_status_collection_auth_rate_limit_probe_or_refresh", "raw_provider_details_withheld", "text_fields_limited_to_512_bytes"];
   if (!Array.isArray(page.limitations) || page.limitations.length !== limitations.length || new Set(page.limitations).size !== limitations.length || page.limitations.some((v: unknown) => typeof v !== "string" || !limitations.includes(v))) fail();
-  if (page.pagination_complete ? page.next_cursor !== undefined : !text(page.next_cursor)) fail();
-  if ((page.total > 0 && page.items.length === 0) || (!params.cursor && (page.pagination_complete ? page.items.length !== page.total : page.items.length >= page.total)) || (params.id !== undefined && page.total > 1)) fail();
+  const offset = params.cursor === undefined ? 0 : cursorOffset(params.cursor, page.snapshot), end = offset + page.items.length;
+  if (offset > page.total || !integer(end) || end > page.total || page.pagination_complete !== (end === page.total) || (params.id !== undefined && page.total > 1)) fail();
+  if (page.pagination_complete) {
+    if (page.next_cursor !== undefined) fail();
+  } else if (page.items.length === 0 || cursorOffset(page.next_cursor, page.snapshot) !== end) fail();
   let previous = "";
   for (const row of page.items) {
     if (!object(row, ["id", "integration"]) || !text(row.id, 76) || !/^integration:[a-f0-9]{64}$/.test(row.id) || row.id <= previous || (params.id !== undefined && row.id !== params.id) || !object(row.integration, ["collection_evidence", "collection", "id", "name", "label", "registration_count", "capabilities", "capability_evidence", "cached_status_count", "cached_status", "status_evidence", "details_available", "installation_reported_ref_count", "active_refs", "inactive_refs", "latest_retained_ref_observed_at", "refs_with_unknown_observed_at", "access_evidence", "freshness_evidence"])) fail();

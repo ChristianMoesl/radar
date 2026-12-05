@@ -39,6 +39,12 @@ Exact registered-target probes are not an installation-wide orphan census or
 complete lease-holder identification. Missing runtime/ownership evidence stays
 unknown; those broader diagnostic gaps are not closed by a successful handler.
 
+Integration inventory continuation is bound to the returned native snapshot and
+exact row offset. A stale snapshot, skipped/repeated offset or contradictory
+completion flag is rejected, not silently restarted or retried. Malformed JSON
+and host execution failures use fixed sanitized errors, never private reply/error
+text. These cached pages still establish neither live access nor cache freshness.
+
 There is no consolidated diagnostic-bundle export in this tool. The bounded
 inventory, operation drill-down and filtered redacted log metadata are already
 available separately; raw private logs, payloads, credentials and arbitrary paths

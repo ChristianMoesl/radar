@@ -868,8 +868,9 @@ for (const scope of ["origin","feedback","installation"]) {
   const h=harness();h.activate();h.approvals.push(true);
   const data=integrationInventoryFixture(scope),inventory=data.inventory,id=inventory.items[0].id;
   h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
-  const result=await h.tools.get("radar_diagnostics").execute("call",{section:"integrations",scope,id,limit:4,cursor:"opaque"},undefined,undefined,h.ctx);
-  assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","integrations","--json","--scope",scope,"--id",id,"--limit","4","--cursor","opaque"]);
+  const cursor=integrationCursor(0);
+  const result=await h.tools.get("radar_diagnostics").execute("call",{section:"integrations",scope,id,limit:4,cursor},undefined,undefined,h.ctx);
+  assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","integrations","--json","--scope",scope,"--id",id,"--limit","4","--cursor",cursor]);
   assert.deepEqual(JSON.parse(result.content[0].text).inventory,inventory);assert.deepEqual(h.confirmations,[]);assert.equal(h.approvals.length,1);
   for (const text of ["status remains installation-wide, not workspace health","Missing status or history is unknown","never calls provider Status/Collect/auth/rate-limit methods"]) assert.ok(h.session.instructions()!.includes(text));
  });
@@ -1069,6 +1070,53 @@ function integrationCollectionFixture():any {
  v.collection_evidence="current_daemon_completed_attempt";
  v.collection={latest:{started_at:"2026-11-16T17:01:00.000000001Z",collection_started_at:"2026-11-16T17:01:01Z",finished_at:"2026-11-16T17:01:02Z",outcome:"complete"},last_complete_collection_finished_at:"2026-11-16T17:01:02Z"};
  return data;
+}
+const integrationCursor = (offset: number | string, snapshot = "b".repeat(64)) => Buffer.from(`${snapshot}:${offset}`).toString("base64url");
+for (const scope of ["origin", "feedback", "installation"]) {
+ for (const kind of ["first", "middle", "last", "empty", "end-offset", "zero-offset"]) test(`integrations preserve native snapshot cursor coverage: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const data=integrationInventoryFixture(scope),page=data.inventory,params:any={section:"integrations",scope,limit:1};
+  if(kind==="first"||kind==="middle"){page.total=4;page.pagination_complete=false;page.next_cursor=integrationCursor(kind==="first"?1:2);}
+  if(kind==="middle")params.cursor=integrationCursor(1);
+  if(kind==="last"){params.cursor=integrationCursor(3);page.total=4;}
+  if(kind==="empty"){page.items=[];page.total=0;}
+  if(kind==="end-offset"){params.cursor=integrationCursor(4);page.items=[];page.total=4;}
+  if(kind==="zero-offset")params.cursor=integrationCursor(0);
+  let calls=0;h.pi.exec=async()=>{calls++;return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  const result=await h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx);
+  assert.deepEqual(result.details.inventory,page);assert.deepEqual(JSON.parse(result.content[0].text).inventory,page);
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+ for (const kind of ["incoming-format", "incoming-snapshot", "incoming-leading-zero", "incoming-padding", "incoming-overrun", "incoming-unsafe", "next-format", "next-snapshot", "next-repeat", "next-skip", "next-negative", "next-fractional", "next-leading-zero", "next-padding", "next-unsafe", "premature-complete", "false-incomplete"]) test(`integrations reject snapshot cursor drift: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const data=integrationInventoryFixture(scope),page=data.inventory;
+  const params:any={section:"integrations",scope,limit:1,cursor:integrationCursor(1)};
+  page.total=4;page.pagination_complete=false;page.next_cursor=integrationCursor(2);
+  if(kind==="incoming-format")params.cursor="synthetic-private-cursor-marker";
+  if(kind==="incoming-snapshot")params.cursor=integrationCursor(1,"c".repeat(64));
+  if(kind==="incoming-leading-zero")params.cursor=integrationCursor("01");
+  if(kind==="incoming-padding")params.cursor+="=";
+  if(kind==="incoming-overrun")params.cursor=integrationCursor(4);
+  if(kind==="incoming-unsafe")params.cursor=integrationCursor("9007199254740992");
+  if(kind==="next-format")page.next_cursor="synthetic-private-cursor-marker";
+  if(kind==="next-snapshot")page.next_cursor=integrationCursor(2,"c".repeat(64));
+  if(kind==="next-repeat")page.next_cursor=integrationCursor(1);
+  if(kind==="next-skip")page.next_cursor=integrationCursor(3);
+  if(kind==="next-negative")page.next_cursor=integrationCursor(-2);
+  if(kind==="next-fractional")page.next_cursor=integrationCursor(2.5);
+  if(kind==="next-leading-zero")page.next_cursor=integrationCursor("02");
+  if(kind==="next-padding")page.next_cursor+="=";
+  if(kind==="next-unsafe")page.next_cursor=integrationCursor("9007199254740992");
+  if(kind==="premature-complete"){page.pagination_complete=true;delete page.next_cursor;}
+  if(kind==="false-incomplete"){page.total=2;page.next_cursor=integrationCursor(2);}
+  let calls=0;h.pi.exec=async()=>{calls++;return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",params,undefined,undefined,h.ctx),error=>error instanceof Error&&error.message==="Invalid Radar integration inventory");
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
+ for (const kind of ["malformed", "host-error"]) test(`integrations sanitize private failed replies: ${scope}/${kind}`, async () => {
+  const h=harness();h.activate();const marker="synthetic-private-integration-sentinel";let calls=0;
+  h.pi.exec=async()=>{calls++;if(kind==="host-error")throw new Error(marker);return {code:0,stdout:`{"private":"${marker}",`,stderr:marker,killed:false};};
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"integrations",scope},undefined,undefined,h.ctx),error=>error instanceof Error&&!error.message.includes(marker)&&/^(Invalid Radar integration inventory|Radar integration metadata unavailable; no raw-state fallback or automatic retry)$/.test(error.message));
+  assert.equal(calls,1);assert.deepEqual(h.confirmations,[]);
+ });
 }
 test("integration inventory rejects private sibling payloads outside the collection envelope",async()=>{
  const h=harness();h.activate();const data:any=integrationCollectionFixture();
@@ -1481,10 +1529,10 @@ for(const [name,mutate] of Object.entries({
 for(const scope of ["origin","feedback","installation"])test(`integration inventory verifies ${scope} pagination, empty results and exact drill-down without extra approval`,async()=>{
  const h=harness();h.activate();const data=integrationInventoryFixture(scope),execute=h.tools.get("radar_diagnostics").execute;
  h.pi.exec=async()=>({code:0,stdout:JSON.stringify(data),stderr:"",killed:false});
- data.inventory.pagination_complete=false;data.inventory.next_cursor="cursor";data.inventory.total=2;
+ data.inventory.pagination_complete=false;data.inventory.next_cursor=integrationCursor(1);data.inventory.total=2;
  await execute("call",{section:"integrations",scope,limit:1},undefined,undefined,h.ctx);
  data.inventory.pagination_complete=true;delete data.inventory.next_cursor;
- await execute("call",{section:"integrations",scope,limit:1,cursor:"cursor"},undefined,undefined,h.ctx);
+ await execute("call",{section:"integrations",scope,limit:1,cursor:integrationCursor(1)},undefined,undefined,h.ctx);
  data.inventory.total=1;
  await execute("call",{section:"integrations",scope,id:data.inventory.items[0].id},undefined,undefined,h.ctx);
  await assert.rejects(execute("call",{section:"integrations",scope,id:"integration:"+"c".repeat(64)},undefined,undefined,h.ctx));
