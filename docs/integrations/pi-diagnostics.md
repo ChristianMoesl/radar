@@ -734,13 +734,14 @@ Use `section: "gc_plan", parent_id: "<task record or numeric ID>"` for the
 complete production candidate/skip plan beyond that first gate. Omit `parent_id`
 for all scoped retained tasks, including UI-hidden work, or use `id` for an exact
 opaque GC-plan entry. `state`, `limit` and `cursor` work as for other inventories.
-Scope selects the owning task and its complete related resource plan, including
-resources related to that task outside the matching workspace. It does not grant
-mutation authority. No task title, free-form reason, provider error, command or
-executable operation map is returned.
+Scope selects the owning task and its full resource plan, including resources
+outside the matching workspace, never mutation authority.
+Pi allowlists complete envelopes, pages, rows and retention with exact selectors
+and snapshot cursors. Private/malformed replies fail closed without raw-state
+fallback or automatic retry.
 
-The plan uses one immutable retained-state snapshot, the workspace manager's
-production configured root, and the **same pure planner used by automatic GC**.
+The plan uses an immutable retained snapshot, the configured production workspace
+root and the **same pure planner used by automatic GC**.
 It retains active-ref selection, anchor-first registered-workspace deduplication,
 normal retention/activity/review gates and lexical root exclusions. A row is a
 `candidate`, `outside_workspace_root`, a retention-gate decision, or
@@ -765,10 +766,10 @@ fresh drift checks and user consent are **not established**. This is not an
 executable cleanup preview, a full list of provider deletion targets or evidence
 of a completed cleanup/retirement. It performs no filesystem existence checks,
 runtime/network probes, provider refreshes, lease acquisitions or mutations.
-This cached `gc_plan` view does not issue an apply token. Explicit native
-[manual-cleanup previews](#explicit-native-manual-cleanup-previews) and
+Cached `gc_plan` does not issue an apply token. Native
+[manual previews](#explicit-native-manual-cleanup-previews) and
 [Separate exact-plan destructive apply](#separate-exact-plan-destructive-apply)
-use their own fresh approval and native guards. Exact runtime retirement uses its
+require separate fresh approval and native guards. Exact runtime retirement uses its
 [separate native whole-plan consent flow](#exact-native-runtime-retirement), never
 this cached explanation as permission. Exact workspace expiry uses its
 [separate whole-plan destructive consent flow](#exact-registered-workspace-expiry-preview-and-apply),

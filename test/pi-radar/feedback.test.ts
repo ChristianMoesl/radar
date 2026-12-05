@@ -8,6 +8,7 @@ import { logCursor, logFixture } from "./fixtures/logs.ts";
 import { scheduleCursor, scheduleFixture } from "./fixtures/agent-schedules.ts";
 import { bindingFixture, bindingParent, sourceRefFixture } from "./fixtures/bindings.ts";
 import { resourceFixture, resourceCursor } from "./fixtures/workspace-resources.ts";
+import { gcPlanFixture, gcPlanCursor } from "./fixtures/gc-plan.ts";
 
 const cleanupLimitations = ["explicit_exact_retained_task_manual_cleanup_proposal_only", "scope_selects_task_entire_related_resource_bundle_including_other_workspaces", "native_provider_reads_and_git_fetch_prune_may_refresh_reference_metadata", "no_cleanup_execution_or_apply_authority", "cached_task_inputs_with_native_point_in_time_checks", "each_page_repeats_native_preview_with_fresh_approval", "snapshot_is_not_an_executable_plan_or_consent", "registered_owner_counts_are_per_target_not_bundle_permission", "runtime_ownership_activity_and_fresh_execution_guards_not_run", "expiry_policy_and_automatic_eligibility_not_evaluated", "raw_paths_messages_names_and_operations_withheld", "at_most_256_active_refs_and_512_targets", "unknown_safety_notices_remain_unknown", "explicit_existing_inode_exclusive_lease_probes_may_transiently_contend", "missing_lease_file_is_unknown_not_no_leases", "lease_observations_are_point_in_time_not_reservations_or_holder_identity", "observed_lease_inode_or_contention_drift_invalidates_preview"];
 
@@ -651,9 +652,9 @@ for (const [section,parent_id] of [["source_refs","123"],["bindings","retained-r
     const h=harness();h.activate();
     h.pi.exec=async(binary,args,options)=>{
       h.calls.push({binary,args,options});
-      const data = section === "agent_schedules" ? scheduleFixture() : section === "bindings" ? bindingFixture() : section === "source_refs" ? sourceRefFixture() : section === "workspace_resources" ? resourceFixture() : {diagnostics_schema:44,section,available:true,inventory:{diagnostics_schema:44,section,items:[]}};
+      const data = section === "agent_schedules" ? scheduleFixture() : section === "bindings" ? bindingFixture() : section === "source_refs" ? sourceRefFixture() : section === "workspace_resources" ? resourceFixture() : gcPlanFixture();
       if (section === "agent_schedules") { data.inventory.items=[]; data.inventory.total=0; }
-      if (section === "bindings" || section === "source_refs" || section === "workspace_resources") { data.inventory.items=[]; data.inventory.total=0; }
+      if (section === "bindings" || section === "source_refs" || section === "workspace_resources" || section === "gc_plan") { data.inventory.items=[]; data.inventory.total=0; }
       return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};
     };
     await h.tools.get("radar_diagnostics").execute("call",{section,parent_id,scope:"origin",limit:5},undefined,undefined,h.ctx);
@@ -771,13 +772,13 @@ for (const params of [{section:"agents",state:"done"},{section:"agent_schedules"
 for (const scope of ["origin","feedback","installation"]) {
   test(`production GC plans preserve ${scope} scope and unknown execution eligibility`,async()=>{
     const h=harness();h.activate();h.approvals.push(true);
-    const inventory={diagnostics_schema:44,section:"gc_plan",evidence:"production_gc_plan_on_cached_inputs",total:1,items:[{id:"opaque-plan",gc_plan:{id:"opaque-plan",record_id:"record",task_id:7,decision:"candidate",next_stage:"runtime_retirement",execution_eligibility:"unknown_provider_ownership_lease_checks_not_run",occurrences:1}}],pagination_complete:true};
+    const data=gcPlanFixture(scope),inventory=data.inventory,id=inventory.items[0].id,cursor=gcPlanCursor(0);
     h.pi.exec=async(binary,args,options)=>{
       h.calls.push({binary,args,options});
-      return {code:0,stdout:JSON.stringify({diagnostics_schema:44,section:"gc_plan",available:true,inventory}),stderr:"",killed:false};
+      return {code:0,stdout:JSON.stringify(data),stderr:"",killed:false};
     };
-    const result=await h.tools.get("radar_diagnostics").execute("call",{section:"gc_plan",scope,parent_id:"record",id:"opaque-plan",state:"done",limit:3,cursor:"opaque"},undefined,undefined,h.ctx);
-    assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","gc_plan","--json","--scope",scope,"--id","opaque-plan","--parent-id","record","--state","done","--limit","3","--cursor","opaque"]);
+    const result=await h.tools.get("radar_diagnostics").execute("call",{section:"gc_plan",scope,parent_id:"record",id,state:"done",limit:3,cursor},undefined,undefined,h.ctx);
+    assert.deepEqual(h.calls[0].args,["feedback-diagnostics","--workspace","/work/feedback","--section","gc_plan","--json","--scope",scope,"--id",id,"--parent-id","record","--state","done","--limit","3","--cursor",cursor]);
     assert.deepEqual(JSON.parse(result.content[0].text).inventory,inventory);
     assert.equal(h.approvals.length,1);assert.deepEqual(h.confirmations,[]);
     for (const text of ["A candidate is not executable eligibility or consent", "Scope selects the owning task", "cleanup_mode=expired", "Apply needs the latest immutable unexpired one-use plan from this feedback workspace and Pi session AND SEPARATE fresh exact-target destructive approval"]) assert.ok(h.session.instructions()!.includes(text));
@@ -1828,5 +1829,18 @@ for (const kind of ["envelope", "page", "row", "resource", "mount", "unavailable
  if(kind==="unavailable"){data.available=false;data.evidence="unavailable";data.reason="daemon_unavailable";delete data.inventory;data.private_payload=secret;}
  h.pi.exec=async()=>{if(kind==="host")throw new Error(secret);return {code:0,stdout:kind==="json"?`{"private":"${secret}",`:JSON.stringify(data),stderr:"",killed:false};};
  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"workspace_resources",parent_id:"workspace"},undefined,undefined,h.ctx),error=>error instanceof Error&&!error.message.includes(secret)&&/workspace resource metadata.*fallback.*retry/.test(error.message));
+ assert.deepEqual(h.confirmations,[]);
+});
+
+for (const kind of ["envelope", "page", "row", "plan", "retention", "unavailable", "json", "host"]) test(`gc_plan boundary rejects ${kind} without exposing private host output`, async () => {
+ const h=harness(); h.activate(); const data=gcPlanFixture(); const secret="synthetic-private-gc-plan-payload";
+ if(kind==="envelope")data.private_payload=secret;
+ if(kind==="page")data.inventory.private_payload=secret;
+ if(kind==="row")data.inventory.items[0].private_payload=secret;
+ if(kind==="plan")data.inventory.items[0].gc_plan.command=secret;
+ if(kind==="retention")data.inventory.items[0].gc_plan.gc_retention.private_payload=secret;
+ if(kind==="unavailable"){data.available=false;data.evidence="unavailable";data.reason="daemon_unavailable";delete data.inventory;data.private_payload=secret;}
+ h.pi.exec=async()=>{if(kind==="host")throw new Error(secret);return {code:0,stdout:kind==="json"?`{"private":"${secret}",`:JSON.stringify(data),stderr:"",killed:false};};
+ await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"gc_plan",parent_id:"record"},undefined,undefined,h.ctx),error=>error instanceof Error&&!error.message.includes(secret)&&/GC plan metadata.*fallback.*retry/.test(error.message));
  assert.deepEqual(h.confirmations,[]);
 });
