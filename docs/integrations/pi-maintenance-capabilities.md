@@ -7,6 +7,14 @@ This audit describes the matching schema 44 public surface, not additional autho
 ## Supported maintenance and remaining acceptance
 
 The matching overview is the capability contract, not a grant of permission.
+Pi validates the complete overview envelope, exact matching capability flags and
+sections, and registered-origin member/sandbox metadata before text or details.
+The existing CLI/daemon configuration allowlists remain independent; missing
+origin or unavailable daemon evidence is unknown, never runtime absence or
+permission. Unknown private fields, malformed replies and inconsistent metadata
+fail closed with fixed sanitized errors, without raw-state fallback or automatic
+retry. Registered paths and build text keep their native representation within
+the existing total reply bound; this adds no probe, collection or maintenance.
 These are the exposed flows and the evidence they do **not** establish:
 
 | Overview capability | Shipped surface | Evidence boundary or remaining work |

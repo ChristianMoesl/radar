@@ -11,6 +11,18 @@ import { resourceFixture, resourceCursor } from "./fixtures/workspace-resources.
 import { gcPlanFixture, gcPlanCursor } from "./fixtures/gc-plan.ts";
 import { taskFixture, taskCursor } from "./fixtures/tasks.ts";
 import { workspaceFixture, workspaceCursor } from "./fixtures/workspaces.ts";
+import { overviewFixture, configurationPolicyFixture as policyFixture } from "./fixtures/overview.ts";
+
+for (const kind of ["envelope", "capabilities", "origin", "member", "sandbox", "unavailable-origin", "malformed", "host-error"]) test(`overview boundary withholds private ${kind} output`, async () => {
+ const h=harness();h.activate();const data=overviewFixture(),marker="synthetic-private-overview-sentinel";
+ const targets:any={envelope:data,capabilities:data.capabilities,origin:data.origin,member:data.origin.members[0],sandbox:data.origin.sandbox};
+ if(targets[kind])targets[kind].private_payload=marker;
+ if(kind==="unavailable-origin")data.origin={available:false,private_payload:marker};
+ h.pi.exec=async()=>{if(kind==="host-error")throw new Error(marker);return {code:0,stdout:kind==="malformed"?`{"private":"${marker}",`:JSON.stringify(data),stderr:"",killed:false};};
+ await assert.rejects(h.diagnostic(),error=>error instanceof Error&&!error.message.includes(marker)&&/overview metadata.*fallback.*retry/.test(error.message));
+ assert.deepEqual(h.confirmations,[]);
+});
+
 
 for (const kind of ["envelope", "page", "row", "workspace", "member", "mount", "port", "retention", "gate", "unavailable", "malformed", "host-error"]) test(`workspace boundary withholds private ${kind} output`, async () => {
  const h=harness();h.activate();const data=workspaceFixture(),view=data.inventory.items[0].workspace,marker="synthetic-private-workspace-sentinel";
@@ -163,14 +175,6 @@ for(const kind of ["valid","raw","fallback","unknown-reason"])test(`manual clean
  h.pi.exec=async()=>({code:0,stdout:JSON.stringify(data),stderr:"",killed:false});const call=h.tools.get("radar_diagnostics").execute("call",{section:"cleanup_preview",parent_id:"record"},undefined,undefined,h.ctx);if(kind==="valid")assert.equal((await call).details.available,false);else await assert.rejects(call);
 });
 
-function policyFixture() {
-  return {available:true,scope:"cli_process_global_defaults",location_origin:"xdg_config_home",evidence:"fresh_bounded_native_configuration",captured_at:"2026-11-16T13:23:00Z",revision:"a".repeat(64),settings:[
-    {key:"workspace.auto_confirm",value:"true"},
-    ...["sbx","github","jira","datadog","terraform"].map(name=>({key:`${name}.enabled`,value:"automatic"})),
-    {key:"workspace.cleanup.disposable_entries",value:"0"},{key:"sbx.additional_mounts",value:"0"},
-    {key:"sbx.env_file",value:"false"},{key:"sbx.ready_command",value:"false"},
-  ].map(item=>({...item,origin:"compiled_default",declaration:"absent"}))};
-}
 
 function runtimeProbeFixture(scope = "origin") {
   const id = "runtime:" + "a".repeat(64), evidence = "explicit_runtime_probe_with_cached_identity_comparison";
@@ -343,7 +347,7 @@ function harness() {
       if (args[args.indexOf("--section") + 1] === "logs") return { code: 0, stdout: JSON.stringify(logFixture()) };
       if (args[args.indexOf("--section") + 1] === "tasks") return { code: 0, stdout: JSON.stringify(taskFixture()) };
       if (args[args.indexOf("--section") + 1] === "workspaces") return { code: 0, stdout: JSON.stringify(workspaceFixture()) };
-      return { code: 0, stdout: JSON.stringify({ diagnostics_schema:44, section: args[args.indexOf("--section") + 1], version: "v1.2.3", settings:policyFixture(), daemon:{available:false,reason:"daemon_unavailable"}, scope:"installation", private:true, logs:{entries:[],snapshot:"snapshot",pagination_complete:true} }) };
+      return { code: 0, stdout: JSON.stringify({ ...overviewFixture(), section: args[args.indexOf("--section") + 1] }) };
     },
   } as unknown as ExtensionAPI;
   const session = registerFeedbackSession(pi);
@@ -964,7 +968,7 @@ for(const mutation of [
 ]) {
   test(`invalid overview policy fails closed (${mutation.toString()})`,async()=>{
     const h=harness();h.activate();const settings=policyFixture();mutation(settings);
-    h.pi.exec=async()=>({code:0,stdout:JSON.stringify({diagnostics_schema:44,section:"overview",settings,daemon:{available:false,reason:"daemon_unavailable"}}),stderr:"",killed:false});
+    h.pi.exec=async()=>({code:0,stdout:JSON.stringify({...overviewFixture(),settings}),stderr:"",killed:false});
     await assert.rejects(h.diagnostic("overview"),/Invalid .*configuration policy/);
     assert.deepEqual(h.confirmations,[]);
   });
@@ -973,7 +977,7 @@ for(const mutation of [
 test("unavailable configuration policy remains unknown without an automatic retry or fallback",async()=>{
   const h=harness();h.activate();
   const settings={available:false,scope:"cli_process_global_defaults",location_origin:"user_home",evidence:"unavailable",reason:"configuration_read_unavailable",captured_at:"2026-11-16T13:23:00Z",settings:[]};
-  h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify({diagnostics_schema:44,section:"overview",settings,daemon:{available:false,reason:"daemon_unavailable"}}),stderr:"",killed:false};};
+  h.pi.exec=async(binary,args,options)=>{h.calls.push({binary,args,options});return {code:0,stdout:JSON.stringify({...overviewFixture(),settings}),stderr:"",killed:false};};
   const result=await h.diagnostic("overview");
   assert.deepEqual(JSON.parse(result.content[0].text).settings,settings);
   assert.equal(h.calls.length,1);assert.deepEqual(h.confirmations,[]);
@@ -1120,7 +1124,7 @@ for (const field of ["started_at", "collection_started_at", "finished_at"]) {
 function daemonOverviewFixture() {
  const settings=policyFixture();settings.scope="daemon_process_global_defaults";
  settings.settings[0]={key:"workspace.auto_confirm",value:"false",origin:"configuration_file",declaration:"value"};
- return {diagnostics_schema:44,section:"overview",settings:policyFixture(),daemon:{available:true,diagnostics_schema:44,version:"v1.2.3",settings,providers:[{name:"provider",status:"partial",details_available:true}],resource_refresh_pending:true}};
+ return {...overviewFixture(),daemon:{available:true,diagnostics_schema:44,version:"v1.2.3",settings,providers:[{name:"provider",status:"partial",details_available:true}],resource_refresh_pending:true}};
 }
 
 test("overview keeps independent daemon/CLI policy, captures and cached status without approval or probe",async()=>{
