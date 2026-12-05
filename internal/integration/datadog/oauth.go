@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"radar/internal/config"
@@ -42,7 +43,78 @@ func (Source) OAuthConnection(ctx context.Context, system integration.OAuthSyste
 		return integration.OAuthConnection{}, nil
 	}
 	connection.SignInRequired = required
+	sessions, err := pupOAuthSessions(ctx, cfg, system)
+	if err != nil {
+		// Unqualified metadata is never an automatic-login diagnosis. An
+		// explicit retry must revalidate it before starting the provider.
+		connection.SignInRequired = false
+		return connection, nil
+	}
+	connection.ID = pupOAuthConnectionID(cfg, sessions)
 	return connection, nil
+}
+
+type pupSessionSelector struct {
+	Site string
+	Org  string
+}
+
+var pupOrgUUID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// Only public CLI metadata participates in the snapshot. Expiry, renewal,
+// scopes and credential contents are not identity. Pup may relabel a login
+// into a different session/site while leaving the old selected token usable;
+// auth status alone cannot prove that the requested login completed.
+func pupOAuthSessions(ctx context.Context, cfg connection, system integration.OAuthSystem) (map[pupSessionSelector]string, error) {
+	data, err := system.Output(ctx, setup.Command{Name: "pup", Args: pupArgs(cfg, "auth", "list"), Env: pupEnv(cfg.Site, cfg.Org)})
+	var rows *[]struct {
+		Site    string `json:"site"`
+		Org     string `json:"org"`
+		OrgUUID string `json:"org_uuid"`
+	}
+	if err != nil || json.Unmarshal([]byte(data), &rows) != nil || rows == nil {
+		return nil, fmt.Errorf("Pup session metadata unavailable")
+	}
+	sessions := make(map[pupSessionSelector]string, len(*rows))
+	selected := 0
+	for _, row := range *rows {
+		key := pupSessionSelector{row.Site, row.Org}
+		if row.Site == "" || row.OrgUUID != "" && !pupOrgUUID.MatchString(row.OrgUUID) {
+			return nil, fmt.Errorf("Pup session metadata is incomplete")
+		}
+		if _, duplicate := sessions[key]; duplicate {
+			return nil, fmt.Errorf("Pup session metadata is ambiguous")
+		}
+		sessions[key] = strings.ToLower(row.OrgUUID)
+		if row.Org == cfg.Org {
+			selected++
+			if row.Site != cfg.Site {
+				return nil, fmt.Errorf("Pup selected session site changed")
+			}
+		}
+	}
+	if selected != 1 {
+		return nil, fmt.Errorf("Pup selected session metadata unavailable")
+	}
+	return sessions, nil
+}
+
+func pupOAuthConnectionID(cfg connection, sessions map[pupSessionSelector]string) string {
+	return integration.OAuthConnectionID("datadog", cfg.Site, cfg.Org, sessions[pupSessionSelector{cfg.Site, cfg.Org}])
+}
+
+func samePupOAuthSessions(cfg connection, before, after map[pupSessionSelector]string) bool {
+	if len(before) != len(after) {
+		return false
+	}
+	selected := pupSessionSelector{cfg.Site, cfg.Org}
+	for key, uuid := range before {
+		fresh, exists := after[key]
+		if !exists || fresh != uuid && !(key == selected && uuid == "") {
+			return false
+		}
+	}
+	return true
 }
 
 // Keep classification shared with the released-CLI fixture. No raw diagnostics
@@ -75,25 +147,41 @@ func pupReconnectState(cfg connection, data string, err error) (required, eligib
 
 func (Source) ReconnectOAuth(ctx context.Context, expected string, system integration.OAuthSystem) error {
 	cfg, connection, err := configuredOAuth()
-	if err != nil || connection.ID == "" || connection.ID != expected {
+	if err != nil || connection.ID == "" {
 		return fmt.Errorf("Datadog OAuth connection changed")
+	}
+	sessions, err := pupOAuthSessions(ctx, cfg, system)
+	if err != nil || pupOAuthConnectionID(cfg, sessions) != expected {
+		return fmt.Errorf("Datadog configured OAuth identity changed or is unavailable")
 	}
 	probe, probeErr := (Source{}).OAuthConnection(ctx, system)
 	if probeErr != nil || probe.ID != expected {
 		return fmt.Errorf("Datadog configured OAuth session is unavailable")
 	}
 	_, beforeLogin, checkErr := configuredOAuth()
-	if checkErr != nil || beforeLogin.ID != expected {
+	if checkErr != nil || beforeLogin.ID != connection.ID {
 		return fmt.Errorf("Datadog configuration changed before sign-in")
+	}
+	freshSessions, err := pupOAuthSessions(ctx, cfg, system)
+	if err != nil || !samePupOAuthSessions(cfg, sessions, freshSessions) || pupOAuthConnectionID(cfg, freshSessions) != expected {
+		return fmt.Errorf("Datadog OAuth sessions changed before sign-in")
 	}
 	// Select only this named OAuth session/site. Do not run onboarding, change
 	// monitor policy, activate another session or inspect Pup's credential files.
-	if err := system.Run(ctx, setup.Command{Name: "pup", Args: []string{"auth", "login", "--site", cfg.Site, "--org", cfg.Org, "--scopes", "monitors_read"}, Env: pupEnv(cfg.Site, cfg.Org)}); err != nil {
+	args := []string{"auth", "login", "--site", cfg.Site, "--org", cfg.Org, "--scopes", "monitors_read"}
+	if uuid := sessions[pupSessionSelector{cfg.Site, cfg.Org}]; uuid != "" {
+		args = append(args, "--org-uuid", uuid)
+	}
+	if err := system.Run(ctx, setup.Command{Name: "pup", Args: args, Env: pupEnv(cfg.Site, cfg.Org)}); err != nil {
 		return fmt.Errorf("Pup foreground sign-in did not complete")
 	}
 	current, fresh, err := configuredOAuth()
-	if err != nil || fresh.ID != expected {
+	if err != nil || fresh.ID != connection.ID {
 		return fmt.Errorf("Datadog configuration changed during sign-in")
+	}
+	after, err := pupOAuthSessions(ctx, current, system)
+	if err != nil || !samePupOAuthSessions(cfg, sessions, after) {
+		return fmt.Errorf("Pup sign-in changed session identity or another connection; the selected login was not verified")
 	}
 	return verifyPup(ctx, current, system.Output)
 }

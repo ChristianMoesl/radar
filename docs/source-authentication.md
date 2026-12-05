@@ -15,16 +15,30 @@ The dashboard first allows the CLI's normal silent renewal. It shows **Sign-in
 required** and starts login at most once per exact connection per dashboard
 session only with qualified evidence: TWG's structured `AUTH_PROFILE_MISSING`
 plus confirmed absence of the selected profile, or Pup's explicitly identified
-OAuth session with no refresh grant. It defers login while another modal or
+OAuth session with no refresh grant and unambiguous public session metadata.
+It defers login while another modal or
 managed task operation is active. Ambiguous expired/renewal, network, storage,
 permission and rate-limit errors never auto-launch login; use Reconnect to retry
 explicitly. Disabled, unavailable or positively identified static-token sessions
 are not automatically reauthenticated. No browser is opened by daemon collection.
 
 This path currently covers Jira's pinned account/Cloud ID/site/profile and Pup's
-configured named session/site. Pup's session name is not an immutable Datadog
-organization/account ID; the existing CLI contract does not establish that
-stronger identity guarantee. GitHub/SBX and other connection adapters still use
+configured named session/site. Pup reconnect snapshots the CLI's public
+`auth list` identity metadata, includes any reported organization UUID in the
+connection selection and passes it back as an `--org-uuid` routing hint. It
+revalidates before sign-in, then rejects changed selected identity/site or added,
+removed or changed other session identities. Expiry/renewal changes and listing
+order do not change connection identity. Missing or ambiguous metadata cannot
+trigger automatic login and must be verified before an explicit login starts.
+
+Pup 2.0.0 can save a login under another session or site when the user chooses a
+different organization/region, leaving the old selected token usable. A successful
+login exit plus the old session's healthy status is therefore **not** sufficient
+for Radar to report success. Radar reports the identity/inventory mismatch; it
+does not delete sessions or try to roll back provider-owned credential changes.
+Pup's organization UUID is callback-supplied routing metadata, not an independent
+authenticated account check; that stronger identity guarantee remains open.
+GitHub/SBX and other connection adapters still use
 their existing foreground authentication paths; universal provider coverage is
 not claimed. Terraform personal API tokens and other PAT/API-token credentials
 are outside this OAuth path. Use foreground `radar setup` for connections not yet

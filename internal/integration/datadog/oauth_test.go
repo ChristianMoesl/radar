@@ -3,6 +3,7 @@ package datadog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 
 	"radar/internal/setup"
 )
+
+const pupOAuthSessionsFixture = `[{"site":"datadoghq.eu","org":"radar","org_uuid":"11111111-1111-4111-8111-111111111111"}]`
 
 type pupOAuthSystem struct {
 	output func(context.Context, setup.Command) (string, error)
@@ -35,6 +38,9 @@ func TestPupOAuthProbeRenewsNativelyAndOnlyQualifiesMissingRefreshGrant(t *testi
 				}
 				if strings.Join(c.Args, " ") == "--version" {
 					return "pup 2.0.0", nil
+				}
+				if strings.HasSuffix(strings.Join(c.Args, " "), "auth list") {
+					return pupOAuthSessionsFixture, nil
 				}
 				if strings.Join(c.Args, " ") != "--org radar --no-envelope --output json auth status" {
 					t.Fatal(c.Args)
@@ -89,6 +95,9 @@ func TestPupOAuthReconnectTargetsNamedSessionAndVerifiesWithoutChangingSettings(
 				if c.Args[0] == "--version" {
 					return "pup 2.0.0", nil
 				}
+				if strings.HasSuffix(strings.Join(c.Args, " "), "auth list") {
+					return pupOAuthSessionsFixture, nil
+				}
 				data := oauthStatus
 				if loggedIn && scenario == "wrong site" {
 					data = strings.ReplaceAll(data, "datadoghq.eu", "datadoghq.com")
@@ -100,7 +109,7 @@ func TestPupOAuthReconnectTargetsNamedSessionAndVerifiesWithoutChangingSettings(
 			}, run: func(_ context.Context, c setup.Command) error {
 				logins++
 				loggedIn = true
-				if c.Name != "pup" || strings.Join(c.Args, " ") != "auth login --site datadoghq.eu --org radar --scopes monitors_read" {
+				if c.Name != "pup" || strings.Join(c.Args, " ") != "auth login --site datadoghq.eu --org radar --scopes monitors_read --org-uuid 11111111-1111-4111-8111-111111111111" {
 					t.Fatalf("wrong target: %+v", c)
 				}
 				if scenario == "cancelled" {
@@ -113,7 +122,11 @@ func TestPupOAuthReconnectTargetsNamedSessionAndVerifiesWithoutChangingSettings(
 				}
 				return nil
 			}}
-			id := connection.ID
+			selected, probeErr := (Source{}).OAuthConnection(context.Background(), sys)
+			if probeErr != nil {
+				t.Fatal(probeErr)
+			}
+			id := selected.ID
 			if scenario == "stale ID" {
 				id = "stale"
 			}
@@ -165,5 +178,196 @@ func TestReleasedPupReconnectExcludesStaticCredentials(t *testing.T) {
 		if required || eligible {
 			t.Fatalf("native static auth entered reconnect path: required=%t eligible=%t", required, eligible)
 		}
+	}
+}
+
+func TestPupReconnectRejectsRelabeledLoginEvenWhenOldSessionIsStillValid(t *testing.T) {
+	configureDatadog(t, "tag:team:example")
+	configureDatadogCLI(t)
+	loggedIn := false
+	sys := pupOAuthSystem{output: func(_ context.Context, c setup.Command) (string, error) {
+		switch {
+		case len(c.Args) == 1 && c.Args[0] == "--version":
+			return "pup 2.0.0", nil
+		case strings.HasSuffix(strings.Join(c.Args, " "), "auth list"):
+			data := `[{"site":"datadoghq.eu","org":"radar","org_uuid":"11111111-1111-4111-8111-111111111111"}]`
+			if loggedIn {
+				data = `[{"site":"datadoghq.eu","org":"radar","org_uuid":"11111111-1111-4111-8111-111111111111"},{"site":"datadoghq.eu","org":"Other [22222222]","org_uuid":"22222222-2222-4222-8222-222222222222"}]`
+			}
+			return data, nil
+		default:
+			return oauthStatus, nil // Native mismatch leaves the old session usable.
+		}
+	}, run: func(context.Context, setup.Command) error { loggedIn = true; return nil }}
+	connection, err := (Source{}).OAuthConnection(context.Background(), sys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (Source{}).ReconnectOAuth(context.Background(), connection.ID, sys); err == nil {
+		t.Fatal("accepted an unrelated relabeled login because the old selected session still passed auth status")
+	}
+}
+
+func TestPupReconnectRevalidatesSessionMetadataWithoutAutomaticDowngrade(t *testing.T) {
+	for _, scenario := range []string{"missing selected", "duplicate selected", "wrong site", "malformed", "null", "failed", "invalid uuid", "changed selected uuid", "changed other uuid", "missing other", "new other", "expiry only", "case only"} {
+		t.Run(scenario, func(t *testing.T) {
+			configureDatadog(t, "tag:team:example")
+			configureDatadogCLI(t)
+			before := `[{"site":"datadoghq.eu","org":"radar","org_uuid":"11111111-1111-4111-8111-111111111111"},{"site":"datadoghq.com","org":"other","org_uuid":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}]`
+			after := before
+			switch scenario {
+			case "missing selected":
+				before = `[]`
+			case "duplicate selected":
+				before = `[{"site":"datadoghq.eu","org":"radar"},{"site":"datadoghq.eu","org":"radar"}]`
+			case "wrong site":
+				before = strings.ReplaceAll(before, "datadoghq.eu", "us3.datadoghq.com")
+			case "malformed":
+				before = `{}`
+			case "null":
+				before = `null`
+			case "invalid uuid":
+				before = strings.ReplaceAll(before, "11111111-1111-4111-8111-111111111111", "private-fixture")
+			case "changed selected uuid":
+				after = strings.ReplaceAll(before, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
+			case "changed other uuid":
+				after = strings.ReplaceAll(before, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+			case "missing other":
+				after = pupOAuthSessionsFixture
+			case "new other":
+				after = strings.TrimSuffix(before, "]") + `,{"site":"datadoghq.eu","org":"new"}]`
+			case "expiry only":
+				after = strings.ReplaceAll(before, `"org":"radar"`, `"expires_at":"2030-01-01T00:00:00Z","status":"valid","org":"radar"`)
+			case "case only":
+				after = strings.ReplaceAll(before, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")
+			}
+			loggedIn := false
+			logins := 0
+			sys := pupOAuthSystem{output: func(_ context.Context, c setup.Command) (string, error) {
+				if c.Args[0] == "--version" {
+					return "pup 2.0.0", nil
+				}
+				if strings.HasSuffix(strings.Join(c.Args, " "), "auth list") {
+					if scenario == "failed" {
+						return "private-fixture", errors.New("private-fixture")
+					}
+					if loggedIn {
+						return after, nil
+					}
+					return before, nil
+				}
+				if loggedIn {
+					return oauthStatus, nil
+				}
+				return strings.ReplaceAll(oauthStatus, `"has_refresh":true`, `"has_refresh":false`), nil
+			}, run: func(context.Context, setup.Command) error { loggedIn = true; logins++; return nil }}
+			selected, err := (Source{}).OAuthConnection(context.Background(), sys)
+			if err != nil {
+				t.Fatal(err)
+			}
+			preflightFailure := scenario == "missing selected" || scenario == "duplicate selected" || scenario == "wrong site" || scenario == "malformed" || scenario == "null" || scenario == "failed" || scenario == "invalid uuid"
+			if preflightFailure && selected.SignInRequired {
+				t.Fatal("unqualified metadata kept automatic sign-in intent")
+			}
+			err = (Source{}).ReconnectOAuth(context.Background(), selected.ID, sys)
+			success := scenario == "expiry only" || scenario == "case only"
+			if (err == nil) != success || err != nil && strings.Contains(err.Error(), "private-fixture") {
+				t.Fatalf("unexpected result %v", err)
+			}
+			if preflightFailure && logins != 0 || !preflightFailure && logins != 1 {
+				t.Fatalf("logins=%d", logins)
+			}
+		})
+	}
+}
+
+func TestPupOAuthConnectionIdentityPinsPublicOrgUUID(t *testing.T) {
+	cfg := connection{Site: "datadoghq.eu", Org: "radar"}
+	key := pupSessionSelector{cfg.Site, cfg.Org}
+	a := pupOAuthConnectionID(cfg, map[pupSessionSelector]string{key: "11111111-1111-4111-8111-111111111111"})
+	b := pupOAuthConnectionID(cfg, map[pupSessionSelector]string{key: "22222222-2222-4222-8222-222222222222"})
+	if a == b {
+		t.Fatal("different organization metadata inherited an old reconnect selection/automatic attempt")
+	}
+}
+
+func TestReleasedPupReconnectUsesPublicSessionMetadataWithoutReadingTokens(t *testing.T) {
+	binary := os.Getenv("RADAR_TEST_PUP")
+	if binary == "" {
+		t.Skip("set RADAR_TEST_PUP to the verified Pup 2.0.0 binary")
+	}
+	configureDatadog(t, "tag:team:example")
+	configureDatadogCLI(t)
+	dir := t.TempDir()
+	t.Setenv("PUP_CONFIG_DIR", dir)
+	t.Setenv("DD_TOKEN_STORAGE", "file")
+	t.Setenv("HOME", dir)
+	if err := os.WriteFile(filepath.Join(dir, "sessions.json"), []byte(pupOAuthSessionsFixture), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// The fixture creates a synthetic CLI store; application code only asks the
+	// real CLI for public metadata. No credential token command or login runs.
+	tokens := fmt.Sprintf(`{"radar":{"access_token":"oauth-fixture","refresh_token":"","token_type":"Bearer","expires_in":3600,"issued_at":%d,"scope":"monitors_read"}}`, time.Now().Unix())
+	if err := os.WriteFile(filepath.Join(dir, "tokens_datadoghq_eu.json"), []byte(tokens), 0600); err != nil {
+		t.Fatal(err)
+	}
+	system := pupOAuthSystem{output: func(ctx context.Context, c setup.Command) (string, error) {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, c.Args...)
+		cmd.Env = c.Env
+		data, err := cmd.Output()
+		return string(data), err
+	}, run: func(context.Context, setup.Command) error { t.Fatal("metadata discovery attempted login"); return nil }}
+	selected, err := (Source{}).OAuthConnection(context.Background(), system)
+	want := pupOAuthConnectionID(connection{Site: defaultSite, Org: "radar"}, map[pupSessionSelector]string{{defaultSite, "radar"}: "11111111-1111-4111-8111-111111111111"})
+	if err != nil || selected.ID != want || !selected.SignInRequired {
+		t.Fatalf("native metadata selection failed: required=%t err=%v", selected.SignInRequired, err)
+	}
+}
+
+func TestPupReconnectRefusesStaleOrganizationSelectionBeforeLogin(t *testing.T) {
+	configureDatadog(t, "tag:team:example")
+	configureDatadogCLI(t)
+	metadata := pupOAuthSessionsFixture
+	logins := 0
+	system := pupOAuthSystem{output: func(_ context.Context, c setup.Command) (string, error) {
+		if c.Args[0] == "--version" {
+			return "pup 2.0.0", nil
+		}
+		if strings.HasSuffix(strings.Join(c.Args, " "), "auth list") {
+			return metadata, nil
+		}
+		return oauthStatus, nil
+	}, run: func(context.Context, setup.Command) error { logins++; return nil }}
+	selected, err := (Source{}).OAuthConnection(context.Background(), system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata = strings.ReplaceAll(metadata, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
+	if err := (Source{}).ReconnectOAuth(context.Background(), selected.ID, system); err == nil || logins != 0 {
+		t.Fatal("stale organization selection started a login")
+	}
+	fresh, err := (Source{}).OAuthConnection(context.Background(), system)
+	if err != nil || fresh.ID == selected.ID {
+		t.Fatal("changed organization kept an old reconnect ID")
+	}
+}
+
+func TestPupOAuthSessionComparisonIgnoresOrderNotOtherIdentity(t *testing.T) {
+	cfg := connection{Site: "datadoghq.eu", Org: "radar"}
+	selected := pupSessionSelector{cfg.Site, cfg.Org}
+	other := pupSessionSelector{"datadoghq.com", "other"}
+	before := map[pupSessionSelector]string{selected: "", other: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
+	// The native CLI can first attach public routing metadata to the selected
+	// session. That is not independent proof of the authenticated account.
+	after := map[pupSessionSelector]string{other: before[other], selected: "11111111-1111-4111-8111-111111111111"}
+	if !samePupOAuthSessions(cfg, before, after) {
+		t.Fatal("first selected routing hint changed an unrelated identity")
+	}
+	before[selected] = after[selected]
+	after[selected] = "22222222-2222-4222-8222-222222222222"
+	if samePupOAuthSessions(cfg, before, after) {
+		t.Fatal("changed known selected UUID was accepted")
 	}
 }
