@@ -13,9 +13,9 @@ import (
 )
 
 // A temporary name reassignment can disappear between the two identity reads.
-// Model actual ID-or-name port selection, not just the command's argv.
+// Model local name-only port selection, not just the command's argv.
 func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
-	scenarios := []string{"valid", "ABA mismatched observed ports", "ABA correct observed ports", "temporary rename", "ID rejection", "ID malformed", "ID unsafe exposure", "ID cancellation", "replacement during read", "registration during read", "provider error", "cancelled read"}
+	scenarios := []string{"valid", "ABA matching name holder ports", "ABA mismatching name holder ports", "temporary rename", "selector rejection", "malformed bindings", "unsafe exposure", "replacement during read", "registration during read", "provider error", "cancelled read"}
 	for _, state := range []string{"running", "stopped"} {
 		for _, route := range []string{"direct", "batch"} {
 			for _, scenario := range scenarios {
@@ -38,7 +38,7 @@ func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
 					selectors, sampled := []string{}, []string{}
 					listings := 0
 					r.afterRestore = func() {
-						if scenario == "ABA mismatched observed ports" {
+						if scenario == "ABA matching name holder ports" {
 							r.base.ports["sandbox-0"] = nil
 						}
 					}
@@ -58,17 +58,14 @@ func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
 							t.Fatalf("unexpected final port mutation: %v", args)
 						}
 						selectors = append(selectors, args[1])
-						if args[1] == "new-sandbox-0" {
+						if args[1] == "sandbox-0" {
 							switch scenario {
-							case "ID rejection":
-								return "", errors.New("PRIVATE unsupported ID selector"), true
-							case "ID malformed":
+							case "selector rejection":
+								return "", errors.New("PRIVATE unsupported name selector"), true
+							case "malformed bindings":
 								return "PRIVATE malformed ports", nil, true
-							case "ID unsafe exposure":
+							case "unsafe exposure":
 								return `[{"host_ip":"0.0.0.0","host_port":4001,"sandbox_port":4000,"protocol":"tcp4"}]`, nil, true
-							case "ID cancellation":
-								cancel()
-								return "", errors.New("PRIVATE cancelled ID read"), true
 							}
 						}
 						switch scenario {
@@ -98,12 +95,12 @@ func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
 								external.Name, external.ID = "sandbox-0", "external-runtime"
 								r.base.live[external.Name] = external
 								r.base.ports[external.Name] = nil
-								if scenario == "ABA mismatched observed ports" {
+								if scenario == "ABA matching name holder ports" {
 									r.base.ports[external.Name] = append([]workspacegroup.SandboxPort(nil), groups[0].Sandbox.Ports...)
 								}
 							}
 							for _, runtime := range r.base.live {
-								if runtime.ID == args[1] || runtime.Name == args[1] {
+								if runtime.Name == args[1] {
 									sampled = append(sampled, runtime.ID)
 								}
 							}
@@ -119,12 +116,15 @@ func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
 						return "", nil, false
 					}
 					r.base.calls = nil
-					valid := scenario == "valid" || scenario == "ABA correct observed ports" || scenario == "temporary rename"
+					// Bracketing reads cannot see a temporary reassignment that
+					// ends before the second observation. The name-holder's
+					// ports determine the result in that window.
+					valid := scenario == "valid" || scenario == "ABA matching name holder ports"
 					accepted := false
 					if route == "direct" {
 						err = recreateOneSandbox(ctx, r, nil, req.WorkspaceRoot, groups[0], plan.Targets[0], sandboxReconcilePolicy{forceRecreate: true})
 						accepted = err == nil
-						if (scenario == "ID cancellation" || scenario == "cancelled read") && !errors.Is(err, context.Canceled) {
+						if scenario == "cancelled read" && !errors.Is(err, context.Canceled) {
 							t.Errorf("cancellation identity lost: %v", err)
 						}
 						if err != nil && strings.Contains(err.Error(), "PRIVATE") {
@@ -140,16 +140,11 @@ func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
 					if accepted != valid {
 						t.Errorf("accepted=%v expected=%v err=%v", accepted, valid, err)
 					}
-					if scenario == "ABA mismatched observed ports" && accepted {
-						t.Errorf("WRONG_LIFETIME_PORT_OUTCOME_ACCEPTED=1 sampled=%v", sampled)
+					if !reflect.DeepEqual(selectors, []string{"sandbox-0"}) {
+						t.Errorf("final port evidence must read the guarded name once, no fallback/replay: %v", selectors)
 					}
-					if !reflect.DeepEqual(selectors, []string{"new-sandbox-0"}) {
-						t.Errorf("final port evidence must read exactly one observedID, no fallback/replay: %v", selectors)
-					}
-					for _, id := range sampled {
-						if id != "new-sandbox-0" {
-							t.Errorf("final port evidence sampled another lifetime: %s", id)
-						}
+					if strings.HasPrefix(scenario, "ABA ") && !reflect.DeepEqual(sampled, []string{"external-runtime"}) {
+						t.Errorf("expected the actual name holder during the ABA read: %v", sampled)
 					}
 					if !r.restored || valid && listings != 2 {
 						t.Errorf("restored=%v final identity reads=%d", r.restored, listings)
@@ -164,7 +159,7 @@ func TestRecreationPortOutcomeUsesObservedLifetime(t *testing.T) {
 						case "stop":
 							restores++
 						case "exec":
-							if len(c.args) == 3 && c.args[1] == "new-sandbox-0" && c.args[2] == "true" {
+							if len(c.args) == 3 && c.args[1] == "sandbox-0" && c.args[2] == "true" {
 								restores++
 							}
 						}

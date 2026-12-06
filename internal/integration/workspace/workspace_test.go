@@ -40,7 +40,7 @@ func (f *fakeRunner) LookPath(string) error { return nil }
 
 func (f *fakeRunner) Run(_ context.Context, cwd string, name string, args ...string) (string, error) {
 	if name == "sbx" && len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	f.calls = append(f.calls, call{cwd: cwd, name: name, args: args})
 	if name == "git" && strings.Join(args, " ") == "rev-parse --show-toplevel" {

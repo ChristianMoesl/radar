@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SBX_VERSION: v0.50.0
+      SBX_VERSION: v0.54.0
       RADAR_PERF_IMAGE: docker.io/christianmoesl/radar-sandbox:2026.10.20-3ed5104a8b82-39452053689-1
     steps:
       - uses: actions/checkout@v7.0.1
@@ -39,7 +39,7 @@ jobs:
           ln -s /usr/bin/fdfind "$RUNNER_TEMP/fd"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           curl -fsSL "https://github.com/docker/sbx-releases/releases/download/${SBX_VERSION}/DockerSandboxes-linux-amd64.tar.gz" -o "$RUNNER_TEMP/sbx.tar.gz"
-          printf 'bca9f2ff2bd9cab845d05d057964905da93990e68661efb6c46267e96c794949  %s\n' "$RUNNER_TEMP/sbx.tar.gz" | sha256sum --check -
+          printf 'eded29017121a857c98d4a91cad593f6a9e00f4010e830679bd385f4a5edba4d  %s\n' "$RUNNER_TEMP/sbx.tar.gz" | sha256sum --check -
           tar -xzf "$RUNNER_TEMP/sbx.tar.gz" -C "$RUNNER_TEMP"
           sudo env PREFIX="$RUNNER_TEMP/sbx" "$RUNNER_TEMP/docker-sbx/install.sh"
           echo "$RUNNER_TEMP/sbx/bin" >> "$GITHUB_PATH"

@@ -20,7 +20,7 @@ and [recreation](#explicit-sandbox-recreation) before resetting an existing sand
 ## Guided setup and your local kit
 
 Run `radar setup` on macOS or native Linux (including WSL2 with KVM). New installations recommend SBX; repeat
-setup prefills the existing choice. Setup checks SBX 0.48.0+, offers `sbx login`
+setup prefills the existing choice. Setup checks SBX 0.54.0+, offers `sbx login`
 when needed, and installs/verifies pi-sbx 0.7.0+ with consent. If SBX is missing,
 setup offers Docker's official Homebrew cask on macOS, or a checksum-pinned native
 Linux download followed by Docker's installer in `/usr/local`. Installation runs
@@ -378,7 +378,7 @@ VM-local state just to troubleshoot authentication.
 ### Kits and mounts
 
 Guided setup uses the complete local kit described above. Without an explicit
-kit, new workspaces use `docker.io/christianmoesl/radar-kit:latest` (SBX 0.48.0+). A user config or repository `.radar.yaml` can add:
+kit, new workspaces use `docker.io/christianmoesl/radar-kit:latest` (SBX 0.54.0+). A user config or repository `.radar.yaml` can add:
 
 ```yaml
 sbx:
@@ -609,30 +609,19 @@ Sandboxes are rebuilt sequentially using the existing bounded removal/create
 retry path (at most three transient-create attempts), with a five-minute limit
 per target. Readiness retains its existing 60-second bound. Before restoring
 ports, Radar observes an identifiable replacement with recorded mounts and a
-running/stopped state. Every restoration port read/publish/unpublish addresses
-that observed ID by default, through the existing set-difference policy. The same
-ID is required before the single state-restoring `stop`/`exec` and through final
-observations. A command error or observed drift never triggers a selector change
-or replay; provider port errors are withheld and cancellation remains cancellation. This grounds the observed restoration
-lifetime, not provenance from the create command. Earlier readiness addressing
-and general reconciliation helpers are unchanged. Local SBX 0.54.0 is selected
-for name addressing before any removal. On that release Radar still requires the
-confirmed UUID, checks the replacement UUID before port reads and writes, and
-brackets the final port read with UUID/state/mount observations. The workspace
-and name locks cannot prevent an external SBX client from taking over a name
-between a Radar check and SBX resolving the command. Do not modify the target
-directly in SBX during the operation. This compatibility does not change
-cleanup or retirement selectors. Other releases retain ID-addressed commands;
-offline runner tests do not qualify installed backend support. On SBX 0.54.0,
-stopping a sandbox can hide its published bindings; if Radar records ports
-and SBX lists none, the existing port mismatch guard still blocks recreation.
-Before reporting `recreated`, Radar independently requires that same replacement
-ID, absence of the original lifetime (including renamed originals), the recorded
-mounts/loopback IPv4 ports, and the requested running/stopped state.
-For the default ID-addressed path, the independent final port read addresses
-only that observed replacement ID: a temporary name reassignment cannot
-substitute another runtime's ports between the two identity/state/mount observations. ID-selector
-rejection fails closed, without name fallback or replay. Those observations remain
+running/stopped state. Radar uses the sandbox name for managed replacement,
+port restoration, and the single state-restoring `stop`/`exec`. It pins the
+original UUID for removal and checks the replacement UUID before port reads
+and writes and before restoring state. It brackets the final port read with
+observations of the same UUID, state, and mounts, and checks the recorded
+loopback IPv4 ports. Radar does not switch selectors or replay commands after
+an error or observed drift. The workspace and name locks cannot prevent an
+external SBX client from taking over a name between observations. Do not modify
+the target directly in SBX during the operation. Failed-create cleanup and other
+retirement operations do not switch to name addressing. On SBX 0.54.0, stopping
+a sandbox can hide its published bindings; if Radar records ports and SBX lists
+none, the existing port mismatch guard blocks recreation.
+The observations remain
 under retained workspace and sandbox-name admission; registration and cancellation
 are rechecked. Missing,
 ambiguous, changed or unreadable evidence fails the target without another
@@ -694,13 +683,13 @@ before and after restart: WSL-created symlinks (including `notes.md`) returned
 `Invalid argument`, and guest mount paths did not preserve absolute WSL Git
 worktree pointers. v0.48's Windows chmod fix is not proof these separate problems
 are fixed. Managed provisioning through `sbx.exe` remains blocked. Collection,
-shell actions and cleanup require SBX 0.48.0 or newer, with no upper version
+shell actions and cleanup require SBX 0.54.0 or newer, with no upper version
 bound. Old JSON envelopes are rejected, not read as empty lists.
 
 ### Native Linux inside WSL2
 
 Radar supports the native Linux backend, not path translation around the Windows
-backend. Prerequisites are an installed native **SBX 0.48.0+**, usable `/dev/kvm`
+backend. Prerequisites are an installed native **SBX 0.54.0+**, usable `/dev/kvm`
 (KVM API 12), separate Linux authentication/network policy, and pi-sbx **0.7.0+**.
 Native Linux in WSL is explicitly **best-effort upstream**, not Docker's preferred
 Windows installation. Installing native `sbx` changes backend preference and state
@@ -820,7 +809,7 @@ unit tests or the earlier shell-image filesystem matrix.
 
 ## Published development kit
 
-As an alternative to the generated local kit, with SBX 0.48.0+, enabling
+As an alternative to the generated local kit, with SBX 0.54.0+, enabling
 `sbx.enabled` without an explicit kit selects `docker.io/christianmoesl/radar-kit:latest` for new workspaces unless a user or repository kit overrides it. No `kit.name` or `kit.path` is required to use this default. Set `sbx.kit.name` only to select another kit or pin a digest. The [sandbox guide](../../sandbox/README.md) documents its tool inventory, Pi requirements, private Docker daemon, publication and rollout.
 
 Sandboxing is automatic on supported systems. Existing `sbx.enabled: false` values remain opt-outs; remove the field manually to adopt automatic detection. Explicit kit settings, including `"shell"` in an older generated configuration, are preserved; remove that override manually to opt into the new default. Existing workspaces retain their recorded kit even during sandbox recreation. No configuration or registry migration is performed.

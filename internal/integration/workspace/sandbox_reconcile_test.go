@@ -163,7 +163,7 @@ func (r *sandboxRetryRunner) LookPath(string) error { return nil }
 
 func (r *sandboxRetryRunner) Run(_ context.Context, cwd string, name string, args ...string) (string, error) {
 	if name == "sbx" && len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	r.calls = append(r.calls, call{cwd: cwd, name: name, args: append([]string(nil), args...)})
 	if name != "sbx" || len(args) == 0 {
@@ -190,7 +190,11 @@ func (r *sandboxRetryRunner) Run(_ context.Context, cwd string, name string, arg
 		data, _ := json.Marshal(sandboxes)
 		return string(data), nil
 	case "rm":
-		if !r.exists || len(args) != 3 || args[1] != "--force" || args[2] != fmt.Sprintf("retry-lifetime-%d", r.createCalls) {
+		selector := r.name
+		if r.createCalls > 0 {
+			selector = fmt.Sprintf("retry-lifetime-%d", r.createCalls)
+		}
+		if !r.exists || len(args) != 3 || args[1] != "--force" || args[2] != selector {
 			return "", fmt.Errorf("removal must address the observed lifetime: %v", args)
 		}
 		r.removeCalls++

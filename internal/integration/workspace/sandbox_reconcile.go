@@ -280,6 +280,7 @@ func sameMountSet(left, right []string) bool {
 }
 
 const sandboxCreateAttempts = 3
+const sandboxRemovalBeforeCreate = "before_create"
 
 var defaultSandboxReconcilePolicy = sandboxReconcilePolicy{
 	createAttempts:  sandboxCreateAttempts,
@@ -293,7 +294,6 @@ type sandboxReconcilePolicy struct {
 	// Pin an explicitly confirmed recreation or a name-addressed replacement
 	// to its original observation. Failed-create cleanup uses the strict path.
 	confirmedRemovalID string
-	useSandboxName     bool
 	forceRecreate      bool
 	createAttempts     int
 	removalChecks      int
@@ -307,30 +307,17 @@ func reconcileSandbox(ctx context.Context, runner Runner, group workspacegroup.W
 }
 
 func reconcileSandboxWithPolicy(ctx context.Context, runner Runner, group workspacegroup.Workspace, logger *slog.Logger, policy sandboxReconcilePolicy) error {
-	policy, err := prepareSandboxReconcilePolicy(ctx, runner, group, policy)
-	if err != nil {
+	if err := sandboxReconcilePreflight(ctx, runner, group); err != nil {
 		return err
 	}
 	return reconcileSandboxPrepared(ctx, runner, group, logger, policy)
 }
 
-func prepareSandboxReconcilePolicy(ctx context.Context, runner Runner, group workspacegroup.Workspace, policy sandboxReconcilePolicy) (sandboxReconcilePolicy, error) {
+func sandboxReconcilePreflight(ctx context.Context, runner Runner, group workspacegroup.Workspace) error {
 	if err := sbxsettings.ValidateReadyCommand(group.Sandbox.ReadyCommand); err != nil {
-		return policy, err
+		return err
 	}
-	version, err := managedClient(runner).PreflightVersion(ctx)
-	// SBX 0.54.0 lists local UUIDs but resolves lifecycle arguments by name.
-	// Choose the public selector before acting; never retry a failed command
-	// by name or assume an unqualified version requires this compatibility mode.
-	policy.useSandboxName = version == "v0.54.0"
-	return policy, err
-}
-
-func (policy sandboxReconcilePolicy) selector(name, id string) string {
-	if policy.useSandboxName {
-		return name
-	}
-	return id
+	return managedClient(runner).Preflight(ctx)
 }
 
 func reconcileSandboxPrepared(ctx context.Context, runner Runner, group workspacegroup.Workspace, logger *slog.Logger, policy sandboxReconcilePolicy) error {
@@ -371,17 +358,16 @@ func reconcileSandboxPrepared(ctx context.Context, runner Runner, group workspac
 			return err
 		}
 	}
-	if policy.useSandboxName && found && policy.confirmedRemovalID == "" {
+	if found && policy.confirmedRemovalID == "" {
 		if actual.ID == "" {
 			return errors.New("sandbox has no stable runtime identity; refusing name-addressed replacement")
 		}
 		policy.confirmedRemovalID = actual.ID
 	}
-	if err := removeSandboxForRecreation(ctx, runner, sandbox.Name, group.ID, "before_create", logger, policy); err != nil {
+	if err := removeSandboxForRecreation(ctx, runner, sandbox.Name, group.ID, sandboxRemovalBeforeCreate, logger, policy); err != nil {
 		return err
 	}
 	policy.confirmedRemovalID = ""
-	policy.useSandboxName = false // An unsuccessful create does not prove ownership of a name.
 
 	attempts := max(policy.createAttempts, 1)
 	for attempt := 1; attempt <= attempts; attempt++ {
@@ -468,7 +454,8 @@ func removeSandboxForRecreation(ctx context.Context, runner Runner, name, worksp
 	if runtime == nil {
 		return completed(0)
 	}
-	if policy.useSandboxName && policy.confirmedRemovalID == "" {
+	replaceExisting := reason == sandboxRemovalBeforeCreate
+	if replaceExisting && policy.confirmedRemovalID == "" {
 		return errors.New("sandbox appeared before recreation; inspect before retrying")
 	}
 	current, err := read(runtime.ID)
@@ -490,7 +477,12 @@ func removeSandboxForRecreation(ctx context.Context, runner Runner, name, worksp
 	// One removal only. In name mode an external SBX client could still change
 	// the name holder before SBX resolves it. A command error is not absence
 	// evidence and must not allow another removal or create attempt.
-	if _, err := client.Run(ctx, "", "rm", "--force", policy.selector(name, runtime.ID)); err != nil {
+	// A failed create does not prove ownership of a name. Keep cleanup ID-only.
+	selector := runtime.ID
+	if replaceExisting {
+		selector = name
+	}
+	if _, err := client.Run(ctx, "", "rm", "--force", selector); err != nil {
 		return err
 	}
 	checks := max(policy.removalChecks, 1)

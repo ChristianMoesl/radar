@@ -135,7 +135,7 @@ func (s *fakeSystem) sandbox(ctx context.Context, args ...string) (string, error
 		return s.sandboxFn(ctx, args...)
 	}
 	if len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	return `[]`, nil
 }

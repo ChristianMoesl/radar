@@ -292,7 +292,7 @@ func (r *sbxRejectingRunner) LookPath(name string) error {
 
 func (r *sbxRejectingRunner) Run(ctx context.Context, cwd, name string, args ...string) (string, error) {
 	if name == "sbx" && len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	if name == "sbx" {
 		r.sbxCalls++
@@ -479,14 +479,14 @@ type sandboxPlanningRunner struct {
 func (r *sandboxPlanningRunner) LookPath(string) error { return nil }
 func (r *sandboxPlanningRunner) Run(_ context.Context, _ string, name string, args ...string) (string, error) {
 	if name == "sbx" && len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	command := name + " " + strings.Join(args, " ")
 	if name == "sbx" && len(args) > 0 {
 		switch args[0] {
 		case "rm":
-			if !r.exists || len(args) != 3 || args[1] != "--force" || args[2] != fmt.Sprintf("planning-lifetime-%d", r.generation) {
-				return "", fmt.Errorf("removal must address the observed lifetime: %s", command)
+			if !r.exists || len(args) != 3 || args[1] != "--force" || args[2] != r.sandboxName {
+				return "", fmt.Errorf("removal must address the registered name: %s", command)
 			}
 			r.exists = false
 			return "", nil
@@ -568,7 +568,7 @@ func (r *reconcileResolveRunner) root(t *testing.T) string {
 func (r *reconcileResolveRunner) LookPath(string) error { return nil }
 func (r *reconcileResolveRunner) Run(_ context.Context, _ string, name string, args ...string) (string, error) {
 	if name == "sbx" && len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	if name == "git" && strings.Join(args, " ") == "rev-parse --show-toplevel" {
 		return r.group.Path, nil
@@ -584,7 +584,7 @@ type portStateRunner struct {
 func (r *portStateRunner) LookPath(string) error { return nil }
 func (r *portStateRunner) Run(_ context.Context, _ string, name string, args ...string) (string, error) {
 	if name == "sbx" && len(args) > 0 && args[0] == "version" {
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	}
 	if name != "sbx" || len(args) < 3 || args[0] != "ports" {
 		return "", fmt.Errorf("unexpected command: %s %s", name, strings.Join(args, " "))

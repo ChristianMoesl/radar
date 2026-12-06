@@ -18,7 +18,6 @@ func TestSandboxReconcileNameOnlyBackend(t *testing.T) {
 		}
 		t.Run(label, func(t *testing.T) {
 			_, groups, r := recreationFixture(t, 1)
-			r.namesOnly = true
 			group := groups[0]
 			name := group.Sandbox.Name
 			group.Sandbox.Mounts = append(group.Sandbox.Mounts, t.TempDir())
@@ -68,7 +67,6 @@ func TestSandboxRecreationNameOnlyBackend(t *testing.T) {
 		}
 		t.Run(label, func(t *testing.T) {
 			req, groups, r := recreationFixture(t, 1)
-			r.namesOnly = true
 			group := groups[0]
 			name := group.Sandbox.Name
 			group.Sandbox.Ports = []workspacegroup.SandboxPort{{HostPort: 4001, SandboxPort: 4000}}

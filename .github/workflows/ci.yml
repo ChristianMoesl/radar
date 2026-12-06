@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 10
     env:
       # renovate: datasource=github-releases depName=docker/sbx-releases
-      SBX_VERSION: v0.48.0
+      SBX_VERSION: v0.54.0
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.0

@@ -45,7 +45,7 @@ func healthySandbox(t *testing.T) func(context.Context, ...string) (string, erro
 		}
 		switch args[0] {
 		case "version":
-			return `{"client":{"version":"v0.48.0"}}`, nil
+			return `{"client":{"version":"v0.54.0"}}`, nil
 		case "ls":
 			return `[]`, nil
 		case "kit":

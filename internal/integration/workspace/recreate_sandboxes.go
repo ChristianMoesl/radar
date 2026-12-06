@@ -334,8 +334,7 @@ func recreateOneSandbox(ctx context.Context, runner Runner, logger *slog.Logger,
 	// Do not let the shared reconciler re-adopt a newer lifetime after the
 	// confirmation checks above. Only its first removal targets this lifetime.
 	policy.confirmedRemovalID = target.SandboxID
-	policy, err = prepareSandboxReconcilePolicy(ctx, runner, group, policy)
-	if err != nil {
+	if err := sandboxReconcilePreflight(ctx, runner, group); err != nil {
 		return err
 	}
 	if err := reconcileSandboxPrepared(ctx, runner, group, logger, policy); err != nil {
@@ -351,15 +350,11 @@ func recreateOneSandbox(ctx context.Context, runner Runner, logger *slog.Logger,
 	if _, err := activationRegistration(ctx, root, group.Path, group); err != nil {
 		return err
 	}
-	selector := policy.selector(target.SandboxName, replacement)
-	var checkPortTarget func() error
-	if policy.useSandboxName {
-		checkPortTarget = func() error {
-			_, err := observeRecreatedSandboxRuntime(ctx, runner, group, target, replacement, false)
-			return err
-		}
+	checkPortTarget := func() error {
+		_, err := observeRecreatedSandboxRuntime(ctx, runner, group, target, replacement, false)
+		return err
 	}
-	_, _, err = reconcileSandboxPortsChecked(ctx, runner, selector, group.Sandbox.Ports, checkPortTarget)
+	_, _, err = reconcileSandboxPortsChecked(ctx, runner, target.SandboxName, group.Sandbox.Ports, checkPortTarget)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -375,13 +370,13 @@ func recreateOneSandbox(ctx context.Context, runner Runner, logger *slog.Logger,
 	if _, err := activationRegistration(ctx, root, group.Path, group); err != nil {
 		return err
 	}
-	// Use the same selector policy as removal and port restoration. Do not
+	// Address the replacement by name, as for port restoration. Do not
 	// switch selectors or replay on an error, which may follow partial changes.
 	client := sbxclient.New(runner)
 	if target.PreviousStatus == "stopped" {
-		_, err = client.Run(ctx, "", "stop", selector)
+		_, err = client.Run(ctx, "", "stop", target.SandboxName)
 	} else {
-		_, err = client.Run(ctx, group.Path, "exec", selector, "true")
+		_, err = client.Run(ctx, group.Path, "exec", target.SandboxName, "true")
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -389,5 +384,5 @@ func recreateOneSandbox(ctx context.Context, runner Runner, logger *slog.Logger,
 	if err != nil {
 		return errors.New("sandbox recreated but could not restore previous state")
 	}
-	return observeSandboxRecreation(ctx, runner, root, group, target, replacement, selector)
+	return observeSandboxRecreation(ctx, runner, root, group, target, replacement)
 }

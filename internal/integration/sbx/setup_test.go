@@ -171,11 +171,11 @@ func TestSandboxSetupRequiresMinimumSBXVersion(t *testing.T) {
 		supported bool
 	}{
 		{`{"client":{"version":"v0.46.0"}}`, false},
-		{`{"client":{"version":"v0.47.9"}}`, false},
-		{`{"client":{"version":"v0.48.0"}}`, true},
-		{`{"client":{"version":"v0.48.1"}}`, true},
-		{`{"client":{"version":"v0.49.0"}}`, true},
-		{`{"client":{"version":"v0.50.0"}}`, true},
+		{`{"client":{"version":"v0.53.9"}}`, false},
+		{`{"client":{"version":"v0.54.0"}}`, true},
+		{`{"client":{"version":"v0.54.1"}}`, true},
+		{`{"client":{"version":"v0.55.0"}}`, true},
+		{`{"client":{"version":"v0.60.0"}}`, true},
 		{`{"client":{"version":"v1.0.0"}}`, true},
 		{"unknown", false},
 	} {
@@ -199,7 +199,7 @@ func TestSandboxSetupRequiresMinimumSBXVersion(t *testing.T) {
 			if listed != tt.supported || err == nil {
 				t.Fatalf("listed = %v, error = %v", listed, err)
 			}
-			if !tt.supported && !strings.Contains(err.Error(), "SBX 0.48.0 or newer is required") {
+			if !tt.supported && !strings.Contains(err.Error(), "SBX 0.54.0 or newer is required") {
 				t.Fatalf("missing upgrade guidance: %v", err)
 			}
 		})
@@ -370,7 +370,7 @@ func healthySandbox(t *testing.T) func(context.Context, ...string) (string, erro
 		}
 		switch args[0] {
 		case "version":
-			return `{"client":{"version":"v0.48.0"}}`, nil
+			return `{"client":{"version":"v0.54.0"}}`, nil
 		case "ls":
 			return `[]`, nil
 		case "kit":

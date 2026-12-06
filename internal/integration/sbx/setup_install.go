@@ -13,8 +13,8 @@ import (
 const linuxSBXInstall = `set -euo pipefail
 sbx_prefix=$1
 case "$(uname -m)" in
-  x86_64) sbx_arch=amd64; sbx_sha=7acd87b5795119b24efbabb7641b714690683f044924c710ac9b4babe74cd546 ;;
-  aarch64|arm64) sbx_arch=arm64; sbx_sha=2bccab5812d5728e96ff860389ff4ed150c0a81dc7d188d8b95136c6de8b64bd ;;
+  x86_64) sbx_arch=amd64; sbx_sha=eded29017121a857c98d4a91cad593f6a9e00f4010e830679bd385f4a5edba4d ;;
+  aarch64|arm64) sbx_arch=arm64; sbx_sha=40498341fd6b7f67d8f6ff4b1a17c73f516811fc6184a3bd554f9b3442a91115 ;;
   *) echo 'Docker Sandboxes requires Linux amd64 or arm64.' >&2; exit 1 ;;
 esac
 if [ -e "$sbx_prefix/bin/sbx" ] || [ -L "$sbx_prefix/bin/sbx" ]; then
@@ -24,7 +24,7 @@ fi
 sbx_stage=$(mktemp -d)
 trap 'rm -rf -- "$sbx_stage"' EXIT
 curl --fail --location --proto '=https' --tlsv1.2 --output "$sbx_stage/release.tar.gz" \
-  "https://github.com/docker/sbx-releases/releases/download/v0.50.1/DockerSandboxes-linux-$sbx_arch.tar.gz"
+  "https://github.com/docker/sbx-releases/releases/download/v0.54.0/DockerSandboxes-linux-$sbx_arch.tar.gz"
 printf '%s  %s\n' "$sbx_sha" "$sbx_stage/release.tar.gz" | sha256sum --check --status
 tar -xzf "$sbx_stage/release.tar.gz" -C "$sbx_stage"
 if [ "$(id -u)" = 0 ]; then
@@ -50,7 +50,7 @@ func (w *setupWizard) installSandboxCLI(ctx context.Context) error {
 			}
 		}
 		install = setup.Command{Name: "bash", Args: []string{"-c", linuxSBXInstall, "radar-install-sbx", "/usr/local"}}
-		w.ui.Print("SBX is missing. Download and checksum-verify Docker Sandboxes 0.50.1, then run Docker's installer in /usr/local.\nThe installer may request an administrator password; existing SBX installations are not replaced.\n")
+		w.ui.Print("SBX is missing. Download and checksum-verify Docker Sandboxes 0.54.0, then run Docker's installer in /usr/local.\nThe installer may request an administrator password; existing SBX installations are not replaced.\n")
 	default:
 		return fmt.Errorf("assisted SBX installation requires macOS or native Linux")
 	}

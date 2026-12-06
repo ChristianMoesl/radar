@@ -137,37 +137,34 @@ func TestDiagnosticRecreationFailedCaptureWithholdsPrivateBinding(t *testing.T) 
 }
 
 func TestDiagnosticRecreationPrivateBindingRetainsNativeConfirmation(t *testing.T) {
-	for _, namesOnly := range []bool{false, true} {
-		for _, changed := range []bool{false, true} {
-			name := map[bool]string{false: "identity_backend", true: "name_only_backend"}[namesOnly] + map[bool]string{false: "/confirmed", true: "/changed_recipe"}[changed]
-			t.Run(name, func(t *testing.T) {
-				withWorkspaceGOOS(t, "darwin")
-				req, groups, runner := diagnosticRecreationFixture(t, 2)
-				g := groups[0]
-				runner.namesOnly = namesOnly
-				view, private, err := captureDiagnosticRecreationPreview(context.Background(), runner, req.WorkspaceRoot, g.ID, "")
-				if err != nil || view.Status != "recreate" || private.Workspace != g.Path || private.ExpectedPlanID == "" || private.ExpectedPlanID == view.PreviewID {
-					t.Fatalf("missing private exact native binding: %+v %+v %v", view, private, err)
+	for _, changed := range []bool{false, true} {
+		name := map[bool]string{false: "confirmed", true: "changed_recipe"}[changed]
+		t.Run(name, func(t *testing.T) {
+			withWorkspaceGOOS(t, "darwin")
+			req, groups, runner := diagnosticRecreationFixture(t, 2)
+			g := groups[0]
+			view, private, err := captureDiagnosticRecreationPreview(context.Background(), runner, req.WorkspaceRoot, g.ID, "")
+			if err != nil || view.Status != "recreate" || private.Workspace != g.Path || private.ExpectedPlanID == "" || private.ExpectedPlanID == view.PreviewID {
+				t.Fatalf("missing private exact native binding: %+v %+v %v", view, private, err)
+			}
+			originalOther := runner.live[groups[1].Sandbox.Name]
+			runner.calls = nil
+			if changed {
+				groups[0].Model = "changed-private-recipe"
+				saveRecreationGroups(t, req.WorkspaceRoot, groups)
+			}
+			result, err := recreateSandboxes(context.Background(), runner, nil, private, sandboxReconcilePolicy{})
+			if changed {
+				if err == nil || !strings.Contains(err.Error(), "plan changed") || result.Recreated != 0 {
+					t.Fatalf("private binding bypassed native changed-plan refusal: %+v %v", result, err)
 				}
-				originalOther := runner.live[groups[1].Sandbox.Name]
-				runner.calls = nil
-				if changed {
-					groups[0].Model = "changed-private-recipe"
-					saveRecreationGroups(t, req.WorkspaceRoot, groups)
-				}
-				result, err := recreateSandboxes(context.Background(), runner, nil, private, sandboxReconcilePolicy{})
-				if changed {
-					if err == nil || !strings.Contains(err.Error(), "plan changed") || result.Recreated != 0 {
-						t.Fatalf("private binding bypassed native changed-plan refusal: %+v %v", result, err)
-					}
-					assertNoRecreationMutation(t, runner)
-				} else if err != nil || !result.OK || result.Recreated != 1 || result.Failed != 0 || len(result.Targets) != 1 || result.Targets[0].WorkspaceID != g.ID {
-					t.Fatalf("private binding lost exact native execution: %+v %v", result, err)
-				}
-				if !reflect.DeepEqual(runner.live[groups[1].Sandbox.Name], originalOther) {
-					t.Fatal("private binding became an installation-wide execution")
-				}
-			})
-		}
+				assertNoRecreationMutation(t, runner)
+			} else if err != nil || !result.OK || result.Recreated != 1 || result.Failed != 0 || len(result.Targets) != 1 || result.Targets[0].WorkspaceID != g.ID {
+				t.Fatalf("private binding lost exact native execution: %+v %v", result, err)
+			}
+			if !reflect.DeepEqual(runner.live[groups[1].Sandbox.Name], originalOther) {
+				t.Fatal("private binding became an installation-wide execution")
+			}
+		})
 	}
 }

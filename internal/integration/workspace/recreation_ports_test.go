@@ -14,7 +14,7 @@ import (
 	workspacegroup "radar/internal/integration/workspace/group"
 )
 
-// Model identity-or-name dispatch, including external actors that ignore Radar's
+// Model name dispatch, including external actors that ignore Radar's
 // admission. Port changes on a replacement are observable, not just argv checks.
 type recreationPortRunner struct {
 	base                                           *recreationRunner
@@ -58,7 +58,7 @@ func (r *recreationPortRunner) Run(ctx context.Context, cwd, name string, args .
 		}
 		key := ""
 		for name, actual := range r.base.live {
-			if actual.ID == args[1] || actual.Name == args[1] {
+			if actual.Name == args[1] {
 				key = name
 				break
 			}
@@ -273,26 +273,32 @@ func TestRecreationPortsUseObservedLifetime(t *testing.T) {
 							t.Errorf("ports preceded usable identity/registration/context: %v", r.portSelectors)
 						}
 					} else {
-						if len(r.portSelectors) == 0 || r.portSelectors[0] != "new-sandbox-0" {
-							t.Errorf("first ports read must use observedID: %v", r.portSelectors)
+						if len(r.portSelectors) == 0 || r.portSelectors[0] != "sandbox-0" {
+							t.Errorf("first ports read must use the guarded name: %v", r.portSelectors)
 						}
 						for _, selector := range r.writeSelectors {
-							if selector != "new-sandbox-0" {
+							if selector != "sandbox-0" {
 								t.Errorf("port mutation used unobserved selector: %v", r.writeSelectors)
 							}
 						}
 					}
-					if r.wrongMutations != 0 {
-						t.Errorf("WRONG_REPLACEMENT_PORT_MUTATIONS=%d", r.wrongMutations)
+					// A replacement at dispatch can receive the name-addressed
+					// command, but observed drift must prevent replay or success.
+					wantRaceMutations := 0
+					if scenario == "reassigned at publish" || scenario == "unpublish reassigned" {
+						wantRaceMutations = 1
 					}
-					if actual, ok := r.base.live["sandbox-0"]; ok && actual.ID == "external-replacement" && scenario != "replacement after publish" && !reflect.DeepEqual(r.base.ports[actual.Name], externalPorts) {
-						t.Errorf("external replacement ports changed: %v", r.base.ports[actual.Name])
+					if r.wrongMutations != wantRaceMutations {
+						t.Errorf("dispatch-race mutations=%d, want %d", r.wrongMutations, wantRaceMutations)
+					}
+					if wantRaceMutations == 0 && scenario != "replacement after publish" && r.base.live["sandbox-0"].ID == "external-replacement" && !reflect.DeepEqual(r.base.ports["sandbox-0"], externalPorts) {
+						t.Errorf("external replacement ports changed: %v", r.base.ports["sandbox-0"])
 					}
 					if scenario == "replacement after publish" && len(r.stateSelectors) != 0 {
 						t.Errorf("state restore adopted a post-port replacement: %v", r.stateSelectors)
 					}
-					if valid && !reflect.DeepEqual(r.stateSelectors, []string{"new-sandbox-0"}) {
-						t.Errorf("state restore lost pinnedID: %v", r.stateSelectors)
+					if valid && !reflect.DeepEqual(r.stateSelectors, []string{"sandbox-0"}) {
+						t.Errorf("state restore lost guarded name: %v", r.stateSelectors)
 					}
 					removes, creates := 0, 0
 					for _, c := range r.base.calls {

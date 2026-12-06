@@ -27,17 +27,13 @@ type recreationRunner struct {
 	failReady     string
 	failPorts     string
 	secretFailure bool
-	namesOnly     bool
 	beforeRun     func([]string)
 }
 
 func (r *recreationRunner) LookPath(string) error { return nil }
 func (r *recreationRunner) Run(_ context.Context, cwd, executable string, args ...string) (string, error) {
 	if executable == "sbx" && len(args) > 0 && args[0] == "version" {
-		if r.namesOnly {
-			return `{"client":{"version":"v0.54.0"}}`, nil
-		}
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.55.0"}}`, nil
 	}
 	r.calls = append(r.calls, call{cwd: cwd, name: executable, args: append([]string(nil), args...)})
 	if executable != "sbx" {
@@ -71,8 +67,8 @@ func (r *recreationRunner) Run(_ context.Context, cwd, executable string, args .
 		if len(args) != 3 || args[1] != "--force" {
 			return "", fmt.Errorf("unexpected removal args: %v", args)
 		}
-		for name, runtime := range r.live {
-			if (r.namesOnly && name == args[2]) || (!r.namesOnly && runtime.ID == args[2]) {
+		for name := range r.live {
+			if name == args[2] {
 				delete(r.live, name)
 				delete(r.ports, name)
 				return "", nil
@@ -92,12 +88,6 @@ func (r *recreationRunner) Run(_ context.Context, cwd, executable string, args .
 		return "", nil
 	case "ports":
 		name := args[1]
-		for key, runtime := range r.live {
-			if !r.namesOnly && runtime.ID == name {
-				name = key
-				break
-			}
-		}
 		if _, found := r.live[name]; !found {
 			return "", errors.New("runtime not found")
 		}
@@ -122,12 +112,6 @@ func (r *recreationRunner) Run(_ context.Context, cwd, executable string, args .
 		if name == "--workdir" {
 			name = args[3]
 		}
-		for key, runtime := range r.live {
-			if !r.namesOnly && runtime.ID == name {
-				name = key
-				break
-			}
-		}
 		s, found := r.live[name]
 		if !found {
 			return "", errors.New("runtime not found")
@@ -140,12 +124,6 @@ func (r *recreationRunner) Run(_ context.Context, cwd, executable string, args .
 		return "", nil
 	case "stop":
 		name := args[1]
-		for key, runtime := range r.live {
-			if !r.namesOnly && runtime.ID == name {
-				name = key
-				break
-			}
-		}
 		s, found := r.live[name]
 		if !found {
 			return "", errors.New("runtime not found")

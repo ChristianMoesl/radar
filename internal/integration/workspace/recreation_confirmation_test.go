@@ -135,6 +135,17 @@ type confirmationCreateRunner struct {
 
 func (r *confirmationCreateRunner) LookPath(name string) error { return r.base.LookPath(name) }
 func (r *confirmationCreateRunner) Run(ctx context.Context, cwd, name string, args ...string) (string, error) {
+	// Only failed-create cleanup keeps the strict ID selector.
+	if args[0] == "rm" && args[2] == "failed-create-lifetime" {
+		for key, runtime := range r.base.live {
+			if runtime.ID == args[2] {
+				r.base.calls = append(r.base.calls, call{cwd: cwd, name: name, args: append([]string(nil), args...)})
+				delete(r.base.live, key)
+				delete(r.base.ports, key)
+				return "", nil
+			}
+		}
+	}
 	output, err := r.base.Run(ctx, cwd, name, args...)
 	if err == nil && args[0] == "create" {
 		r.creates++
@@ -184,7 +195,7 @@ func TestRecreationConfirmationDoesNotPinFailedCreateCleanupToOriginal(t *testin
 						removals = append(removals, c.args[2])
 					}
 				}
-				want := []string{"original-sandbox-0"}
+				want := []string{"sandbox-0"}
 				if failure != "none" {
 					want = append(want, "failed-create-lifetime")
 				}

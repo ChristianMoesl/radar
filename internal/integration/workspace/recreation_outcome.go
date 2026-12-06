@@ -40,14 +40,14 @@ func observeRecreatedSandboxRuntime(ctx context.Context, runner Runner, group wo
 // Successful commands are not replacement/state/mount/port outcome evidence.
 // These bounded observations are not an atomic reservation against external SBX
 // changes, health attestation or permission to retry any partially applied work.
-func observeSandboxRecreation(ctx context.Context, runner Runner, root string, group workspacegroup.Workspace, target integration.SandboxRecreateTarget, replacement, selector string) error {
+func observeSandboxRecreation(ctx context.Context, runner Runner, root string, group workspacegroup.Workspace, target integration.SandboxRecreateTarget, replacement string) error {
 	if _, err := activationRegistration(ctx, root, group.Path, group); err != nil {
 		return err
 	}
 	if _, err := observeRecreatedSandboxRuntime(ctx, runner, group, target, replacement, true); err != nil {
 		return err
 	}
-	bindings, err := listSandboxPortBindings(ctx, runner, selector)
+	bindings, err := listSandboxPortBindings(ctx, runner, target.SandboxName)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

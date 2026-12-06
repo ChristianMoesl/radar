@@ -99,7 +99,7 @@ func TestSandboxPostLoginReadinessRetriesOnceWithBackoff(t *testing.T) {
 			sys.SandboxFn = func(_ context.Context, args ...string) (string, error) {
 				switch args[0] {
 				case "version":
-					return `{"client":{"version":"v0.50.1"}}`, nil
+					return `{"client":{"version":"v0.54.0"}}`, nil
 				case "ls":
 					calls++
 					switch calls {
@@ -154,7 +154,7 @@ func TestSandboxPostLoginBackoffRespectsCancellation(t *testing.T) {
 	calls := 0
 	sys.SandboxFn = func(_ context.Context, args ...string) (string, error) {
 		if args[0] == "version" {
-			return `{"client":{"version":"v0.50.1"}}`, nil
+			return `{"client":{"version":"v0.54.0"}}`, nil
 		}
 		calls++
 		if calls == 1 {

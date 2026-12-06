@@ -187,7 +187,7 @@ func (r *recreationRemovalBoundaryRunner) Run(_ context.Context, _, name string,
 	}
 	switch args[0] {
 	case "version":
-		return `{"client":{"version":"v0.48.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	case "ls":
 		if r.removed {
 			switch r.scenario {
@@ -231,8 +231,8 @@ func TestRecreationRemovalUnverifiedOutcomeNeverStartsCreate(t *testing.T) {
 				t.Fatalf("uncertain removal crossed create/retry boundary err=%v creates=%d removes=%d calls=%v", err, r.creates, r.removes, r.calls)
 			}
 			for _, command := range r.calls {
-				if strings.HasPrefix(command, "sbx rm ") && command != "sbx rm --force original-lifetime" {
-					t.Error("removal addressed reusable name", r.calls)
+				if strings.HasPrefix(command, "sbx rm ") && command != "sbx rm --force registered-name" {
+					t.Error("removal did not address the guarded name", r.calls)
 				}
 			}
 			got, readErr := os.ReadFile(sentinel)

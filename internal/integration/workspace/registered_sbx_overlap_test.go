@@ -76,7 +76,7 @@ func (r *recoverySandboxRunner) Run(_ context.Context, _ string, name string, ar
 	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
 	if name == "sbx" {
 		if len(args) > 0 && args[0] == "version" {
-			return `{"client":{"version":"v0.50.0"}}`, nil
+			return `{"client":{"version":"v0.54.0"}}`, nil
 		}
 		if len(args) > 0 && (args[0] == "ls" || args[0] == "ports") {
 			return "[]", nil

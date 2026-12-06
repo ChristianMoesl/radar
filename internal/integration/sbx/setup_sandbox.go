@@ -123,7 +123,7 @@ func (w *setupWizard) prepareSandbox(ctx context.Context, cfg config.SBXConfig, 
 	}
 	version, err := w.sbxOutput(ctx, 15*time.Second, "version", "--json")
 	if err != nil || sbxclient.ValidateVersion(version) != nil {
-		return fmt.Errorf("SBX 0.48.0 or newer is required; check `sbx version`, update Docker Sandboxes, then retry")
+		return fmt.Errorf("SBX 0.54.0 or newer is required; check `sbx version`, update Docker Sandboxes, then retry")
 	}
 	w.ui.Print("✓ SBX version supported\nChecking SBX authentication and runtime access…\n")
 	output, err := w.sbxOutput(ctx, 15*time.Second, "ls", "--json")

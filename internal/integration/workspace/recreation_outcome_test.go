@@ -29,7 +29,7 @@ func (r *recreationOutcomeRunner) Run(ctx context.Context, cwd, name string, arg
 		}
 	}
 	out, err := r.base.Run(ctx, cwd, name, args...)
-	if err == nil && name == "sbx" && len(args) > 1 && ((args[0] == "stop" && args[1] == "new-sandbox-0") || (args[0] == "exec" && args[1] == "new-sandbox-0")) {
+	if err == nil && name == "sbx" && len(args) > 1 && args[1] == "sandbox-0" && (args[0] == "stop" || (args[0] == "exec" && len(args) == 3 && args[2] == "true")) {
 		r.restored = true
 		if r.afterRestore != nil {
 			r.afterRestore()
@@ -165,7 +165,7 @@ func TestSandboxRecreationRequiresObservedReplacement(t *testing.T) {
 										cancel()
 									}
 								}
-								if args[0] == "ports" && args[1] == "new-sandbox-0" && args[2] == "--json" {
+								if args[0] == "ports" && args[1] == "sandbox-0" && args[2] == "--json" {
 									portsObserved++
 									switch scenario {
 									case "invalid port exposure":
@@ -236,7 +236,7 @@ func TestSandboxRecreationRequiresObservedReplacement(t *testing.T) {
 								case "stop":
 									restores++
 								case "exec":
-									if c.args[1] == "new-sandbox-0" {
+									if len(c.args) == 3 && c.args[1] == "sandbox-0" && c.args[2] == "true" {
 										restores++
 									}
 								}

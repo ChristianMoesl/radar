@@ -70,7 +70,7 @@ func (r *inspectionProbeRunner) Run(ctx context.Context, cwd, name string, args 
 		}
 		return r.ports, r.portsErr
 	case name == "sbx" && args[0] == "version":
-		return `{"client":{"version":"v0.50.0"}}`, nil
+		return `{"client":{"version":"v0.54.0"}}`, nil
 	case name == "git" && args[0] == "-C":
 		if strings.HasSuffix(args[1], "member-1") {
 			return " M file\n", nil
