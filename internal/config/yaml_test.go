@@ -304,3 +304,22 @@ obsidian:
 		t.Fatal("nested config failed to round-trip")
 	}
 }
+
+func TestGeneratedDescriptionExampleCanBeEnabled(t *testing.T) {
+	data, err := marshalConfig(Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	off, _, err := decodeConfiguration(data, "generated")
+	if err != nil || off.GitHub.PRDescriptionJiraRef != "" {
+		t.Fatalf("default isn't off: %v", err)
+	}
+	data = bytes.Replace(data, []byte("  # pr_description_jira_ref:"), []byte("  pr_description_jira_ref:"), 1)
+	on, _, err := decodeConfiguration(data, "generated")
+	if err != nil || on.GitHub.PRDescriptionJiraRef != "refs: {key}" {
+		t.Fatalf("comment does not enable the documented format: %v", err)
+	}
+	if _, _, err := decodeConfiguration([]byte("github: {pr_description_jira_ref: 'refs: ABC-1'}"), "invalid"); err == nil {
+		t.Fatal("accepted a template without {key}")
+	}
+}

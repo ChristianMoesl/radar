@@ -60,6 +60,9 @@ linking_mark_prefixes:
   linking still work. Prefixes are uppercased, begin with a letter, and contain only
   letters/numbers. Radar matches complete `<PREFIX>-<NUMBER>` marks, not unrelated
   suffixes such as `Origin-096e274f`.
+- **`github.pr_description_jira_ref`**: optional whole-line template (for example,
+  `'refs: {key}'`) for a Jira reference in a GitHub PR description. Omitted or
+  empty disables description parsing. See the [GitHub linking rules](integrations/github.md#jira-links).
 
 Changing directories does not move existing notes or workspaces. Old
 `workspace_root` configs must be edited to use `workspace.root_dir`; there is no

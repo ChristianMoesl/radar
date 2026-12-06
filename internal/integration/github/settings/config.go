@@ -16,6 +16,8 @@ type Config struct {
 	Track            []TrackingScope           `yaml:"track"`
 	PullRequestRules []filters.PullRequestRule `yaml:"pull_request_rules"`
 	ActivityRules    []filters.ActivityRule    `yaml:"activity_rules"`
+
+	PRDescriptionJiraRef string `yaml:"pr_description_jira_ref,omitempty"`
 }
 
 type ReviewRequestsConfig struct {
@@ -60,11 +62,12 @@ func (cfg *Config) UnmarshalYAML(node *yaml.Node) error {
 		return fmt.Errorf("github: %w", err)
 	}
 	schema := map[string][]string{
-		"enabled":            nil,
-		"track":              {"repos", "authors"},
-		"review_requests":    {"include_merged_pull_requests", "merged_pull_request_max_age_days"},
-		"pull_request_rules": {"name", "repos", "authors", "action"},
-		"activity_rules":     {"name", "repos", "actors", "action"},
+		"enabled":                 nil,
+		"pr_description_jira_ref": nil,
+		"track":                   {"repos", "authors"},
+		"review_requests":         {"include_merged_pull_requests", "merged_pull_request_max_age_days"},
+		"pull_request_rules":      {"name", "repos", "authors", "action"},
+		"activity_rules":          {"name", "repos", "actors", "action"},
 	}
 	if err := checkKeys(node, "github", schema); err != nil {
 		return err
@@ -100,7 +103,7 @@ func checkKeys(node *yaml.Node, path string, schema map[string][]string) error {
 		}
 		fields, known := schema[key.Value]
 		if !known {
-			return fmt.Errorf("%s.%s (line %d) is not supported; GitHub settings use review_requests, track, pull_request_rules and activity_rules", path, key.Value, key.Line)
+			return fmt.Errorf("%s.%s (line %d) is not supported; GitHub settings use pr_description_jira_ref, review_requests, track, pull_request_rules and activity_rules", path, key.Value, key.Line)
 		}
 		if len(fields) > 0 {
 			childSchema := map[string][]string{}
@@ -116,6 +119,10 @@ func checkKeys(node *yaml.Node, path string, schema map[string][]string) error {
 }
 
 func Validate(cfg Config) error {
+	if format := cfg.PRDescriptionJiraRef; format != "" && (strings.TrimSpace(format) != format || strings.ContainsAny(format, "\r\n") || strings.Count(format, "{key}") != 1) {
+		return fmt.Errorf("github.pr_description_jira_ref must be a single line containing exactly one {key}, or empty to disable it")
+	}
+
 	if cfg.ReviewRequests.MergedPullRequestMaxAgeDays < 1 || cfg.ReviewRequests.MergedPullRequestMaxAgeDays > 36500 {
 		return fmt.Errorf("github.review_requests.merged_pull_request_max_age_days must be between 1 and 36500")
 	}

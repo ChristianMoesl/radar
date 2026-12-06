@@ -120,12 +120,23 @@ Missing active PRs become done only after a confirmed terminal state. Failed pag
 
 Radar links collected PRs to Jira without the GitHub for Atlassian app. It recognizes exact issue keys and URLs matching `linking_mark_prefixes`:
 
-- One distinct key in the PR's source branch owns the link. For example, `ABC-124-feature` links to `ABC-124`, even if the title, description, or commits mention `ABC-123`.
+- One distinct key in the PR's source branch takes precedence. For example, `ABC-124-feature` normally links to `ABC-124`, even if the PR title, description, or commits mention `ABC-123`.
 - A source branch with multiple distinct keys needs an explicit binding; Radar emits no automatic issue or branch join for that PR.
-- With no configured key in the source branch, Radar uses keys in the PR title, description, and the messages of commits belonging to that PR. Repeated keys are deduplicated. Multiple distinct references link all named issues; all contributing work must finish before the task is done.
-- With no reference, use the existing [authored-note bindings](obsidian.md#muted-preference-and-durable-source-bindings). Bind the exact Jira issue and PR as work items on the same note.
+- With no configured key in the source branch, Radar uses keys in the PR title, the messages of commits belonging to that PR, and an opted-in description reference. Repeated keys are deduplicated. Multiple distinct title or commit references can still link all named issues; all contributing work must finish before the task is done.
+- If a single-key branch join is blocked by conflicting authored notes, Radar can try an opted-in description reference for a standalone, unbound PR. It substitutes the exact Jira issue for the inferred ticket and repo/branch joins and checks the resulting group again before merging. Existing attachments and worktree ownership aren't moved. If the alternate can't be joined safely, the PR stays separate and its source row shows the related Jira key and that automatic linking was blocked.
+- With no usable reference, use the existing [authored-note bindings](obsidian.md#muting-and-durable-source-bindings).
 
-These rules apply to open, closed, and merged PRs. The target branch does not establish ownership. Jira issues referenced only by a new PR's description or commits become discoverable on the following refresh. PR discovery still follows personal work, `github.track`, and explicit bindings; an issue reference does not subscribe to every PR in GitHub.
+PR descriptions are **not parsed for Jira links by default**, including in existing configurations that omit the setting. To opt in, uncomment the generated example or set:
+
+```yaml
+linking_mark_prefixes: [ABC]
+github:
+  pr_description_jira_ref: 'refs: {key}'
+```
+
+This accepts a whole line such as `refs: ABC-123`. The format is literal except for the single `{key}` placeholder, which must match a key with a configured prefix. Free-text mentions and lines with extra text do not match. If matching lines name different keys, the description contributes no link. Set the format to an empty string or omit it to disable parsing. Disabling parsing does not split previously grouped tasks.
+
+These rules apply to open, closed, and merged PRs. The target branch does not establish ownership. Jira issues referenced only by a new PR's configured description line or commits become discoverable on the following refresh. PR discovery still follows personal work, `github.track`, and explicit bindings; an issue reference does not subscribe to every PR in GitHub.
 
 For branches without a key, Radar reads the PR's commit connection through `gh`, in pages of 100. It checks identity, unchanged head, counts, cursors, and every page. Enrichment uses at most four concurrent requests within a 15-second phase and the existing GraphQL budget. Inaccessible or truncated results report incomplete collection and retain the previous links; a partial commit list cannot replace a complete one. There are no Teamwork Graph requests or Rovo credit charges for linking.
 

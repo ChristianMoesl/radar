@@ -239,3 +239,54 @@ func TestHistoricalBranchesCannotChooseAnArbitraryAuthoredOwner(t *testing.T) {
 		t.Fatalf("historical bridge chose a note owner: %v", linkPartitions(got))
 	}
 }
+
+func TestFallbackKeepsPRSeparateWhenItsDestinationIsStillBlocked(t *testing.T) {
+	issueA := testJiraIssueRef("jira:issue:ABC-1", "primary")
+	issueB := testJiraIssueRef("jira:issue:ABC-2", "fallback")
+	a := authoredLinkRef("a", "mark:ABC-1", "independent-bridge")
+	b := authoredLinkRef("b", "mark:ABC-2", "independent-bridge")
+	pr := testGitHubPRRef("github:pr:acme/app:7", "acme/app", "ABC-1-work")
+	pr.FallbackLinkTarget = issueB.ID
+	tasks := []protocol.Task{makeTask("in_progress", "a", a), makeTask("in_progress", "b", b),
+		makeTask("in_progress", "pr", pr), makeTask("in_progress", "primary", issueA), makeTask("in_progress", "fallback", issueB)}
+	eachTaskOrder(tasks, func(input []protocol.Task) {
+		got := reconcileState(persistedState{}, input, time.Now())
+		if err := validateAuthoredLinks(got); err != nil {
+			t.Fatal(err)
+		}
+		for _, ref := range got.SourceRefs {
+			if ref.ID == pr.ID {
+				if ref.Snapshot.FallbackLinkApplied || !ref.Snapshot.FallbackLinkBlocked || !slices.Equal(ref.Snapshot.LinkingKeys, pr.LinkingKeys) {
+					t.Fatalf("unsafe alternate replaced the primary graph: %+v", ref)
+				}
+				return
+			}
+		}
+		t.Fatal("PR missing")
+	})
+}
+
+func TestFallbackDoesNotOverrideSuccessfulBranchOrExplicitBinding(t *testing.T) {
+	issueB := testJiraIssueRef("jira:issue:ABC-2", "fallback")
+	pr := testGitHubPRRef("github:pr:acme/app:7", "acme/app", "ABC-1-work")
+	pr.FallbackLinkTarget = issueB.ID
+	for _, bind := range []bool{false, true} {
+		a := authoredLinkRef("a", "mark:ABC-1")
+		b := authoredLinkRef("b", "mark:ABC-2")
+		if bind {
+			a.Bindings = []protocol.SourceBinding{pr.Binding()}
+			a.LinkingKeys = append(a.LinkingKeys, pr.Binding().LinkingKey())
+			b.LinkingKeys = append(b.LinkingKeys, "branch:acme/app:ABC-1-work")
+		}
+		tasks := []protocol.Task{makeTask("in_progress", "a", a), makeTask("in_progress", "b", b),
+			makeTask("in_progress", "pr", pr), makeTask("in_progress", "fallback", issueB)}
+		got := reconcileState(persistedState{}, tasks, time.Now())
+		for _, partition := range linkPartitions(got) {
+			if strings.Contains(partition, pr.ID) {
+				if strings.Contains(partition, b.ID) || !bind && !strings.Contains(partition, a.ID) {
+					t.Fatalf("fallback overrode successful branch or explicit binding: %v", linkPartitions(got))
+				}
+			}
+		}
+	}
+}

@@ -112,7 +112,7 @@ func (Source) Collect(ctx context.Context, req integration.CollectRequest) integ
 	observed = appendMissingPullRequests(observed, mergedItems)
 	observed = appendMissingPullRequests(observed, trackedItems)
 
-	linkingErr := collectLinkingMarks(ctx, observed, req.Previous, req.LinkingMarks, req.Logger)
+	linkingErr := collectLinkingMarks(ctx, observed, req.Previous, req.LinkingMarks, githubConfig.PRDescriptionJiraRef, req.Logger)
 	if linkingErr != nil {
 		req.Logger.Warn("github issue linking incomplete", "error", linkingErr)
 		if result.SourceStatus == nil {
@@ -136,6 +136,7 @@ func (Source) Collect(ctx context.Context, req integration.CollectRequest) integ
 		}
 		for i, observation := range result.Observations {
 			if ref, ok := previous[observation.Ref.ID]; ok {
+				ref = cachedPullRequestLinks(ref, req.LinkingMarks, githubConfig.PRDescriptionJiraRef)
 				result.Observations[i] = integration.Observation{Ref: ref, Signal: integration.WorkSignal(ref.Signal), Reason: ref.Status}
 			}
 		}
@@ -148,6 +149,7 @@ func (Source) Collect(ctx context.Context, req integration.CollectRequest) integ
 		for _, task := range req.Previous {
 			for _, ref := range task.SourceRefs {
 				if ref.Source == "github" && !seen[ref.ID] {
+					ref = cachedPullRequestLinks(ref, req.LinkingMarks, githubConfig.PRDescriptionJiraRef)
 					result.Observations = append(result.Observations, integration.Observation{Ref: ref, Signal: integration.WorkSignal(ref.Signal), Reason: ref.Status})
 					seen[ref.ID] = true
 				}
@@ -177,7 +179,7 @@ func (Source) Reconcile(ctx context.Context, req integration.ReconcileRequest) [
 		return nil
 	}
 	tasks := ResolveDonePullRequests(ctx, req.Previous, req.Active, req.Result.Complete, cfg.GitHub.ReviewRequests, req.Logger)
-	if err := collectLinkingMarks(ctx, tasks, req.Previous, req.LinkingMarks, req.Logger); err != nil {
+	if err := collectLinkingMarks(ctx, tasks, req.Previous, req.LinkingMarks, cfg.GitHub.PRDescriptionJiraRef, req.Logger); err != nil {
 		req.Logger.Warn("github reconciled PR links retained after incomplete lookup", "error", err)
 	}
 	return observationsFromTasks(tasks)

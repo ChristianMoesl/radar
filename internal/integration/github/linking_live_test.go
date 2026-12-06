@@ -26,11 +26,13 @@ func TestLivePullRequestReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fixtures []struct {
-		Repository string   `json:"repository"`
-		Number     int      `json:"number"`
-		Prefixes   []string `json:"prefixes"`
-		State      string   `json:"state"`
-		Keys       []string `json:"keys"`
+		Repository        string   `json:"repository"`
+		Number            int      `json:"number"`
+		Prefixes          []string `json:"prefixes"`
+		State             string   `json:"state"`
+		Keys              []string `json:"keys"`
+		DescriptionFormat string   `json:"description_format"`
+		FallbackTarget    string   `json:"fallback_target"`
 	}
 	if err := json.Unmarshal(data, &fixtures); err != nil {
 		t.Fatal(err)
@@ -55,7 +57,7 @@ func TestLivePullRequestReferences(t *testing.T) {
 				t.Fatal(err)
 			}
 			tasks := []protocol.Task{task}
-			if err := collectLinkingMarks(ctx, tasks, nil, linking.NewMarkMatcher(fixture.Prefixes), testLogger()); err != nil {
+			if err := collectLinkingMarks(ctx, tasks, nil, linking.NewMarkMatcher(fixture.Prefixes), fixture.DescriptionFormat, testLogger()); err != nil {
 				t.Fatal(err)
 			}
 			var got []string
@@ -63,6 +65,9 @@ func TestLivePullRequestReferences(t *testing.T) {
 				if linking.IsMarkKey(key) {
 					got = append(got, key)
 				}
+			}
+			if fallback := tasks[0].SourceRefs[0].FallbackLinkTarget; fallback != fixture.FallbackTarget {
+				t.Fatalf("fallback candidate = %q, want %q", fallback, fixture.FallbackTarget)
 			}
 			slices.Sort(got)
 			slices.Sort(fixture.Keys)

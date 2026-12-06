@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"radar/internal/config"
 	"radar/internal/integration"
 	"radar/internal/integration/contracttest"
 	"radar/internal/linking"
@@ -226,7 +227,7 @@ func TestDiscoverIssueMentionsUsesSourceTitlesAndStableOrder(t *testing.T) {
 			{Source: "github", Kind: "pull_request", Title: "Also XYZ-3"},
 		},
 	}}
-	mentions := discoverIssueMentions(tasks, linking.NewMarkMatcher([]string{"XYZ"}))
+	mentions := discoverIssueMentions(tasks, linking.NewMarkMatcher([]string{"XYZ"}), false)
 	keys := make([]string, 0, len(mentions))
 	for _, mention := range mentions {
 		keys = append(keys, mention.Key)
@@ -243,8 +244,8 @@ func TestDiscoverIssueMentionsRespectsProviderOwnedReferences(t *testing.T) {
 			Metadata: map[string]string{"body": "ABC-1", "commit_marks": "ABC-1"}},
 		{Source: "jira", Kind: "issue", Role: protocol.SourceRefRoleAuthoritative, Title: "ABC-99", LinkingKeys: []string{"mark:ABC-99"}},
 	}}
-	mentions := discoverIssueMentions([]protocol.Task{task}, linking.NewMarkMatcher([]string{"ABC"}))
-	if !reflect.DeepEqual(mentions, []issueMention{{Key: "ABC-2", TaskID: 12, Order: 0}}) {
+	mentions := discoverIssueMentions([]protocol.Task{task}, linking.NewMarkMatcher([]string{"ABC"}), false)
+	if !reflect.DeepEqual(mentions, []issueMention{{Key: "ABC-2", TaskID: 12, Order: 0, DiscoveryOnly: true}}) {
 		t.Fatalf("provider's branch ownership was undone by display text: %+v", mentions)
 	}
 	// A body/commit-only mark is already part of the provider's facts. Jira can
@@ -252,7 +253,7 @@ func TestDiscoverIssueMentionsRespectsProviderOwnedReferences(t *testing.T) {
 	task.SourceRefs = task.SourceRefs[:1]
 	task.SourceRefs[0].Title = "No issue in the title"
 	task.SourceRefs[0].LinkingKeys = []string{"mark:ABC-3"}
-	mentions = discoverIssueMentions([]protocol.Task{task}, linking.NewMarkMatcher([]string{"ABC"}))
+	mentions = discoverIssueMentions([]protocol.Task{task}, linking.NewMarkMatcher([]string{"ABC"}), false)
 	if len(mentions) != 1 || mentions[0].Key != "ABC-3" {
 		t.Fatalf("lost body/commit discovery: %+v", mentions)
 	}
@@ -326,4 +327,24 @@ func contains(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestDiscoverFallbackWithoutSelectingThePRTask(t *testing.T) {
+	previous := []protocol.Task{{ID: 8, SourceRefs: []protocol.SourceRef{{
+		Source: "github", Role: protocol.SourceRefRoleAuthoritative,
+		Branch: "ABC-1-work", LinkingKeys: []string{"mark:ABC-1"}, FallbackLinkTarget: "jira:issue:ABC-2",
+	}}}}
+	marks := linking.NewMarkMatcher([]string{"ABC"})
+	want := []issueMention{{Key: "ABC-1", TaskID: 8, DiscoveryOnly: true}, {Key: "ABC-2", Order: 1}}
+	if got := discoverIssueMentions(previous, marks, true); !reflect.DeepEqual(got, want) {
+		t.Fatalf("fallback must be discoverable without targeting the PR task: %+v", got)
+	}
+	if got := discoverIssueMentions(previous, marks, false); !reflect.DeepEqual(got, []issueMention{{Key: "ABC-1", TaskID: 8, DiscoveryOnly: true}}) {
+		t.Fatalf("disabled config still discovers an old fallback: %+v", got)
+	} else {
+		observation := authoritativeObservation(config.Default().Jira, Config{}, jiraIssueWithType("ABC-1", "Task", "Open"), got[0], marks)
+		if observation.TargetTaskID != 0 {
+			t.Fatal("cached GitHub mark selected a Jira owner before qualification")
+		}
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -112,7 +113,36 @@ func fetchCommitMarks(ctx context.Context, ref protocol.SourceRef, marks linking
 
 // A single branch mark owns a PR, including stacked PRs mentioning their base
 // issue elsewhere. Ambiguous branches require an explicit authored binding.
-func applyLinkingMarks(tasks []protocol.Task, marks linking.MarkMatcher) {
+// descriptionJiraKey matches literal text around a single key. Quoted prose,
+// URLs and other mentions are not whole-line references.
+func descriptionJiraKey(body, format string, marks linking.MarkMatcher) string {
+	before, after, configured := strings.Cut(format, "{key}")
+	if !configured || !marks.Enabled() {
+		return ""
+	}
+	key := ""
+	for line := range strings.SplitSeq(body, "\n") {
+		line, ok := strings.CutPrefix(strings.TrimSuffix(line, "\r"), before)
+		if !ok {
+			continue
+		}
+		value, ok := strings.CutSuffix(line, after)
+		if !ok {
+			continue
+		}
+		match := marks.FirstValue(value)
+		if match == "" || !strings.EqualFold(value, match) {
+			continue
+		}
+		if key != "" && key != match {
+			return ""
+		}
+		key = match
+	}
+	return key
+}
+
+func applyLinkingMarks(tasks []protocol.Task, marks linking.MarkMatcher, descriptionFormat string) {
 	for i := range tasks {
 		for j := range tasks[i].SourceRefs {
 			ref := &tasks[i].SourceRefs[j]
@@ -121,17 +151,30 @@ func applyLinkingMarks(tasks []protocol.Task, marks linking.MarkMatcher) {
 			}
 			var keys []string
 			branchMarks := marks.Keys(ref.Branch)
+			wasFallback := ref.FallbackLinkApplied
+			ref.FallbackLinkTarget = ""
+			ref.FallbackLinkApplied = false
+			ref.FallbackLinkBlocked = false
+			descriptionKey := descriptionJiraKey(ref.Metadata["body"], descriptionFormat, marks)
 			for _, key := range ref.LinkingKeys {
-				if linking.IsMarkKey(key) || (len(branchMarks) > 1 && strings.HasPrefix(key, "branch:")) {
+				if linking.IsMarkKey(key) || len(branchMarks) > 1 && strings.HasPrefix(key, "branch:") || wasFallback && key != ref.ID {
 					continue
 				}
 				keys = append(keys, key)
 			}
+			// A cached applied fallback has no inferred branch join in its
+			// saved keys. Derive the original group again from the PR facts.
+			if wasFallback && len(branchMarks) <= 1 {
+				keys = append(keys, linking.BranchKey(githubRepoKey(ref.Repo), githubBranchKey(ref.Branch)))
+			}
 			switch len(branchMarks) {
 			case 0:
-				keys = append(keys, marks.Keys(ref.Title, ref.Metadata["body"], ref.Metadata["commit_marks"])...)
+				keys = append(keys, marks.Keys(ref.Title, descriptionKey, ref.Metadata["commit_marks"])...)
 			case 1:
 				keys = append(keys, branchMarks...)
+				if descriptionKey != "" && linking.MarkKey(descriptionKey) != branchMarks[0] {
+					ref.FallbackLinkTarget = "jira:issue:" + descriptionKey
+				}
 			}
 			ref.LinkingKeys = linking.Keys(keys...)
 		}
@@ -140,8 +183,8 @@ func applyLinkingMarks(tasks []protocol.Task, marks linking.MarkMatcher) {
 
 // Commit enrichment has a bounded wall time and concurrency. Failed requests
 // retain the last complete mark set; partial commit pages never replace it.
-func collectLinkingMarks(ctx context.Context, tasks, previous []protocol.Task, marks linking.MarkMatcher, logger *slog.Logger) error {
-	applyLinkingMarks(tasks, marks)
+func collectLinkingMarks(ctx context.Context, tasks, previous []protocol.Task, marks linking.MarkMatcher, descriptionFormat string, logger *slog.Logger) error {
+	applyLinkingMarks(tasks, marks, descriptionFormat)
 	if !marks.Enabled() {
 		return nil
 	}
@@ -181,20 +224,7 @@ func collectLinkingMarks(ctx context.Context, tasks, previous []protocol.Task, m
 				failures++
 				failed[ref] = true
 				mu.Unlock()
-				// Keep no partial references from this attempt, including new title
-				// or body keys. Identity and other current PR facts remain usable.
-				var keys []string
-				for _, key := range ref.LinkingKeys {
-					if !linking.IsMarkKey(key) {
-						keys = append(keys, key)
-					}
-				}
-				for _, key := range prior[ref.ID].LinkingKeys {
-					if value, ok := linking.MarkValue(key); ok && marks.FirstValue(value) == value {
-						keys = append(keys, key)
-					}
-				}
-				ref.LinkingKeys = linking.Keys(keys...)
+				retainCompleteLinkingMarks(ref, prior[ref.ID], marks, descriptionFormat)
 			}
 		}()
 	}
@@ -215,7 +245,7 @@ func collectLinkingMarks(ctx context.Context, tasks, previous []protocol.Task, m
 				continue
 			}
 			one := []protocol.Task{{SourceRefs: []protocol.SourceRef{*ref}}}
-			applyLinkingMarks(one, marks)
+			applyLinkingMarks(one, marks, descriptionFormat)
 			*ref = one[0].SourceRefs[0]
 		}
 	}
@@ -223,4 +253,51 @@ func collectLinkingMarks(ctx context.Context, tasks, previous []protocol.Task, m
 		return fmt.Errorf("%d PR commit lookups failed", failures)
 	}
 	return nil
+}
+
+// Cached refs preserve qualified prior evidence but must apply current parsing
+// policy. A failed provider read must not create a new alternate from stale text.
+func cachedPullRequestLinks(prior protocol.SourceRef, marks linking.MarkMatcher, format string) protocol.SourceRef {
+	tasks := []protocol.Task{{SourceRefs: []protocol.SourceRef{prior}}}
+	applyLinkingMarks(tasks, marks, format)
+	ref := tasks[0].SourceRefs[0]
+	if len(marks.Values(ref.Branch)) == 0 {
+		retainCompleteLinkingMarks(&ref, prior, marks, format)
+	}
+	if !prior.FallbackLinkApplied {
+		ref.FallbackLinkTarget = ""
+	}
+	return ref
+}
+
+// Keep the last complete title/commit evidence on partial reads, but never
+// replay a body-derived mark that the current configuration wouldn't allow.
+func retainCompleteLinkingMarks(ref *protocol.SourceRef, prior protocol.SourceRef, marks linking.MarkMatcher, format string) {
+	var keys []string
+	for _, key := range ref.LinkingKeys {
+		if !linking.IsMarkKey(key) {
+			keys = append(keys, key)
+		}
+	}
+	title, ok := prior.Metadata["linking_title"]
+	if !ok {
+		title = prior.Title
+	}
+	commits := prior.Metadata["commit_marks"]
+	description := descriptionJiraKey(prior.Metadata["body"], format, marks)
+	allowed := marks.Keys(title, commits, description)
+	for _, key := range prior.LinkingKeys {
+		if slices.Contains(allowed, key) {
+			keys = append(keys, key)
+		}
+	}
+	ref.LinkingKeys = linking.Keys(keys...)
+	if !slices.ContainsFunc(keys, linking.IsMarkKey) {
+		return
+	}
+	ref.Metadata = cloneMetadata(ref.Metadata)
+	if ref.Metadata == nil {
+		ref.Metadata = map[string]string{}
+	}
+	ref.Metadata["linking_title"], ref.Metadata["commit_marks"] = title, commits
 }

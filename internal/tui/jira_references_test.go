@@ -39,3 +39,14 @@ func TestTaskInspectionShowsJiraReferenceRoleStatusAndMetadata(t *testing.T) {
 		t.Fatalf("task detail includes redundant Jira reference label: %s", got)
 	}
 }
+
+func TestBlockedPRSourceShowsRelatedJiraKey(t *testing.T) {
+	ref := protocol.SourceRef{ID: "github:pr:acme/app:7", FallbackLinkTarget: "jira:issue:ABC-1", FallbackLinkBlocked: true}
+	if line := taskSourceRefLine(ref, 120); !strings.Contains(line, "related Jira: ABC-1 (automatic link blocked)") {
+		t.Fatalf("blocked PR source line does not explain the related ticket: %s", line)
+	}
+	ref.FallbackLinkBlocked = false
+	if line := taskSourceRefLine(ref, 120); strings.Contains(line, "automatic link blocked") {
+		t.Fatalf("unblocked PR source line shows a conflict: %s", line)
+	}
+}

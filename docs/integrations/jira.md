@@ -15,7 +15,7 @@ collection and `true` reports missing prerequisites as an error.
 
 ### What appears in Radar
 
-Radar collects assigned Jira Cloud issues and issues referenced by other collected work. For example, a GitHub PR can supply an exact configured key such as `ABC-123` through its branch, title, description, or commits. Jira uses the GitHub provider's resolved keys, so a conflicting display title cannot override branch ownership. New references to unassigned issues are fetched on the following refresh.
+Radar collects assigned Jira Cloud issues and issues referenced by other collected work. For example, a GitHub PR can supply an exact configured key such as `ABC-123` through its branch, title, commits, or an opt-in whole-line description reference. Jira uses the GitHub provider's resolved keys and can discover an alternate issue without attaching it to the PR's task. A conflicting display title cannot override branch ownership. New references to unassigned issues are fetched on the following refresh.
 
 Radar links Jira issues and GitHub PRs itself. **GitHub for Atlassian is not required.** See [GitHub linking rules](github.md#jira-links) for branch priority and manual bindings. A link stored only in Jira's Development panel must be recreated with a reference or an explicit Radar binding. Radar does not read Jira descriptions or comments to infer PR links.
 

@@ -25,17 +25,17 @@ func TestPullRequestReferenceOwnership(t *testing.T) {
 		branch string
 		want   []string
 	}{
-		{"feature", []string{"mark:ABC-1", "mark:ABC-2", "mark:ABC-3"}},
+		{"feature", []string{"mark:ABC-1", "mark:ABC-3"}},
 		{"abc-4-feature", []string{"mark:ABC-4"}},
 		{"ABC-4-ABC-4", []string{"mark:ABC-4"}},
 		{"ABC-4-ABC-5", nil},
 		{"ABC-40-work", []string{"mark:ABC-40"}},
-		{"XYZ-4-work", []string{"mark:ABC-1", "mark:ABC-2", "mark:ABC-3"}},
+		{"XYZ-4-work", []string{"mark:ABC-1", "mark:ABC-3"}},
 	} {
 		t.Run(test.branch, func(t *testing.T) {
 			tasks := []protocol.Task{referenceTask(test.branch)}
 			tasks[0].SourceRefs[0].LinkingKeys = append(tasks[0].SourceRefs[0].LinkingKeys, "mark:ABC-99")
-			applyLinkingMarks(tasks, linking.NewMarkMatcher([]string{"ABC"}))
+			applyLinkingMarks(tasks, linking.NewMarkMatcher([]string{"ABC"}), "")
 			ref := tasks[0].SourceRefs[0]
 			var got []string
 			for _, key := range ref.LinkingKeys {
@@ -93,11 +93,11 @@ esac
 func TestCommitReferencesUseEveryPageAndDeduplicate(t *testing.T) {
 	fakeCommitPages(t, commitPage(3, true, "next", "Fix ABC-3", "ABC-3 again"), commitPage(3, false, "", "Also https://jira.example.test/browse/ABC-4"))
 	tasks := []protocol.Task{referenceTask("feature")}
-	if err := collectLinkingMarks(context.Background(), tasks, nil, linking.NewMarkMatcher([]string{"ABC"}), testLogger()); err != nil {
+	if err := collectLinkingMarks(context.Background(), tasks, nil, linking.NewMarkMatcher([]string{"ABC"}), "", testLogger()); err != nil {
 		t.Fatal(err)
 	}
 	ref := tasks[0].SourceRefs[0]
-	for _, key := range []string{"mark:ABC-1", "mark:ABC-2", "mark:ABC-3", "mark:ABC-4"} {
+	for _, key := range []string{"mark:ABC-1", "mark:ABC-3", "mark:ABC-4"} {
 		if !slices.Contains(ref.LinkingKeys, key) {
 			t.Fatalf("missing %s in %v", key, ref.LinkingKeys)
 		}
@@ -140,13 +140,14 @@ func TestIncompleteCommitReferencesRetainPreviousLinks(t *testing.T) {
 			}
 			fakeCommitPages(t, first, second)
 			tasks, previous := []protocol.Task{referenceTask("feature")}, []protocol.Task{referenceTask("feature")}
-			previous[0].SourceRefs[0].LinkingKeys = append(previous[0].SourceRefs[0].LinkingKeys, "mark:ABC-9")
-			err := collectLinkingMarks(context.Background(), tasks, previous, linking.NewMarkMatcher([]string{"ABC"}), testLogger())
+			previous[0].SourceRefs[0].Metadata["commit_marks"] = "ABC-9"
+			previous[0].SourceRefs[0].LinkingKeys = append(previous[0].SourceRefs[0].LinkingKeys, "mark:ABC-9", "mark:ABC-2")
+			err := collectLinkingMarks(context.Background(), tasks, previous, linking.NewMarkMatcher([]string{"ABC"}), "", testLogger())
 			if err == nil {
 				t.Fatal("accepted incomplete commit facts")
 			}
 			keys := tasks[0].SourceRefs[0].LinkingKeys
-			if !slices.Contains(keys, "mark:ABC-9") || slices.Contains(keys, "mark:ABC-1") || slices.Contains(keys, "mark:ABC-3") {
+			if !slices.Contains(keys, "mark:ABC-9") || slices.Contains(keys, "mark:ABC-2") || slices.Contains(keys, "mark:ABC-1") || slices.Contains(keys, "mark:ABC-3") {
 				t.Fatalf("partial references replaced previous links: %v", keys)
 			}
 		})
@@ -156,11 +157,11 @@ func TestIncompleteCommitReferencesRetainPreviousLinks(t *testing.T) {
 func TestBranchOwnedAndDisabledReferencesNeedNoCommitRequests(t *testing.T) {
 	installFakeGH(t, "#!/bin/sh\nexit 1\n")
 	for _, branch := range []string{"ABC-4-work", "ABC-4-ABC-5"} {
-		if err := collectLinkingMarks(context.Background(), []protocol.Task{referenceTask(branch)}, nil, linking.NewMarkMatcher([]string{"ABC"}), testLogger()); err != nil {
+		if err := collectLinkingMarks(context.Background(), []protocol.Task{referenceTask(branch)}, nil, linking.NewMarkMatcher([]string{"ABC"}), "", testLogger()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := collectLinkingMarks(context.Background(), []protocol.Task{referenceTask("feature")}, nil, linking.MarkMatcher{}, testLogger()); err != nil {
+	if err := collectLinkingMarks(context.Background(), []protocol.Task{referenceTask("feature")}, nil, linking.MarkMatcher{}, "", testLogger()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -190,6 +191,7 @@ JSON
 esac
 `)
 	previous := referenceTask("feature")
+	previous.SourceRefs[0].Metadata["commit_marks"] = "ABC-9"
 	previous.SourceRefs[0].LinkingKeys = []string{previous.SourceRefs[0].ID, "mark:ABC-9"}
 	result := NewSource().Collect(context.Background(), integration.CollectRequest{
 		Previous: []protocol.Task{previous}, LinkingMarks: linking.NewMarkMatcher([]string{"ABC"}), Logger: testLogger(),
@@ -198,7 +200,53 @@ esac
 		t.Fatalf("link failure was not reported: %+v", result)
 	}
 	keys := result.Observations[0].Ref.LinkingKeys
-	if !slices.Contains(keys, "mark:ABC-9") || slices.Contains(keys, "mark:ABC-1") {
+	if !slices.Contains(keys, "mark:ABC-9") || slices.Contains(keys, "mark:ABC-2") || slices.Contains(keys, "mark:ABC-1") {
 		t.Fatalf("failed refresh replaced prior links: %v", keys)
+	}
+}
+
+func TestConfiguredDescriptionReference(t *testing.T) {
+	marks := linking.NewMarkMatcher([]string{"ABC"})
+	const format = "refs: {key}"
+	for _, test := range []struct{ body, want string }{
+		{"mentions ABC-42 and ABC-43 in prose\nrefs: abc-9\r\nrefs: ABC-9", "ABC-9"},
+		{"see refs: ABC-9", ""},
+		{"refs: ABC-9 because it is related", ""},
+		{"refs: OTHER-9", ""},
+		{"refs: ABC-9\nrefs: ABC-10", ""},
+	} {
+		if got := descriptionJiraKey(test.body, format, marks); got != test.want {
+			t.Fatalf("descriptionJiraKey(%q) = %q, want %q", test.body, got, test.want)
+		}
+	}
+	for _, branch := range []string{"feature", "ABC-4-feature", "ABC-4-ABC-5"} {
+		for _, pattern := range []string{"", format} {
+			tasks := []protocol.Task{referenceTask(branch)}
+			tasks[0].SourceRefs[0].Metadata["body"] = "Not an association ABC-11\nrefs: ABC-9"
+			applyLinkingMarks(tasks, marks, pattern)
+			ref := tasks[0].SourceRefs[0]
+			wantMark := branch == "feature" && pattern != ""
+			wantFallback := branch == "ABC-4-feature" && pattern != ""
+			if slices.Contains(ref.LinkingKeys, "mark:ABC-9") != wantMark ||
+				(ref.FallbackLinkTarget == "jira:issue:ABC-9") != wantFallback || slices.Contains(ref.LinkingKeys, "mark:ABC-11") {
+				t.Fatalf("%q / %q: %+v", branch, pattern, ref)
+			}
+		}
+	}
+}
+
+func TestCachedPullRequestLinksRespectCurrentDescriptionPolicy(t *testing.T) {
+	marks := linking.NewMarkMatcher([]string{"ABC"})
+	cached := referenceTask("feature").SourceRefs[0]
+	cached.Metadata["body"] = "refs: ABC-2"
+	cached.LinkingKeys = append(cached.LinkingKeys, "mark:ABC-1", "mark:ABC-2", "mark:ABC-3")
+	off := cachedPullRequestLinks(cached, marks, "")
+	if slices.Contains(off.LinkingKeys, "mark:ABC-2") || !slices.Contains(off.LinkingKeys, "mark:ABC-3") {
+		t.Fatalf("cached result retained a disabled body mark or dropped commit evidence: %+v", off)
+	}
+	cached = referenceTask("feat-ABC-1").SourceRefs[0]
+	cached.Metadata["body"] = "refs: ABC-2"
+	if got := cachedPullRequestLinks(cached, marks, "refs: {key}"); got.FallbackLinkTarget != "" {
+		t.Fatalf("cached result created new alternate without complete PR observation: %+v", got)
 	}
 }

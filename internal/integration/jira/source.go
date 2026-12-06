@@ -19,9 +19,10 @@ const maxDiscoveredIssues = 50
 type Source struct{}
 
 type issueMention struct {
-	Key    string
-	TaskID int
-	Order  int
+	Key           string
+	TaskID        int
+	Order         int
+	DiscoveryOnly bool
 }
 
 func NewSource() Source {
@@ -77,7 +78,7 @@ func (source Source) Collect(ctx context.Context, req integration.CollectRequest
 	status := protocol.SourceStatus{Name: "jira", Status: "ok"}
 	complete := true
 	details := make([]string, 0, 3)
-	mentions := discoverIssueMentions(req.Previous, req.LinkingMarks)
+	mentions := discoverIssueMentions(req.Previous, req.LinkingMarks, userConfig.GitHub.PRDescriptionJiraRef != "")
 	mentionsByKey, keyOrder := groupMentions(mentions)
 	batchKeys := append([]string(nil), keyOrder...)
 	truncated := 0
@@ -181,7 +182,9 @@ func (source Source) Collect(ctx context.Context, req integration.CollectRequest
 			continue
 		}
 		for _, mention := range keyMentions {
-			observations = append(observations, informationalObservation(jiraConfig, value, mention))
+			if mention.TaskID != 0 {
+				observations = append(observations, informationalObservation(jiraConfig, value, mention))
+			}
 		}
 	}
 
@@ -200,20 +203,35 @@ func (source Source) Collect(ctx context.Context, req integration.CollectRequest
 	return integration.CollectResult{Observations: observations, Complete: complete, SourceStatus: &status}
 }
 
-func discoverIssueMentions(tasks []protocol.Task, marks linking.MarkMatcher) []issueMention {
+func discoverIssueMentions(tasks []protocol.Task, marks linking.MarkMatcher, discoverFallbacks bool) []issueMention {
 	ordered := append([]protocol.Task(nil), tasks...)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].ID < ordered[j].ID })
 	mentions := make([]issueMention, 0)
 	order := 0
 	for _, task := range ordered {
 		mentionIndexes := map[string]int{}
-		for _, title := range referenceFacts(task) {
-			for _, key := range marks.Values(title) {
+		for _, fact := range referenceFacts(task) {
+			for _, key := range marks.Values(fact.value) {
 				if _, seen := mentionIndexes[key]; seen {
 					continue
 				}
 				mentionIndexes[key] = len(mentions)
-				mentions = append(mentions, issueMention{Key: key, TaskID: task.ID, Order: order})
+				mentions = append(mentions, issueMention{Key: key, TaskID: task.ID, Order: order, DiscoveryOnly: fact.discoveryOnly})
+				order++
+			}
+		}
+		if discoverFallbacks {
+			for _, ref := range task.SourceRefs {
+				key, ok := strings.CutPrefix(ref.FallbackLinkTarget, "jira:issue:")
+				if !ok || key == "" || marks.FirstValue(key) != key {
+					continue
+				}
+				if _, seen := mentionIndexes[key]; seen {
+					continue
+				}
+				// The fallback is a lookup only, not an attachment to the PR.
+				mentionIndexes[key] = len(mentions)
+				mentions = append(mentions, issueMention{Key: key, Order: order})
 				order++
 			}
 		}
@@ -221,10 +239,15 @@ func discoverIssueMentions(tasks []protocol.Task, marks linking.MarkMatcher) []i
 	return mentions
 }
 
+type referenceFact struct {
+	value         string
+	discoveryOnly bool
+}
+
 // Authoritative providers own their linking policy. Reading their display titles
 // again would undo branch ownership (for example, a stacked PR naming another issue).
-func referenceFacts(task protocol.Task) []string {
-	var facts []string
+func referenceFacts(task protocol.Task) []referenceFact {
+	var facts []referenceFact
 	hasAuthoritative := false
 	jiraTitle := false
 	for _, ref := range task.SourceRefs {
@@ -232,19 +255,22 @@ func referenceFacts(task protocol.Task) []string {
 		jiraTitle = jiraTitle || (ref.Source == "jira" && ref.Title == task.Title)
 	}
 	if !hasAuthoritative && !jiraTitle {
-		facts = append(facts, task.Title)
+		facts = append(facts, referenceFact{value: task.Title})
 	}
 	for _, ref := range task.SourceRefs {
 		if ref.Source == "jira" {
 			continue
 		}
 		if ref.Role != protocol.SourceRefRoleAuthoritative {
-			facts = append(facts, ref.Title)
+			facts = append(facts, referenceFact{value: ref.Title})
 			continue
 		}
 		for _, key := range ref.LinkingKeys {
 			if value, ok := linking.MarkValue(key); ok {
-				facts = append(facts, value)
+				// GitHub marks are graph candidates, not an instruction to
+				// attach a new Jira ref to the PR's previous record. For
+				// example, a mark from the prior refresh may have expired.
+				facts = append(facts, referenceFact{value: value, discoveryOnly: ref.Source == "github"})
 			}
 		}
 	}
@@ -267,6 +293,11 @@ func firstMention(mentions []issueMention) issueMention {
 	if len(mentions) == 0 {
 		return issueMention{}
 	}
+	for _, mention := range mentions {
+		if mention.TaskID != 0 && !mention.DiscoveryOnly {
+			return mention
+		}
+	}
 	return mentions[0]
 }
 
@@ -282,7 +313,11 @@ func authoritativeObservation(cfg config.JiraConfig, jiraConfig Config, value is
 		signal = integration.SignalDone
 	}
 	ref.Signal = string(signal)
-	return integration.Observation{Ref: ref, TargetTaskID: mention.TaskID, Signal: signal, Reason: ref.Status}
+	target := mention.TaskID
+	if mention.DiscoveryOnly {
+		target = 0
+	}
+	return integration.Observation{Ref: ref, TargetTaskID: target, Signal: signal, Reason: ref.Status}
 }
 
 func informationalObservation(jiraConfig Config, value issue, mention issueMention) integration.Observation {

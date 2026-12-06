@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,7 +14,10 @@ import (
 	"testing"
 
 	"radar/internal/app"
+	"radar/internal/integration"
 	"radar/internal/integration/contracttest"
+	"radar/internal/integration/github"
+	"radar/internal/integration/jira"
 	"radar/internal/protocol"
 	"radar/internal/state"
 )
@@ -24,7 +28,7 @@ func TestCollectEndToEndKeepsLinkedWorkActiveWhenGitHubPRIsDone(t *testing.T) {
 	tmp := t.TempDir()
 
 	setupIsolatedEnvironment(t, tmp)
-	setupFakeGitHubCLI(t, tmp)
+	setupFakeGitHubCLI(t, tmp, "feature/linked-work", "Related https://jira.example.test/browse/XYZ-123")
 	jiraServer := setupFakeJira(t)
 	setupGitWorktree(t, ctx, tmp)
 
@@ -96,7 +100,7 @@ jira:
 	}
 }
 
-func setupFakeGitHubCLI(t *testing.T, tmp string) {
+func setupFakeGitHubCLI(t *testing.T, tmp, branch, description string) {
 	t.Helper()
 	bin := filepath.Join(tmp, "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
@@ -127,7 +131,7 @@ if [ "$1" = "api" ] && [ "$2" = "graphql" ]; then
   esac
   if [ "$mode" = "open" ]; then
     cat <<'JSON'
-{"data":{"viewer":{"login":"octo"},"reviewRequested":{"nodes":[],"pageInfo":{"hasNextPage":false}},"authored":{"nodes":[{"number":7,"title":"Ship linked work","url":"https://github.com/acme/app/pull/7","state":"OPEN","isDraft":false,"headRefName":"feature/linked-work","headRefOid":"head7","body":"Related https://jira.example.test/browse/XYZ-123","author":{"login":"octo"},"repository":{"nameWithOwner":"acme/app"},"comments":{"nodes":[]},"reviews":{"nodes":[]},"reviewThreads":{"nodes":[]}}]},"participated":{"nodes":[]}}}
+{"data":{"viewer":{"login":"octo"},"reviewRequested":{"nodes":[],"pageInfo":{"hasNextPage":false}},"authored":{"nodes":[{"number":7,"title":"Ship linked work","url":"https://github.com/acme/app/pull/7","state":"OPEN","isDraft":false,"headRefName":%s,"headRefOid":"head7","body":%s,"author":{"login":"octo"},"repository":{"nameWithOwner":"acme/app"},"comments":{"nodes":[]},"reviews":{"nodes":[]},"reviewThreads":{"nodes":[]}}]},"participated":{"nodes":[]}}}
 JSON
   else
     cat <<'JSON'
@@ -142,12 +146,17 @@ if [ "$1" = "api" ] && [ "$2" = "/repos/acme/app/pulls/7" ]; then
 fi
 echo "unexpected gh args: $*" >&2
 exit 1
-`, modeFile)
+`, modeFile, fixtureJSONString(branch), fixtureJSONString(description))
 	path := filepath.Join(bin, "gh")
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func fixtureJSONString(value string) string {
+	raw, _ := json.Marshal(value)
+	return string(raw)
 }
 
 func setupFakeJira(t *testing.T) *httptest.Server {
@@ -235,3 +244,96 @@ func sourceStatus(statuses []protocol.SourceStatus, name string) protocol.Source
 }
 
 func TestTWGFixtureProcess(t *testing.T) { contracttest.RunTWGFixtureProcess(t) }
+
+func TestConfiguredJiraFooterAdoptsBlockedPRWithoutMovingWorkspace(t *testing.T) {
+	tmp := t.TempDir()
+	setupIsolatedEnvironment(t, tmp)
+	configPath := filepath.Join(tmp, "config", "radar", "config.yaml")
+	cfg, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, append(cfg, []byte("\ngithub:\n  pr_description_jira_ref: 'refs: {key}'\n")...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	setupFakeGitHubCLI(t, tmp, "feat-XYZ-123-work", "Optional follow-up XYZ-99\nrefs: XYZ-456")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var query struct{ JQL string }
+		if r.URL.Path != "/search/jql" || json.NewDecoder(r.Body).Decode(&query) != nil {
+			t.Errorf("unexpected Jira request %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		key := "XYZ-123"
+		if strings.Contains(query.JQL, "XYZ-456") {
+			key = "XYZ-456"
+		}
+		if strings.Contains(query.JQL, "XYZ-99") {
+			t.Errorf("incidental description mention was queried: %s", query.JQL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"issues":[{"id":"%s","key":"%s","fields":{"summary":"Issue %s","issuetype":{"name":"Task"},"status":{"name":"In Progress","statusCategory":{"key":"indeterminate"}}}}]}`, strings.TrimPrefix(key, "XYZ-"), key, key)
+	}))
+	t.Cleanup(server.Close)
+	contracttest.InstallTWGFixture(t, server.URL)
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}))
+	store, err := state.NewStore(logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const noteA, noteB = "obsidian:task:a", "obsidian:task:b"
+	const worktree, pr = "git:worktree:/fixture/registered", "github:pr:acme/app:7"
+	owner := func(id string, keys ...string) protocol.Task {
+		return protocol.Task{Title: id, Attention: "in_progress", SourceRefs: []protocol.SourceRef{{
+			ID: id, CanonicalKey: id, Source: "obsidian", Kind: "task", Authored: true, Role: protocol.SourceRefRoleAuthoritative,
+			Lifecycle: protocol.SourceRefLifecycleWorkItem, Authority: protocol.SourceRefAuthorityPrimary, LinkingKeys: keys,
+		}}}
+	}
+	// The exact branch exists in the registered workspace, but its ownership
+	// keys are workspace-only. A separate retained branch alias creates the
+	// competing path that makes the PR's two inferred joins unsafe together.
+	branchAlias := "branch:acme/app:feat-XYZ-123-work"
+	store.SetTasks([]protocol.Task{owner(noteA, "mark:XYZ-123", "workspace-group:a"), owner(noteB, "source-ref:jira:issue:jira:issue:XYZ-456", branchAlias), {
+		Title: "Registered member", Attention: "in_progress", SourceRefs: []protocol.SourceRef{{
+			ID: worktree, Source: "git", Kind: "worktree", Role: protocol.SourceRefRoleAuthoritative, Lifecycle: protocol.SourceRefLifecycleWorkspace,
+			Branch: "feat-XYZ-123-work", WorkspaceID: "a", LinkingKeys: []string{"workspace-group:a"},
+		}},
+	}})
+	refresh := func(store *state.Store) []protocol.Task {
+		collected := CollectRemote(context.Background(), store.CollectionTasks(), logger, []integration.Source{github.NewSource(), jira.Source{}})
+		store.SetCollection(collected.Tasks, collected.SourceNames, collected.Sources, collected.Complete)
+		return store.Tasks()
+	}
+	first := refresh(store)
+	standalone := taskBySourceRef(first, pr)
+	if standalone == nil || len(standalone.SourceRefs) != 1 || !standalone.SourceRefs[0].FallbackLinkBlocked || taskBySourceRef(first, "jira:issue:XYZ-456") != nil {
+		t.Fatalf("PR must wait for the discovered issue: %+v", first)
+	}
+	assertLinked := func(tasks []protocol.Task) {
+		t.Helper()
+		left, right, linked := taskBySourceRef(tasks, noteA), taskBySourceRef(tasks, noteB), taskBySourceRef(tasks, pr)
+		if left == nil || right == nil || linked == nil || left.ID == right.ID || linked.ID != right.ID {
+			t.Fatalf("adoption changed the authored owners or failed: %+v", tasks)
+		}
+		assertHasSourceRef(t, *left, worktree)
+		assertHasSourceRef(t, *left, "jira:issue:XYZ-123")
+		assertHasSourceRef(t, *right, "jira:issue:XYZ-456")
+		count := 0
+		for _, task := range tasks {
+			for _, ref := range task.SourceRefs {
+				if ref.ID == pr {
+					count++
+				}
+			}
+		}
+		if count != 1 {
+			t.Fatalf("PR appeared %d times", count)
+		}
+	}
+	assertLinked(refresh(store))
+	store, err = state.NewStore(logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertLinked(refresh(store))
+}

@@ -2417,6 +2417,9 @@ func displayTaskReason(task protocol.Task) string {
 func taskSourceRefLine(ref protocol.SourceRef, width int) string {
 	const prefix = "    ↳ "
 	label := sourceRefLabel(ref)
+	if key, ok := strings.CutPrefix(ref.FallbackLinkTarget, "jira:issue:"); ok && ref.FallbackLinkBlocked {
+		label += " · related Jira: " + key + " (automatic link blocked)"
+	}
 	status := ""
 	statusStyle := attentionStyle
 	if ref.Signal == "done" {

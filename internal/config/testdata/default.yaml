@@ -34,6 +34,8 @@ tmux:
         - command: pi $RADAR_PI_ARGS
 # Omit enabled to detect prerequisites automatically; true requires them and false disables collection.
 github:
+  # Optional exact PR description line for Jira references. Omitted or empty disables parsing.
+  # pr_description_jira_ref: 'refs: {key}'
   review_requests:
     # Repository patterns where outstanding direct/team review requests remain active after merge.
     # Empty disables merged review tracking. Use a concrete owner, e.g. ["acme/team-*"].

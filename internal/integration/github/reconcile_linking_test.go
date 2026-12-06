@@ -42,7 +42,7 @@ func TestStackedPullRequestKeepsWorkspaceBundlesSeparate(t *testing.T) {
 		ref := githubPullRequestRef("github:pr:acme/app:7", "acme/app", 7, "ABC-1 base issue", "https://github.com/acme/app/pull/7", "open PR", "ABC-2-work")
 		ref.Metadata = map[string]string{"body": "ABC-1", "commit_marks": "ABC-1"}
 		pullRequests := []protocol.Task{taskForLinkingTest(ref)}
-		applyLinkingMarks(pullRequests, linking.NewMarkMatcher([]string{"ABC"}))
+		applyLinkingMarks(pullRequests, linking.NewMarkMatcher([]string{"ABC"}), "")
 		store.SetTasksForSources(pullRequests, []string{"github"})
 		if got := store.Tasks(); len(got) != 2 {
 			t.Fatalf("stacked PR merged independent tasks: %+v", got)
@@ -112,7 +112,7 @@ func TestReconciledWorktreeDoesNotTransferJiraTaskOwnership(t *testing.T) {
 	}
 	pr := githubPullRequestRef("github:pr:acme/primary:7", "acme/primary", 7, "Feature without ticket", "https://github.com/acme/primary/pull/7", "open PR", "ABC-2-work")
 	prTasks := []protocol.Task{taskForLinkingTest(pr)}
-	applyLinkingMarks(prTasks, linking.NewMarkMatcher([]string{"ABC"}))
+	applyLinkingMarks(prTasks, linking.NewMarkMatcher([]string{"ABC"}), "")
 	pr = prTasks[0].SourceRefs[0]
 	jira := func(key string) protocol.SourceRef {
 		return protocol.SourceRef{ID: "jira:issue:" + key, EntityID: "jira:issue:" + key, Source: "jira", Kind: "issue",

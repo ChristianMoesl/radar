@@ -685,6 +685,13 @@ func reconcileStateForSources(previous persistedState, observed []protocol.Task,
 			refRecord.LastSeen = nowText
 			refRecord.ObservedAt = nowText
 			refRecord.Active = true
+			if refRecord.Snapshot.FallbackLinkApplied && sourceRef.FallbackLinkTarget != "" && sourceRef.FallbackLinkTarget == refRecord.Snapshot.FallbackLinkTarget {
+				// A successfully adopted ref keeps its resolved join on later
+				// observations; reintroducing the rejected branch would bridge owners.
+				sourceRef.LinkingKeys = refRecord.Snapshot.LinkingKeys
+				sourceRef.FallbackLinkApplied = true
+				sourceRef.FallbackLinkBlocked = false
+			}
 			refRecord.Snapshot = sourceRef
 			recordsBySourceRef[sourceRef.ID] = record
 		}
@@ -715,6 +722,10 @@ func relinkState(state persistedState) persistedState {
 	owners := recordAuthoredIdentities(state)
 	groups := sourceRefLinkGroups(state.SourceRefs)
 	blocked := blockedLinkRecords(owners, groups)
+	if applyLinkFallbacks(&state, owners, blocked) {
+		groups = sourceRefLinkGroups(state.SourceRefs)
+		blocked = blockedLinkRecords(owners, groups)
+	}
 	for _, group := range groups {
 		ids := uniqueTaskRecordIDs(group)
 		if !containsBlockedRecord(ids, blocked) {
@@ -852,15 +863,24 @@ func sourceRefLinkGroups(refs []SourceRefRecord) [][]SourceRefRecord {
 // membership is never task ownership, including hints retained before removal.
 // Ambiguous historical branches are deliberately ignored.
 func relinkHistoricalWorkspaceBranches(state persistedState, blocked map[string]bool) persistedState {
+	for _, group := range historicalWorkspaceBranchGroups(state.SourceRefs) {
+		if !containsBlockedRecord(group, blocked) {
+			state = mergeRelatedRecords(state, group)
+		}
+	}
+	return state
+}
+
+func historicalWorkspaceBranchGroups(refs []SourceRefRecord) [][]string {
 	activeWorkspaceRecords := map[string]bool{}
-	for _, ref := range state.SourceRefs {
+	for _, ref := range refs {
 		if ref.Active && ref.TaskRecordID != "" && authoritativeRef(ref.Snapshot) && ref.Snapshot.Lifecycle == protocol.SourceRefLifecycleWorkspace {
 			activeWorkspaceRecords[ref.TaskRecordID] = true
 		}
 	}
 
 	targetsByBranch := map[string]map[string]bool{}
-	for _, ref := range state.SourceRefs {
+	for _, ref := range refs {
 		if ref.Active || !activeWorkspaceRecords[ref.TaskRecordID] || !authoritativeRef(ref.Snapshot) || ref.Snapshot.Lifecycle != protocol.SourceRefLifecycleWorkspace || strings.TrimSpace(ref.Snapshot.WorkspaceID) != "" {
 			continue
 		}
@@ -888,7 +908,7 @@ func relinkHistoricalWorkspaceBranches(state persistedState, blocked map[string]
 			targetID = id
 		}
 		recordIDs := []string{targetID}
-		for _, ref := range state.SourceRefs {
+		for _, ref := range refs {
 			if !ref.Active || ref.TaskRecordID == "" || ref.TaskRecordID == targetID || !authoritativeRef(ref.Snapshot) || ref.Snapshot.Lifecycle != protocol.SourceRefLifecycleWorkItem {
 				continue
 			}
@@ -900,6 +920,7 @@ func relinkHistoricalWorkspaceBranches(state persistedState, blocked map[string]
 	}
 	// A single contributor may bridge different historical branches. Qualify
 	// all proposed unions together, not one lexical branch at a time.
+	var groups [][]string
 	for len(candidates) > 0 {
 		group := candidates[0]
 		candidates = candidates[1:]
@@ -912,11 +933,9 @@ func relinkHistoricalWorkspaceBranches(state persistedState, blocked map[string]
 				i++
 			}
 		}
-		if !containsBlockedRecord(group, blocked) {
-			state = mergeRelatedRecords(state, group)
-		}
+		groups = append(groups, group)
 	}
-	return state
+	return groups
 }
 
 func branchLinkKeys(ref protocol.SourceRef) []string {
@@ -1394,6 +1413,11 @@ func cloneMetadata(metadata map[string]string) map[string]string {
 func canonicalTaskKey(task protocol.Task) string {
 	if ids := authoredIdentities(task.SourceRefs); len(ids) == 1 {
 		return ids[0]
+	}
+	// An alternate-capable observation needs its own record until linking
+	// is qualified; canonical matching must not pre-commit its branch join.
+	if len(task.SourceRefs) == 1 && task.SourceRefs[0].FallbackLinkTarget != "" {
+		return task.SourceRefs[0].ID
 	}
 	if key := firstLinkingMarkKey(task); key != "" {
 		return key

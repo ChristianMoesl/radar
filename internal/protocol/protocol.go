@@ -208,7 +208,6 @@ type SourceRef struct {
 	Signal              string                    `json:"signal,omitempty"`
 	CanonicalKey        string                    `json:"canonical_key,omitempty"`
 	LinkingKeys         []string                  `json:"linking_keys,omitempty"`
-	Metadata            map[string]string         `json:"metadata,omitempty"`
 	EntityID            string                    `json:"entity_id,omitempty"`
 	Lifecycle           SourceRefLifecycle        `json:"lifecycle,omitempty"`
 	Authority           SourceRefAuthority        `json:"authority,omitempty"`
@@ -216,6 +215,13 @@ type SourceRef struct {
 	Presentation        SourceRefPresentation     `json:"presentation,omitempty"`
 	DisplayOrder        int                       `json:"display_order,omitempty"`
 	Acknowledgement     *SourceRefAcknowledgement `json:"acknowledgement,omitempty"`
+
+	// FallbackLinkTarget is a provider source-ref ID, not an ordinary join key.
+	// State may try it in place of inferred keys only after a primary link conflict.
+	FallbackLinkTarget  string            `json:"fallback_link_target,omitempty"`
+	FallbackLinkApplied bool              `json:"fallback_link_applied,omitempty"`
+	FallbackLinkBlocked bool              `json:"fallback_link_blocked,omitempty"`
+	Metadata            map[string]string `json:"metadata,omitempty"`
 
 	// WorkflowState is a provider-owned stable lifecycle value, never display text,
 	// attention, comments, checks, or other presentation/activity metadata.
