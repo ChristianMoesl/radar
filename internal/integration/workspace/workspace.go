@@ -381,6 +381,8 @@ func cleanOptionalAbsolutePath(path string) string {
 	return filepath.Clean(absolute)
 }
 
+var errWorkspaceNoteLinkOccupied = errors.New("Radar managed note path is occupied")
+
 func ensureNoteLink(anchor, notePath string) error {
 	notePath = cleanOptionalAbsolutePath(notePath)
 	if err := obsidiansettings.ValidateWorkspaceNote(notePath); err != nil {
@@ -399,7 +401,12 @@ func ensureNoteLink(anchor, notePath string) error {
 			return nil
 		}
 	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("Radar managed note path is occupied: %s", link)
+		// Only a positively identified non-symlink is an occupied-path conflict.
+		// An inaccessible or changed entry is still an inspection failure.
+		if entry, statErr := os.Lstat(link); statErr == nil && entry.Mode()&os.ModeSymlink == 0 {
+			return fmt.Errorf("%w: %s", errWorkspaceNoteLinkOccupied, link)
+		}
+		return fmt.Errorf("inspect Radar managed note path %s: %w", link, err)
 	}
 	temporary := filepath.Join(anchor, fmt.Sprintf(".note-%d.tmp", os.Getpid()))
 	_ = os.Remove(temporary)

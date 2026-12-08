@@ -152,6 +152,8 @@ type SourceRefPresentation struct {
 	PreferTitle   bool   `json:"prefer_title,omitempty"`
 	TitleOrder    *int   `json:"title_order,omitempty"`
 	WorkspaceName string `json:"workspace_name,omitempty"`
+	// WorkspaceNoteLinkConflict marks a verified occupied local note path, not an expiry hold.
+	WorkspaceNoteLinkConflict bool `json:"workspace_note_link_conflict,omitempty"`
 	// PortForwards are configured mappings, not evidence that a service is listening.
 	PortForwards []PortForward `json:"port_forwards,omitempty"`
 }

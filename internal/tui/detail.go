@@ -177,6 +177,9 @@ func taskDetailViewAt(task protocol.Task, width int, now time.Time) string {
 		lines = append(lines, "", titleStyle.Render("Source refs"))
 		for _, ref := range task.SourceRefs {
 			line := "  " + sourceRefLabel(ref)
+			if ref.Presentation.WorkspaceNoteLinkConflict {
+				line += "  " + attentionStyle.Render("! Note link conflict")
+			}
 			if ref.URL != "" {
 				line += "  " + subtleStyle.Render(ref.URL)
 			}

@@ -16,6 +16,15 @@ it does not inspect the filesystem, preview cleanup, fetch remotes, or remove
 resources. Sections without applicable data are omitted. GC feedback stays
 counts-only.
 
+When a verified canonical note has a non-symlink at the workspace's managed
+`notes.md` path, Inspect marks the affected workspace's source reference with
+**! Note link conflict** and explains it under **Unresolved**. Radar leaves the
+local entry unchanged during collection. The conflict alone does not make the
+inventory incomplete or prevent GC. Confirmed manual cleanup can discard the
+entry as disclosed in its preview, and seven-day expiry can discard it like
+other workspace-local files. Both still protect the separate canonical note
+and require the usual resource safety checks.
+
 ## Workspace expiry
 
 The daemon checks GC hourly; deadlines describe eligibility at the next run,

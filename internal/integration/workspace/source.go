@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -46,12 +47,18 @@ func (Source) Collect(ctx context.Context, req integration.CollectRequest) integ
 	observations := make([]integration.Observation, 0, len(registry.Workspaces))
 	problems := make([]string, 0)
 	for _, group := range registry.Workspaces {
+		var noteLinkConflict error
 		if group.NotePath != "" {
 			refreshed, refreshErr := RefreshWorkspaceNote(root, group)
-			if refreshErr != nil {
-				problems = append(problems, fmt.Sprintf("%s: %v", group.NotePath, refreshErr))
-			} else {
+			switch {
+			case refreshErr == nil:
 				group = refreshed
+			case errors.Is(refreshErr, errWorkspaceNoteLinkOccupied) && refreshed.NotePath == group.NotePath:
+				// The registered canonical note was verified. Failing to repair
+				// its local view doesn't make the resource inventory incomplete.
+				noteLinkConflict = refreshErr
+			default:
+				problems = append(problems, fmt.Sprintf("%s: %v", group.NotePath, refreshErr))
 			}
 		}
 		if info, statErr := os.Stat(group.Path); statErr != nil || !info.IsDir() {
@@ -81,6 +88,10 @@ func (Source) Collect(ctx context.Context, req integration.CollectRequest) integ
 		if group.NotePath != "" {
 			ref.Metadata["note_path"] = group.NotePath
 			ref.WorkspaceAnchorPath = group.NotePath
+		}
+		if noteLinkConflict != nil {
+			ref.Presentation.WorkspaceNoteLinkConflict = true
+			ref.CleanupIssues = append(ref.CleanupIssues, noteLinkConflict.Error())
 		}
 		if _, err := anchorCleanupEntries(root, registry, group, disposable, integration.CleanupSafe); err != nil {
 			ref.CleanupIssues = append(ref.CleanupIssues, err.Error())

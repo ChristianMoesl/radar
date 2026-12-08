@@ -133,6 +133,36 @@ func testAnchorRemovesUnknownEntriesWithoutFollowingSymlinks(t *testing.T, mode 
 	}
 }
 
+func TestOccupiedNoteLinkRemainsDiscardableWorkspaceData(t *testing.T) {
+	for _, mode := range []integration.CleanupMode{integration.CleanupConfirmed, integration.CleanupExpired} {
+		t.Run(unknownEntriesKey(mode), func(t *testing.T) {
+			root, group, task := disposableAnchorFixture(t)
+			t.Setenv("RADAR_SOCKET", filepath.Join(t.TempDir(), "radar.sock"))
+			group.NotePath = filepath.Join(t.TempDir(), "Canonical.md")
+			writeAnchorFile(t, group.NotePath)
+			localNote := filepath.Join(group.Path, "notes.md")
+			writeAnchorFile(t, localNote)
+			saveAnchorFixture(t, root, group)
+
+			target := previewAnchor(t, task, mode)
+			if !strings.Contains(target.Operation[unknownEntriesKey(mode)], `"notes.md"`) || !strings.Contains(target.Description, "notes.md") {
+				t.Fatalf("preview didn't disclose the workspace-local note: %+v", target)
+			}
+			assertAnchorFileKept(t, localNote)
+			if err := (Source{}).PreflightCleanup(context.Background(), []protocol.CleanupTarget{target}, mode); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := (Source{}).Cleanup(context.Background(), integration.CleanupRequest{Target: target, Mode: mode}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(localNote); !os.IsNotExist(err) {
+				t.Fatalf("workspace-local note remains: %v", err)
+			}
+			assertAnchorFileKept(t, group.NotePath)
+		})
+	}
+}
+
 func TestExpiredAnchorPreviewCannotAuthorizeOtherModes(t *testing.T) {
 	for _, mode := range []integration.CleanupMode{integration.CleanupSafe, integration.CleanupConfirmed} {
 		t.Run(map[integration.CleanupMode]string{integration.CleanupSafe: "safe", integration.CleanupConfirmed: "confirmed"}[mode], func(t *testing.T) {

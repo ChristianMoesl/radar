@@ -294,6 +294,25 @@ func TestInspectSectionOrderAndAllIssues(t *testing.T) {
 	}
 }
 
+func TestInspectMarksOnlyWorkspaceWithNoteLinkConflict(t *testing.T) {
+	task := protocol.Task{Title: "Example", SourceRefs: []protocol.SourceRef{
+		{ID: "workspace:occupied", Source: "workspace", Kind: "workspace", Path: "/workspaces/occupied",
+			Presentation: protocol.SourceRefPresentation{WorkspaceNoteLinkConflict: true}, CleanupIssues: []string{"Radar managed note path is occupied: /workspaces/occupied/notes.md"}},
+		{ID: "workspace:healthy", Source: "workspace", Kind: "workspace", Path: "/workspaces/healthy"},
+	}}
+	const marker = "! Note link conflict"
+	view := taskDetailView(task, 140)
+	if strings.Count(view, marker) != 1 || !strings.Contains(view, "workspace:occupied  "+marker) ||
+		!strings.Contains(view, "Unresolved") || !strings.Contains(view, "Radar managed note path is occupied") {
+		t.Fatalf("expected the warning on the affected workspace only:\n%s", view)
+	}
+	task.SourceRefs[0].Presentation.WorkspaceNoteLinkConflict = false
+	task.SourceRefs[0].CleanupIssues = nil
+	if view := taskDetailView(task, 140); strings.Contains(view, marker) || strings.Contains(view, "Unresolved") {
+		t.Fatalf("stale workspace warning after the conflict cleared:\n%s", view)
+	}
+}
+
 func TestInspectUnresolvedUpdatesWithTheTaskAndWrapsWithoutTruncation(t *testing.T) {
 	m := inspectFixture()
 	updatedTask := m.detail.task
