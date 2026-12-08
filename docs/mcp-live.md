@@ -39,6 +39,13 @@ API usage metric, and monitor reads select the designated test tag. No logs,
 traces or writing tools enter this gate. Missing comments, incomplete responses,
 denied permissions and unavailable tools fail qualification.
 
+Jira record validation reports fixed contract reasons: non-object records,
+invalid or duplicate identities, invalid issue summary/status/updated timestamp,
+or a missing comment body/invalid comment updated timestamp. These diagnostics
+never include record IDs, field values or response excerpts. They identify the
+failed check, not its upstream cause; invalid discussions still fail closed
+without publishing partial state or retrying the read.
+
 ## GitHub setup
 
 Reuse `live-e2e-main`, with the trusted-main branch restrictions documented in

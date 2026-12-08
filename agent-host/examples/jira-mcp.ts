@@ -73,23 +73,34 @@ export async function jiraRead(
     )
       throw new Error("Jira MCP returned an incomplete or invalid page");
     for (const row of rows) {
+      // Report only a finite contract failure, never an identity, field value or
+      // provider payload. Live qualification must distinguish missing evidence
+      // from duplicate records without weakening completeness or retrying reads.
+      const label = issues ? "issue" : "comment";
+      if (!row || typeof row !== "object" || Array.isArray(row))
+        throw new Error(`Jira MCP ${label} record is not an object`);
       const id = issues ? row.key : row.id;
       if (
         typeof id !== "string" ||
         !id ||
-        seen.has(id) ||
-        (issues
-          ? !/^[A-Z][A-Z0-9_]*-[1-9][0-9]*$/.test(id) ||
-            typeof row.fields?.summary !== "string" ||
-            typeof row.fields?.updated !== "string" ||
-            !row.fields.updated ||
-            typeof row.fields?.status?.name !== "string" ||
-            !row.fields.status.name
-          : typeof row.updated !== "string" ||
-            !row.updated ||
-            row.body === undefined)
+        (issues && !/^[A-Z][A-Z0-9_]*-[1-9][0-9]*$/.test(id))
       )
-        throw new Error("Jira MCP returned invalid or duplicate records");
+        throw new Error(`Jira MCP ${label} record has an invalid identity`);
+      if (seen.has(id))
+        throw new Error(`Jira MCP ${label} record has a duplicate identity`);
+      if (issues) {
+        if (typeof row.fields?.summary !== "string")
+          throw new Error("Jira MCP issue record has an invalid summary");
+        if (typeof row.fields?.updated !== "string" || !row.fields.updated)
+          throw new Error("Jira MCP issue record has an invalid updated timestamp");
+        if (typeof row.fields?.status?.name !== "string" || !row.fields.status.name)
+          throw new Error("Jira MCP issue record has an invalid status");
+      } else {
+        if (typeof row.updated !== "string" || !row.updated)
+          throw new Error("Jira MCP comment record has an invalid updated timestamp");
+        if (row.body === undefined)
+          throw new Error("Jira MCP comment record is missing its body");
+      }
       seen.add(id);
       items.push(row);
     }

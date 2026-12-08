@@ -570,6 +570,102 @@ test("Jira MCP paginates native full-view issues and comments, rejects incomplet
   }
 });
 
+test("Jira MCP record validation reports finite reasons without private values", async (context) => {
+  const privateValue = "PRIVATE_PROVIDER_RECORD_DO_NOT_DISCLOSE";
+  for (const kind of ["issues", "comments"] as const) {
+    const label = kind === "issues" ? "issue" : "comment";
+    const valid = () => kind === "issues"
+      ? { key: "ABC-1", fields: { summary: privateValue, updated: "1", status: { name: privateValue } } }
+      : { id: privateValue, updated: "1", body: privateValue };
+    const cases: { name: string; row: unknown; reason: string }[] = [
+      ...[null, privateValue, 1, []].map((row, i) => ({
+        name: `nonobject-${i}`, row, reason: "is not an object",
+      })),
+      ...[undefined, "", 1].map((id, i) => ({
+        name: `identity-${i}`, row: { ...valid(), [kind === "issues" ? "key" : "id"]: id },
+        reason: "has an invalid identity",
+      })),
+    ];
+    if (kind === "issues") cases.push(
+      { name: "key", row: { ...valid(), key: privateValue }, reason: "has an invalid identity" },
+      { name: "summary", row: { key: "ABC-1", fields: { summary: { privateValue }, updated: "1", status: { name: privateValue } } }, reason: "has an invalid summary" },
+      { name: "updated", row: { key: "ABC-1", fields: { summary: privateValue, updated: { privateValue }, status: { name: privateValue } } }, reason: "has an invalid updated timestamp" },
+      { name: "empty-updated", row: { key: "ABC-1", fields: { summary: privateValue, updated: "", status: { name: privateValue } } }, reason: "has an invalid updated timestamp" },
+      { name: "status", row: { key: "ABC-1", fields: { summary: privateValue, updated: "1", status: { name: { privateValue } } } }, reason: "has an invalid status" },
+      { name: "missing-fields", row: { key: "ABC-1", privateValue }, reason: "has an invalid summary" },
+    );
+    else cases.push(
+      { name: "updated", row: { ...valid(), updated: { privateValue } }, reason: "has an invalid updated timestamp" },
+      { name: "empty-updated", row: { ...valid(), updated: "" }, reason: "has an invalid updated timestamp" },
+      { name: "body", row: { id: privateValue, updated: "1" }, reason: "is missing its body" },
+    );
+    for (const { name, row, reason } of cases) await context.test(`${kind}/${name}`, async () => {
+      const client = new McpServices();
+      let calls = 0;
+      client.json = async () => {
+        calls++;
+        return { data: kind === "issues"
+          ? { issues: [row], isLast: true }
+          : { comments: [row], startAt: 0, total: 1 } } as never;
+      };
+      try {
+        await assert.rejects(jiraRead(client, { server: "jira", cloudId: "fixture" },
+          kind === "issues" ? { kind, jql: "project = ABC" } : { kind, key: "ABC-1" }), error => {
+          assert.ok(error instanceof Error);
+          assert.equal(error.message, `Jira MCP ${label} record ${reason}`);
+          assert.equal(error.cause, undefined);
+          assert.ok(!String(error.stack).includes(privateValue));
+          return true;
+        });
+        assert.equal(calls, 1, "invalid records must not retry or continue pagination");
+      } finally {
+        await client.close();
+      }
+    });
+    for (const acrossPages of [false, true]) await context.test(`${kind}/duplicate-${acrossPages ? "pages" : "page"}`, async () => {
+      const client = new McpServices();
+      let calls = 0;
+      client.json = async () => {
+        calls++;
+        const rows = acrossPages ? [valid()] : [valid(), valid()];
+        return { data: kind === "issues"
+          ? { issues: rows, isLast: !acrossPages || calls === 2, ...(acrossPages && calls === 1 ? { nextPageToken: privateValue } : {}) }
+          : { comments: rows, startAt: calls - 1, total: 2 } };
+      };
+      try {
+        await assert.rejects(jiraRead(client, { server: "jira", cloudId: "fixture" },
+          kind === "issues" ? { kind, jql: "project = ABC" } : { kind, key: "ABC-1" }), error => {
+          assert.ok(error instanceof Error);
+          assert.equal(error.message, `Jira MCP ${label} record has a duplicate identity`);
+          assert.equal(error.cause, undefined);
+          assert.ok(!String(error.stack).includes(privateValue));
+          return true;
+        });
+        assert.equal(calls, acrossPages ? 2 : 1);
+      } finally {
+        await client.close();
+      }
+    });
+    const accepted = kind === "issues"
+      ? [{ key: "ABC-1", fields: { summary: "", updated: "1", status: { name: "Open" } } }]
+      : [{ id: "1", updated: "1", body: null }, { id: "1", updated: "1", body: "" }];
+    for (const [i, row] of accepted.entries()) {
+      await context.test(`${kind}/valid-${i}`, async () => {
+        const client = new McpServices();
+        client.json = async () => ({ data: kind === "issues"
+          ? { issues: [row], isLast: true }
+          : { comments: [row], startAt: 0, total: 1 } });
+        try {
+          assert.deepEqual(await jiraRead(client, { server: "jira", cloudId: "fixture" },
+            kind === "issues" ? { kind, jql: "project = ABC" } : { kind, key: "ABC-1" }), [row]);
+        } finally {
+          await client.close();
+        }
+      });
+    }
+  }
+});
+
 test("Datadog MCP fixes read scope, binds native time fields and rejects writes", async () => {
   const client = new McpServices();
   try {
