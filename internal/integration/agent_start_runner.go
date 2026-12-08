@@ -22,6 +22,10 @@ import (
 // RadarBinaryOverride records explicit selection versus this same executable.
 // DataDirectory, ConfigPath and ListenerSocket are the original native argv
 // targets, not their contents, socket peer identity or an observed effect.
+// ListenerSocket also declares the native socket.EnsureDir policy: recursively
+// ensure its parent with MkdirAll mode 0700 before log/child creation. Existing
+// permissions and directory symlinks are retained; this is not directory identity,
+// private-parent enforcement, listener creation or a rollback guarantee.
 // SuppliedRuntime is the exact content-addressed runner path, empty only for an
 // explicit HostOverride. It discloses native materialization, not cache presence.
 // This discloses selectors, never contents or an independently verified effect.

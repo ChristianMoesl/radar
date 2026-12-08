@@ -56,8 +56,19 @@ original declaration, not executable/content identity or a completed effect.
 | `RadarBinaryOverride` | Explicit binary selection versus the current executable. |
 | `DataDirectory` | Original native instance directory argument. |
 | `ConfigPath` | Original config.json argument; configuration contents stay private. |
-| `ListenerSocket` | Original agent listener path; distinct from the daemon socket. |
+| `ListenerSocket` | Original agent listener path, distinct from the daemon socket. Also declares native recursive parent-directory preparation, described below; not listener creation. |
 | `SuppliedRuntime` | Exact content-addressed runner target below the original agent root, or empty for an explicit override. Native materialization may reuse a tree or stage/extract/activate the embedded archive; cache presence and the execution-time staging basename are not captured. |
+
+The original `ListenerSocket` parent is also an effect target: `socket.EnsureDir`
+uses `os.MkdirAll` mode 0700 before runner log/child creation, potentially creating
+missing ancestors (subject to umask). This is not directory identity or a
+private-parent guarantee. It retains existing permissions and follows directory
+symlinks rather than repairing them. Directory preparation is not listener creation
+or readiness evidence. Capture/inspection and denied admission do not create the
+directories. After admitted preparation, later failure may leave these directories
+and accepted workspace/desired-intent effects behind; there is no rollback or
+automatic retry. The target is derived from the existing frozen listener path,
+not a second stored selector or a new public field.
 
 ## Known absence is not missing evidence
 

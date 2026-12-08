@@ -33,6 +33,33 @@ Complete public effect disclosure, actual fresh exact-target startup approval an
 independently grounded outcomes remain unfinished. Restart still requires its
 separate shutdown and partial-failure design. No persisted format changes.
 
+## Native listener-directory preparation
+
+`ListenerSocket` also declares the original native directory-preparation target:
+its parent, derived from the same frozen path rather than another stored selector.
+The existing `socket.EnsureDir` calls `os.MkdirAll` with mode 0700 before opening
+the runner log or launching Node. It may create missing ancestors as well as the
+immediate parent; the process umask still applies. Capture and inspection do not
+create these directories, and denied or already-cancelled admission does not
+dispatch preparation.
+
+This is not directory identity, a private-parent guarantee or a reservation.
+Native mkdir retains existing permissions and follows directory symlinks; it
+does not chmod, repair or replace them. The 0700 argument applies to newly created
+directories, not every existing ancestor. This is not listener creation: the
+runner must separately establish its socket and live readiness.
+
+These are possible effects through the existing ordinary/retained continuation,
+not an observed outcome or a new executor. Later log/child/readiness failure may
+leave created directories and accepted workspace/desired-intent effects in place:
+there is no rollback, replay or automatic retry. Regression coverage exercises
+recursive creation, existing permissions and symlinks through real native child
+launches that subsequently fail, plus effect-free capture/denied admission.
+No additional private field or public response exposes directory paths. Complete
+public effect disclosure, fresh exact-target user consent/outcomes and separate
+restart handling remain unfinished; schema44/`runtime_controls:false` and
+persisted formats are unchanged.
+
 
 ## Supplied runtime materialization target
 

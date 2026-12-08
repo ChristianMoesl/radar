@@ -85,3 +85,21 @@ func TestDocumentationAgentStartDisclosureInventory(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationNativeStartupListenerDirectoryPolicy(t *testing.T) {
+	for _, path := range []string{"docs/guarded-agent-runner.md", "docs/guarded-agent-start-disclosure.md"} {
+		doc, err := radar.Read(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"`ListenerSocket`", "`socket.EnsureDir`", "`os.MkdirAll`", "0700",
+			"missing ancestors", "existing permissions", "symlinks",
+			"not directory identity", "not listener creation", "no rollback",
+		} {
+			if !strings.Contains(doc.Content, want) {
+				t.Errorf("%s omits native listener directory effect boundary %q", path, want)
+			}
+		}
+	}
+}
