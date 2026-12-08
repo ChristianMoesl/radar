@@ -6,6 +6,18 @@ export type JiraConnection = {
   cloudId: string;
 };
 
+// Only fixed shape labels, never values, record identities or response excerpts.
+// Preserve the existing nonempty-string requirement; this is not date parsing.
+function requireUpdatedTimestampShape(value: unknown, label: "issue" | "comment"): void {
+  const problem = value === undefined ? "a missing"
+    : value === null ? "a null"
+    : typeof value !== "string" ? "a non-string"
+    : value === "" ? "an empty"
+    : undefined;
+  if (problem)
+    throw new Error(`Jira MCP ${label} record has ${problem} updated timestamp`);
+}
+
 export async function jiraRead(
   mcp: McpServices,
   connection: JiraConnection,
@@ -91,13 +103,11 @@ export async function jiraRead(
       if (issues) {
         if (typeof row.fields?.summary !== "string")
           throw new Error("Jira MCP issue record has an invalid summary");
-        if (typeof row.fields?.updated !== "string" || !row.fields.updated)
-          throw new Error("Jira MCP issue record has an invalid updated timestamp");
+        requireUpdatedTimestampShape(row.fields?.updated, "issue");
         if (typeof row.fields?.status?.name !== "string" || !row.fields.status.name)
           throw new Error("Jira MCP issue record has an invalid status");
       } else {
-        if (typeof row.updated !== "string" || !row.updated)
-          throw new Error("Jira MCP comment record has an invalid updated timestamp");
+        requireUpdatedTimestampShape(row.updated, "comment");
         if (row.body === undefined)
           throw new Error("Jira MCP comment record is missing its body");
       }

@@ -42,9 +42,14 @@ denied permissions and unavailable tools fail qualification.
 Jira record validation reports fixed contract reasons: non-object records,
 invalid or duplicate identities, invalid issue summary/status/updated timestamp,
 or a missing comment body/invalid comment updated timestamp. These diagnostics
-never include record IDs, field values or response excerpts. They identify the
-failed check, not its upstream cause; invalid discussions still fail closed
-without publishing partial state or retrying the read.
+never include record IDs, field values or response excerpts. Required updated
+fields distinguish missing/undefined, null, non-string and empty-string shapes
+using fixed messages only. This preserves the existing nonempty-string contract;
+it does not parse timestamps, infer creation time or fall back to another field.
+The labels identify the failed check and structural category, not its upstream
+cause. Invalid discussions still fail closed without publishing partial state or
+retrying the read, including failures after an earlier complete page. Dedicated
+MCP authentication remains a separate qualification requirement.
 
 ## GitHub setup
 
