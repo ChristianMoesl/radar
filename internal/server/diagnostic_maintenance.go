@@ -102,6 +102,18 @@ func copyRefreshView(view protocol.DiagnosticMaintenance) protocol.DiagnosticMai
 	return view
 }
 
+// Timer notification may lag an absolute deadline. Native work is cooperative,
+// but an already expired caller must not authorize dispatch or certify success.
+func diagnosticRefreshContextError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
 func (s *Server) maintainDiagnostics(ctx context.Context, req protocol.DiagnosticMaintenanceRequest) (protocol.DiagnosticMaintenance, error) {
 	fail := func(message string) (protocol.DiagnosticMaintenance, error) {
 		return protocol.DiagnosticMaintenance{}, errors.New(message)
@@ -109,7 +121,7 @@ func (s *Server) maintainDiagnostics(ctx context.Context, req protocol.Diagnosti
 	if req.Schema != protocol.DiagnosticsVersion || req.Operation != "refresh" || req.AgentID != "" || req.ParentID != "" || req.Workspace != "" || req.FeedbackWorkspace != "" || req.Scope != "installation" || (req.Mode != "preview" && req.Mode != "apply") || (req.Mode == "preview" && req.PlanID != "") || (req.Mode == "apply" && (len(req.PlanID) != 64 || !hexPlanID(req.PlanID))) {
 		return fail("maintenance requires explicit installation refresh preview or exact-plan apply")
 	}
-	if err := ctx.Err(); err != nil {
+	if err := diagnosticRefreshContextError(ctx); err != nil {
 		return fail("maintenance cancelled before admission")
 	}
 	if s.diagnosticRefresh == nil || s.resourceSnapshot == nil {
@@ -132,7 +144,7 @@ func (s *Server) maintainDiagnostics(ctx context.Context, req protocol.Diagnosti
 	}
 	// Target discovery can outlive the caller. Refuse before issuing a new
 	// preview or consuming an apply plan and creating its managed operation.
-	if err := ctx.Err(); err != nil {
+	if err := diagnosticRefreshContextError(ctx); err != nil {
 		s.maintenanceMu.Unlock()
 		return fail("maintenance cancelled during admission")
 	}
@@ -150,7 +162,7 @@ func (s *Server) maintainDiagnostics(ctx context.Context, req protocol.Diagnosti
 		pending := s.resourceSnapshot != nil && s.resourceSnapshot().ResourceRefreshPending
 		// Publication reads can also outlive a preview caller. Preserve an
 		// earlier plan rather than superseding it after observed cancellation.
-		if err := ctx.Err(); err != nil {
+		if err := diagnosticRefreshContextError(ctx); err != nil {
 			s.maintenanceMu.Unlock()
 			return fail("maintenance cancelled during admission")
 		}
@@ -183,7 +195,12 @@ func (s *Server) maintainDiagnostics(ctx context.Context, req protocol.Diagnosti
 	result := collector.Result{}
 	release, executeErr := operationlock.Acquire(false)
 	if executeErr == nil {
-		result, executeErr = s.diagnosticRefresh(ctx)
+		// Context creation/activation admission can outlive the caller. Keep the
+		// accepted operation consumed, but do not enter a late native adapter.
+		executeErr = diagnosticRefreshContextError(ctx)
+		if executeErr == nil {
+			result, executeErr = s.diagnosticRefresh(ctx)
+		}
 		release()
 	}
 	view := copyRefreshView(plan.view)
@@ -219,10 +236,12 @@ func (s *Server) maintainDiagnostics(ctx context.Context, req protocol.Diagnosti
 	if executeErr != nil {
 		view.Problem = "native_error"
 	}
-	if ctx.Err() != nil {
+	view.ResourceRefreshPending = s.resourceSnapshot != nil && s.resourceSnapshot().ResourceRefreshPending
+	// Publication inspection can also outlive execution. Preserve independently
+	// returned attempt facts, but never finish a late response as successful.
+	if diagnosticRefreshContextError(ctx) != nil {
 		view.Problem = "cancelled_or_timed_out"
 	}
-	view.ResourceRefreshPending = s.resourceSnapshot != nil && s.resourceSnapshot().ResourceRefreshPending
 	status := "succeeded"
 	if view.Problem != "none" {
 		status = "failed"

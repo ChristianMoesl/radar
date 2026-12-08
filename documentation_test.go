@@ -132,6 +132,8 @@ func TestPiFeedbackDiagnosticsIsDedicatedEmbeddedTopic(t *testing.T) {
 		"elapsed_milliseconds", "unknown_not_captured", "phase_timing_evidence", "native_completed_phase_aggregates", "completed_intervals", "Nested phases overlap",
 		"## Configuration policy and origins", "## Explicit native manual-cleanup previews",
 		"## Explicit installation-wide collection refresh", "30-second", "collection-only adapter",
+		"absolute deadline", "timer notification", "after activation-lock admission",
+		"Final outcome classification", "independently returned collection-attempt counts",
 		"## Explicit manual cleanup bundle guard check", "cleanup_check", "(pi-cleanup-check.md)", "complete_cleanup_execution_eligibility",
 		"request_outcome_unknown_do_not_replay", "plan ID establishes", "freshness, not user consent",
 		"does not call ordinary daemon refresh", "cleanup_apply", "schema 44", "native_cleanup_returned_target_summaries", "native_cleanup_execution_boundaries", "provider_call", "attempted_targets", "not_completed_may_be_partial",
