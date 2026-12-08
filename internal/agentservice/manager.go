@@ -485,7 +485,10 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 			case err := <-finished:
 				return fmt.Errorf("runner exited before ready (%v); see %s", err, filepath.Join(dir, "runner.log"))
 			case <-ticker.C:
-				if s := status(ctx, reg); s.Running {
+				// Readiness needs a live matching peer, not the inspection path's
+				// cached snapshot fallback. Opening a private checkpoint here can
+				// block cancellation (for example on a FIFO) without proving ready.
+				if s, err := observeRunner(ctx, reg); err == nil && s.Running {
 					return nil
 				}
 			case <-deadline.C:

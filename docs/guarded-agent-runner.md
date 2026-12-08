@@ -75,3 +75,22 @@ an existing cache tree, dependencies, inherited environment, loaded code or an
 actual resource outcome. Complete public effect disclosure, fresh exact-target
 user consent/outcomes and separate restart handling remain unfinished.
 Schema44 and `runtime_controls:false` are unchanged.
+
+## Live-only native startup readiness
+
+After launching the original child, native startup waits on the existing live
+`observeRunner` hello/snapshot path, not display status's cached snapshot fallback.
+An absent or invalid peer cannot become ready from `snapshot.json`. A FIFO or
+symlink to a FIFO at that private checkpoint must not block startup cancellation;
+readiness no longer opens the checkpoint at all. Ordinary status inspection keeps
+its existing cached display behavior.
+
+This applies to both ordinary and retained startup through the same native
+continuation, not another executor. Existing eight-second startup timeout, caller
+cancellation, matching-peer checks and child termination remain unchanged. Accepted
+desired intent and workspace/log effects are not rolled back; a cancelled retained
+attempt cannot replay its consumed admission. Live matching hello/snapshot remains
+point-in-time runner evidence, not loaded-definition, completed-work or independent
+resource success. Public diagnostic startup, fresh exact-target consent/outcomes
+and separate restart handling remain unfinished; schema44/`runtime_controls:false`
+and persisted formats are unchanged.

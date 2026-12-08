@@ -791,6 +791,18 @@ func TestDocumentationOriginalGuardedRunnerArgumentTargets(t *testing.T) {
 	}
 }
 
+func TestDocumentationLiveOnlyNativeStartupReadiness(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-runner.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Live-only native startup readiness", "`observeRunner` hello/snapshot", "not display status's cached snapshot fallback", "FIFO", "must not block startup cancellation", "Ordinary status inspection keeps", "both ordinary and retained startup", "eight-second startup timeout", "cannot replay its consumed admission", "not loaded-definition", "runtime_controls:false"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing live-only startup readiness boundary %q", want)
+		}
+	}
+}
+
 func TestDocumentationOriginalSuppliedRuntimeMaterialization(t *testing.T) {
 	doc, err := Read("docs/guarded-agent-runner.md")
 	if err != nil {
