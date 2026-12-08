@@ -444,8 +444,9 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		if retained != nil {
 			// Pin original disclosed control selectors. Later ambient changes
 			// cannot substitute a daemon endpoint or Radar executable after the
-			// final admission check. Other inherited environment is unchanged.
-			cmd.Env = append(os.Environ(), "RADAR_SOCKET="+retained.control.socket, "RADAR_BINARY="+retained.control.binary)
+			// final admission check, or add undisclosed Node bootstrap/search
+			// overrides. Other inherited environment is unchanged.
+			cmd.Env = retained.control.retainedEnvironment()
 		} else {
 			daemonSocket, _ := socket.Path()
 			cmd.Env = append(os.Environ(), "RADAR_SOCKET="+daemonSocket)

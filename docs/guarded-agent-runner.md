@@ -130,3 +130,28 @@ point-in-time runner evidence, not loaded-definition, completed-work or independ
 resource success. Public diagnostic startup, fresh exact-target consent/outcomes
 and separate restart handling remain unfinished; schema44/`runtime_controls:false`
 and persisted formats are unchanged.
+
+## Retained Node bootstrap boundary
+
+`NODE_OPTIONS` can preload code or alter Node execution; `NODE_PATH` can change
+CommonJS module resolution. Neither override is part of the original runner
+declaration. Retained capture and repeated native launch checks now refuse any
+nonempty value, rather than retaining its contents or approving undisclosed code.
+Empty or unset values are admitted. The ordinary lifecycle still inherits these
+variables unchanged; this is a private retained-admission restriction only.
+
+The retained runner's child environment pins both values empty alongside the
+original daemon/Radar control paths, so an ambient change between the last check
+and child creation cannot add a bootstrap/search override. Other inherited
+values are unchanged. These checks do not read override modules or provider
+credential files, and no override values enter retained plans or public JSON.
+This is not a complete environment, dependency, executable or loaded-code
+attestation; workspace setup and other inherited inputs remain separate policy.
+
+A late refusal can follow accepted workspace, desired-intent or log effects:
+there is no rollback, replay or automatic retry. Regression tests exercise both
+selectors at capture, approval, workspace preparation and final native launch,
+plus real Node environment-constructor and ordinary-inheritance controls.
+Complete public effect disclosure, fresh exact-target consent/outcomes and
+separate restart handling remain unfinished. Schema44/`runtime_controls:false`
+and persisted formats are unchanged.

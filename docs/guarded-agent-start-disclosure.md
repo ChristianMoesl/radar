@@ -70,6 +70,13 @@ and accepted workspace/desired-intent effects behind; there is no rollback or
 automatic retry. The target is derived from the existing frozen listener path,
 not a second stored selector or a new public field.
 
+Retained native capture and launch checks also refuse nonempty `NODE_OPTIONS`
+and `NODE_PATH`: undisclosed bootstrap/module-search overrides are not silently
+approved or retained. The retained child pins both empty with the original
+control paths; ordinary lifecycle inheritance is unchanged. This narrow boundary
+does not attest other inherited environment, module contents or loaded code; see
+[the runner boundary](guarded-agent-runner.md#retained-node-bootstrap-boundary).
+
 ## Known absence is not missing evidence
 
 A validated known empty policy is not unknown evidence. Local mount/port

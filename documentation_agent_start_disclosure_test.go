@@ -103,3 +103,21 @@ func TestDocumentationNativeStartupListenerDirectoryPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationRetainedNodeBootstrapBoundary(t *testing.T) {
+	doc, err := radar.Read("docs/guarded-agent-runner.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Retained Node bootstrap boundary", "`NODE_OPTIONS`", "`NODE_PATH`",
+		"nonempty value", "Empty or unset", "ordinary lifecycle still inherits",
+		"pins both values empty", "not a complete environment", "no override values",
+		"provider\ncredential files", "no rollback, replay or automatic retry",
+		"fresh exact-target consent/outcomes", "runtime_controls:false",
+	} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing retained Node bootstrap boundary %q", want)
+		}
+	}
+}
