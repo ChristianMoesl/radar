@@ -15,19 +15,21 @@ import (
 
 func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testing.T) {
 	for _, host := range []string{"", "/PRIVATE/original runner.js"} {
-		for _, kind := range []string{"deny", "partial_native", "selector_drift", "directory_drift", "log_drift"} {
+		for _, kind := range []string{"deny", "partial_native", "selector_drift", "directory_drift", "log_drift", "binary_drift", "daemon_socket_drift"} {
 			t.Run(map[bool]string{true: "supplied", false: "override"}[host == ""]+"/"+kind, func(t *testing.T) {
 				s, _, _, w, q, _, pending := startAdapterFixture(t, "origin")
 				t.Chdir(t.TempDir())
 				t.Setenv("RADAR_AGENT_HOST", host)
+				t.Setenv("RADAR_BINARY", "")
 				v := mustStartPreview(t, s, q)
 				node, err := exec.LookPath("node")
 				if err != nil {
 					t.Fatal(err)
 				}
 				original, ok := v.runner.Declaration()
+				executable, executableErr := os.Executable()
 				directory, directoryErr := os.Getwd()
-				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || original.LogPath != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID, "runner.log") || original.LogExists || w.effects != 0 {
+				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || original.LogPath != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID, "runner.log") || original.LogExists || executableErr != nil || original.DaemonSocket != os.Getenv("RADAR_SOCKET") || original.RadarBinary != executable || original.RadarBinaryOverride || w.effects != 0 {
 					t.Fatal("missing original runner disclosure", err)
 				}
 				if kind == "selector_drift" {
@@ -40,6 +42,12 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 					if err := os.WriteFile(original.LogPath, []byte("PRIVATE-new-log"), 0600); err != nil {
 						t.Fatal(err)
 					}
+				}
+				if kind == "binary_drift" {
+					t.Setenv("RADAR_BINARY", "/PRIVATE/replacement/radar")
+				}
+				if kind == "daemon_socket_drift" {
+					t.Setenv("RADAR_SOCKET", filepath.Join(filepath.Dir(original.DaemonSocket), "PRIVATE-replacement.sock"))
 				}
 				approvals := 0
 				got, err := s.applyDiagnosticAgentStart(context.Background(), startApply(q, v), q.AgentID, func(_ context.Context, shown diagnosticAgentStartView) error {
@@ -161,6 +169,29 @@ func TestDiagnosticAgentStartPrivateUnsafeLogPreservesOriginalPlan(t *testing.T)
 			}
 			if original, ok := v.runner.Declaration(); !ok || original != declaration {
 				t.Fatal("failed capture mutated original disclosure")
+			}
+		})
+	}
+}
+
+func TestDiagnosticAgentStartPrivateUnsafeControlEnvironmentPreservesOriginalPlan(t *testing.T) {
+	for _, kind := range []string{"binary", "socket"} {
+		t.Run(kind, func(t *testing.T) {
+			s, _, _, w, q, _, pending := startAdapterFixture(t, "origin")
+			t.Setenv("RADAR_BINARY", "")
+			v := mustStartPreview(t, s, q)
+			original, _ := v.runner.Declaration()
+			captures := w.captures
+			if kind == "binary" {
+				t.Setenv("RADAR_BINARY", "PRIVATE/relative/radar")
+			} else {
+				t.Setenv("RADAR_SOCKET", filepath.Join(filepath.Dir(original.DaemonSocket), "PRIVATE\n.sock"))
+			}
+			if _, err := s.prepareDiagnosticAgentStart(context.Background(), q, q.AgentID); err == nil || strings.Contains(err.Error(), "PRIVATE") || w.captures != captures || w.effects != 0 || *pending || s.cleanupPlans[v.taskID].id != v.planID {
+				t.Fatal("unsafe control environment replaced original plan or reached effects", err)
+			}
+			if got, ok := v.runner.Declaration(); !ok || got != original {
+				t.Fatal("failed recapture changed original control declaration")
 			}
 		})
 	}

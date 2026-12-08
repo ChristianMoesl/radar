@@ -415,11 +415,18 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 			// process-wide chdir between final admission and child creation.
 			cmd.Dir = retained.directory
 		}
-		daemonSocket, _ := socket.Path()
-		cmd.Env = append(os.Environ(), "RADAR_SOCKET="+daemonSocket)
-		if os.Getenv("RADAR_BINARY") == "" {
-			if executable, err := os.Executable(); err == nil {
-				cmd.Env = append(cmd.Env, "RADAR_BINARY="+executable)
+		if retained != nil {
+			// Pin original disclosed control selectors. Later ambient changes
+			// cannot substitute a daemon endpoint or Radar executable after the
+			// final admission check. Other inherited environment is unchanged.
+			cmd.Env = append(os.Environ(), "RADAR_SOCKET="+retained.control.socket, "RADAR_BINARY="+retained.control.binary)
+		} else {
+			daemonSocket, _ := socket.Path()
+			cmd.Env = append(os.Environ(), "RADAR_SOCKET="+daemonSocket)
+			if os.Getenv("RADAR_BINARY") == "" {
+				if executable, err := os.Executable(); err == nil {
+					cmd.Env = append(cmd.Env, "RADAR_BINARY="+executable)
+				}
 			}
 		}
 		cmd.Stdout = log

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"radar/internal/socket"
 )
 
 // Bind original native selectors, not file contents, inherited environment or
@@ -43,6 +45,38 @@ func captureStartWorkingDirectory(ctx context.Context) (string, error) {
 	return strings.Clone(directory), nil
 }
 
+// Only these two native control selectors, never the inherited environment or
+// provider credential values. Empty RADAR_BINARY selects this same executable.
+// This resolves paths without connecting to a daemon or executing/reading code.
+type startControlEnvironment struct {
+	socket, binary string
+	binaryOverride bool
+}
+
+func captureStartControlEnvironment(ctx context.Context) (startControlEnvironment, error) {
+	fail := func() (startControlEnvironment, error) { return startControlEnvironment{}, startPlanUnavailable() }
+	if removalContextError(ctx) != nil {
+		return fail()
+	}
+	daemonSocket, err := socket.Path()
+	if err != nil || !validStartLaunchPath(daemonSocket) {
+		return fail()
+	}
+	binary := os.Getenv("RADAR_BINARY")
+	override := binary != ""
+	if !override {
+		binary, err = os.Executable()
+	}
+	if err != nil || !validStartLaunchPath(binary) || removalContextError(ctx) != nil {
+		return fail()
+	}
+	return startControlEnvironment{socket: strings.Clone(daemonSocket), binary: strings.Clone(binary), binaryOverride: override}, nil
+}
+
+func (e startControlEnvironment) retainedBytes() int {
+	return 256 + 4*(len(e.socket)+len(e.binary))
+}
+
 func validStartLaunchPath(s string) bool {
 	return s != "" && len(s) <= 4096 && utf8.ValidString(s) && strings.IndexFunc(s, unicode.IsControl) < 0 && filepath.IsAbs(s) && filepath.Clean(s) == s
 }
@@ -53,7 +87,11 @@ func (c *startCapture) launchCurrent(ctx context.Context) bool {
 		return false
 	}
 	directory, err := captureStartWorkingDirectory(ctx)
-	return err == nil && directory == c.directory
+	if err != nil || directory != c.directory {
+		return false
+	}
+	control, err := captureStartControlEnvironment(ctx)
+	return err == nil && control == c.control
 }
 
 func (p hostCommandSelection) retainedBytes() int {

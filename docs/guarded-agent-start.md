@@ -952,3 +952,33 @@ startup transport, schema or persisted format is introduced. Schema44 and
 `runtime_controls:false` remain unchanged. Complete public effect disclosure,
 actual fresh exact-target consent and independent outcomes still precede public
 startup; restart retains its separate shutdown/partial-failure design.
+
+## Original native control environment selectors
+
+Retained startup binds the original effective `RADAR_SOCKET` and `RADAR_BINARY`.
+Previously, changing the daemon socket leaf within the same parent preserved the
+agent listener path while selecting another daemon. Binary override drift also
+survived unchanged registration/workspace/launcher evidence.
+
+Capture resolves only these two control paths using native rules. Empty binary
+override selects the same current executable, never a PATH fallback. Paths must
+be canonical, absolute, valid UTF-8/control-free and at most 4096 bytes. No daemon
+connection, runtime installation, code read or execution occurs. Cloned selectors
+and the explicit binary-override distinction join native/daemon retention budgets.
+
+Private immutable `DaemonSocket`, `RadarBinary` and `RadarBinaryOverride` reach
+trusted approval, never public/default JSON. Switching default/explicit binary
+selection refuses even at the same path. Original selectors are rechecked with
+launcher/cwd before/after the trusted guard, across preparation and at final native
+owner admission. Child environment construction pins both original values against
+later ambient substitution. Other inherited environment is neither captured,
+disclosed nor attested; no provider credentials or full environment are inspected.
+
+These are selectors, not daemon peer identity, executable contents/symlink target,
+permissions, configuration, loaded code or future access. Point-in-time checks do
+not detect changes restored between reads. Accepted workspace, desired-intent or
+log effects are not rolled back; one-use/no-replay rules remain. Ordinary native
+lifecycle retains its relative override/environment policy. No new launcher,
+public control, schema or persisted format. Schema44/`runtime_controls:false`
+remains. Complete public effect disclosure, actual fresh consent and independent
+outcomes still precede public startup; restart needs separate partial-failure design.

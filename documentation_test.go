@@ -762,3 +762,15 @@ func TestDocumentationOriginalAgentStartupWorkingDirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationNativeStartControlEnvironmentBoundary(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-start.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Original native control environment selectors", "original effective `RADAR_SOCKET` and `RADAR_BINARY`", "same current executable, never a PATH fallback", "`DaemonSocket`, `RadarBinary` and `RadarBinaryOverride`", "Switching default/explicit binary", "Child environment construction pins both original values", "Other inherited environment is neither captured", "no provider credentials or full environment are inspected", "not daemon peer identity", "not detect changes restored between reads", "one-use/no-replay rules remain", "Schema44/`runtime_controls:false`"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing native control environment boundary %q", want)
+		}
+	}
+}
