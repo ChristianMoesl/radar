@@ -104,6 +104,24 @@ func TestDocumentationNativeStartupListenerDirectoryPolicy(t *testing.T) {
 	}
 }
 
+func TestDocumentationNativeStartupRegistrationRewritePolicy(t *testing.T) {
+	for _, path := range []string{"docs/guarded-agent-runner.md", "docs/guarded-agent-start-disclosure.md"} {
+		doc, err := radar.Read(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"`DataDirectory`", "`registration.json`", "`Desired`", "Desired=true",
+			"already true", "unknown private extensions", "0600", "`.agent-*`",
+			"rename", "retry", "no rollback", "not a new stored selector",
+		} {
+			if !strings.Contains(doc.Content, want) {
+				t.Errorf("%s omits native registration rewrite boundary %q", path, want)
+			}
+		}
+	}
+}
+
 func TestDocumentationRetainedNodeBootstrapBoundary(t *testing.T) {
 	doc, err := radar.Read("docs/guarded-agent-runner.md")
 	if err != nil {

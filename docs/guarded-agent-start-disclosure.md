@@ -24,7 +24,7 @@ Missing disclosure must refuse, never trigger another planner or launcher.
 | Field | Current private disclosure and limit |
 | --- | --- |
 | `ID` | Original registered agent identity, not permission to select another agent. |
-| `Desired` | Desired intent before execution, not persisted post-attempt state. |
+| `Desired` | Desired intent before execution, not persisted post-attempt state or a no-write policy when already true. Native admitted startup persists Desired=true through the replacement described below. |
 | `Runner` | `Declaration()` returns the original runner selectors listed below. No executable, config, log or cache contents. |
 | `Setup` | `Command(i)` discloses original ordered unscheduled shell text, execution directory and repository policy source, with location/counts. Not referenced script contents or command outcomes. |
 | `Sandbox` | Original reusable name and prospective none/retain/resume/create/recreate effect. Recreate interrupts processes; a name is not lifetime ownership or a reservation. |
@@ -54,10 +54,26 @@ original declaration, not executable/content identity or a completed effect.
 | `DaemonSocket` | Original injected daemon control socket path, not authenticated peer identity. |
 | `RadarBinary` | Original injected Radar executable path, not executable contents. |
 | `RadarBinaryOverride` | Explicit binary selection versus the current executable. |
-| `DataDirectory` | Original native instance directory argument. |
+| `DataDirectory` | Original native instance directory argument, also identifying its derived `registration.json` desired-state replacement target. |
 | `ConfigPath` | Original config.json argument; configuration contents stay private. |
 | `ListenerSocket` | Original agent listener path, distinct from the daemon socket. Also declares native recursive parent-directory preparation, described below; not listener creation. |
 | `SuppliedRuntime` | Exact content-addressed runner target below the original agent root, or empty for an explicit override. Native materialization may reuse a tree or stage/extract/activate the embedded archive; cache presence and the execution-time staging basename are not captured. |
+
+The original `DataDirectory` also binds its `registration.json` write target,
+not a new stored selector. `Desired` is a capture fact: native admitted startup
+persists Desired=true even when already true. The existing shared writer
+serializes the known decoded registration, drops unknown private extensions
+(including workspace extensions) and replaces formatting. It stages an
+execution-time `.agent-*` file in the same directory, sets mode 0600, writes and
+syncs it, closes it, then uses rename to replace the registration and syncs its
+parent. Existing leaf mode/inode are not preserved. Successful persistence clears
+native manager retry state. Capture/denied/already-cancelled admission leaves the
+original bytes, permissions and retry evidence intact. Later failure can retain
+the replacement; there is no rollback or automatic replay. Temporary-name cleanup
+is attempted on normal return/error, not promised after a crash. An error after
+rename may follow an accepted replacement. This is not a transaction, reserved
+temporary basename, public registration payload or resource-outcome proof; see
+[the native rewrite boundary](guarded-agent-runner.md#native-desired-registration-replacement).
 
 The original `ListenerSocket` parent is also an effect target: `socket.EnsureDir`
 uses `os.MkdirAll` mode 0700 before runner log/child creation, potentially creating

@@ -33,6 +33,44 @@ Complete public effect disclosure, actual fresh exact-target startup approval an
 independently grounded outcomes remain unfinished. Restart still requires its
 separate shutdown and partial-failure design. No persisted format changes.
 
+## Native desired-registration replacement
+
+`DataDirectory` also identifies the existing native desired-state write target:
+its `registration.json` child. This is derived from the original directory and
+agent ID, not a new stored selector or a runner argument. The preview's `Desired`
+is the original capture fact; admitted startup persists Desired=true even when
+it was already true. An already-desired stopped registration is not a no-write
+policy.
+
+The shared `setDesiredWithEvidence` / `atomicJSONWithEvidence` writer serializes
+the decoded registration with Desired=true, including its known workspace and
+collection fields. It replaces formatting and drops unknown private extensions,
+including nested workspace extensions; it does not edit one boolean in the
+original bytes or preserve a whole-file payload. Native admission separately
+checks the original bytes and file/directory identity before this accepted write.
+No extension contents are added to trusted disclosure or public JSON.
+
+The writer creates an execution-time `.agent-*` temporary file in that same
+directory, sets mode 0600, writes and syncs it, closes it, then uses rename to
+replace `registration.json` and syncs the parent directory. Existing leaf mode
+and inode are not preserved. The temporary basename is not captured or reserved;
+normal return/error cleanup attempts to remove the temporary pathname. This is
+not a multi-resource transaction, filesystem reservation or crash-recovery
+guarantee. An error after rename can follow an already accepted replacement.
+Successful desired persistence also clears that manager's retry state.
+
+Capture, denied approval and already-cancelled admission do not stage this write,
+normalize extensions, change permissions or clear retry state. Later child or
+readiness failure may leave the normalized desired registration and cleared
+retry state in place: there is no rollback or automatic replay. Ordinary and
+retained startup share this existing writer; this audit changes no runtime
+behavior, persisted format or public schema/capability. Tests use real native
+children to read the accepted record before deliberately exiting, for both
+initial desired values, and retain refused-attempt bytes/mode/identity controls.
+This disclosure is not independently grounded resource success or fresh user
+consent. Public startup approval/outcomes and separate restart handling remain
+unfinished.
+
 ## Native listener-directory preparation
 
 `ListenerSocket` also declares the original native directory-preparation target:
