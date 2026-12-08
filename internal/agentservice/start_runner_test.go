@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"radar/internal/agentruntime"
 	"radar/internal/integration"
 )
 
@@ -45,6 +46,12 @@ func TestNativeStartRunnerOriginalDeclarationEffectFreeAndBounded(t *testing.T) 
 					t.Fatal("missing original runner policy", err)
 				}
 				want := integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: p.capture.launch.node, HostOverride: os.Getenv("RADAR_AGENT_HOST"), Entrypoint: reg.Entrypoint, WorkingDirectory: p.capture.directory, LogPath: filepath.Join(dir, "runner.log"), DaemonSocket: p.capture.control.socket, RadarBinary: p.capture.control.binary, RadarBinaryOverride: p.capture.control.binaryOverride, DataDirectory: dir, ConfigPath: filepath.Join(dir, "config.json"), ListenerSocket: p.capture.files.socketPath}
+				if want.HostOverride == "" {
+					want.SuppliedRuntime, err = agentruntime.RunnerPath(filepath.Dir(dir))
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
 				got, ok := p.Preview().Runner.Declaration()
 				if !ok || got != want || p.RetainedBytes() < w.plan.size+p.Preview().Runner.RetainedBytes()+p.capture.launch.retainedBytes() {
 					t.Fatal("wrong/unbudgeted original runner declaration")

@@ -240,7 +240,7 @@ func selectHostCommand() (hostCommandSelection, error) {
 	return hostCommandSelection{node: node, override: os.Getenv("RADAR_AGENT_HOST")}, nil
 }
 
-func hostCommand(expected *hostCommandSelection) (string, []string, error) {
+func hostCommand(expected *hostCommandSelection, root string) (string, []string, error) {
 	selected, err := selectHostCommand()
 	if err != nil {
 		return "", nil, err
@@ -251,9 +251,11 @@ func hostCommand(expected *hostCommandSelection) (string, []string, error) {
 	if selected.override != "" {
 		return selected.node, []string{selected.override}, nil
 	}
-	root, err := Root()
-	if err != nil {
-		return "", nil, err
+	if root == "" {
+		root, err = Root()
+		if err != nil {
+			return "", nil, err
+		}
 	}
 	host, err := agentruntime.Ensure(root)
 	return selected.node, []string{host}, err
@@ -398,9 +400,18 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 			}
 			expected = &retained.launch
 		}
-		command, args, err := hostCommand(expected)
+		runtimeRoot := ""
+		if retained != nil {
+			// Materialize only under the original disclosed root, never a later
+			// ambient RADAR_AGENT_ROOT. Native root admission remains separate.
+			runtimeRoot = filepath.Dir(originalRunner.DataDirectory)
+		}
+		command, args, err := hostCommand(expected, runtimeRoot)
 		if err != nil {
 			return err
+		}
+		if retained != nil && originalRunner.HostOverride == "" && (len(args) != 1 || args[0] != originalRunner.SuppliedRuntime) {
+			return startPlanUnavailable()
 		}
 		path := originalRunner.ListenerSocket
 		if retained == nil {

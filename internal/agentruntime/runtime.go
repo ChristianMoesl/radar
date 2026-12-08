@@ -23,11 +23,39 @@ var payload embed.FS
 // are deliberately retained: a running Node process may still import from them.
 // No registration, checkpoint, credentials or user project is changed here.
 func Ensure(agentRoot string) (string, error) {
-	data, err := payload.ReadFile("payload/runtime.zip")
+	data, err := bundledPayload()
 	if err != nil {
-		return "", errors.New("agent runtime not bundled in this development binary; build Radar with make build")
+		return "", err
 	}
 	return materialize(agentRoot, data)
+}
+
+// RunnerPath discloses the exact content-addressed supplied runner selected by
+// this binary. It reads only embedded bytes: no filesystem inspection, directory
+// creation, runtime extraction or existence/readiness claim is made here.
+func RunnerPath(agentRoot string) (string, error) {
+	data, err := bundledPayload()
+	if err != nil {
+		return "", err
+	}
+	_, _, runner, _ := runtimePaths(agentRoot, data)
+	return runner, nil
+}
+
+func bundledPayload() ([]byte, error) {
+	data, err := payload.ReadFile("payload/runtime.zip")
+	if err != nil {
+		return nil, errors.New("agent runtime not bundled in this development binary; build Radar with make build")
+	}
+	return data, nil
+}
+
+func runtimePaths(agentRoot string, data []byte) (cache, final, runner, id string) {
+	id = fmt.Sprintf("%x", sha256.Sum256(data))
+	cache = filepath.Join(agentRoot, ".runtime")
+	final = filepath.Join(cache, id)
+	runner = filepath.Join(final, "dist", "src", "runner.js")
+	return
 }
 
 func materialize(agentRoot string, data []byte) (string, error) {
@@ -37,16 +65,13 @@ func materialize(agentRoot string, data []byte) (string, error) {
 	if err := safeDirectory(agentRoot, false); err != nil {
 		return "", err
 	}
-	cache := filepath.Join(agentRoot, ".runtime")
+	cache, final, runner, id := runtimePaths(agentRoot, data)
 	if err := os.Mkdir(cache, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return "", err
 	}
 	if err := safeDirectory(cache, true); err != nil {
 		return "", err
 	}
-	id := fmt.Sprintf("%x", sha256.Sum256(data))
-	final := filepath.Join(cache, id)
-	runner := filepath.Join(final, "dist", "src", "runner.js")
 	ready := func() error {
 		if err := safeDirectory(final, true); err != nil {
 			return err

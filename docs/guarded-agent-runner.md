@@ -32,3 +32,46 @@ rolled back after later failure and never authorize replay or automatic retry.
 Complete public effect disclosure, actual fresh exact-target startup approval and
 independently grounded outcomes remain unfinished. Restart still requires its
 separate shutdown and partial-failure design. No persisted format changes.
+
+
+## Supplied runtime materialization target
+
+The original private runner declaration additionally retains `SuppliedRuntime`:
+`<original-agent-root>/.runtime/<embedded-archive-sha256>/dist/src/runner.js`.
+Previously the empty host override selected the supplied runtime but did not
+disclose its exact materialization or Node entrypoint target to trusted approval.
+`agentruntime.RunnerPath` reads only this binary's embedded archive and shares the
+native materializer's path calculation. Capture performs no cache inspection,
+creation, extraction or execution. A development binary without the bundle refuses
+supplied capture; an explicit host override does not require the bundle.
+
+The path is canonical, absolute, valid UTF-8/control-free and bounded to 4096
+bytes. It must bind the original agent-root sibling `.runtime`, a lower-case
+64-hex archive identity and the exact native runner suffix. A host override
+requires an empty `SuppliedRuntime`; supplied selection requires the exact path.
+Cloned bytes join original private retention accounting. Immutable inspection
+never reads or refreshes the filesystem; public/default JSON remains unchanged.
+
+This declares possible native materialization, not cache presence or readiness.
+The existing executor may create the private `.runtime` directory, extract this
+binary's archive into a unique `.prepare-*` staging directory beneath it, write
+its `.complete` marker and atomically activate the content-addressed directory.
+It may instead reuse an existing acceptable tree. Staging cleanup and all native
+permissions, archive confinement and existing-tree checks remain authoritative;
+old runtime directories are retained. The unique staging basename is chosen only
+at execution, not reserved or claimed as an exact captured path.
+
+Retained execution pins materialization to the original disclosed root rather
+than a later ambient `RADAR_AGENT_ROOT`, and requires the actual Node entrypoint
+to equal the original declaration before socket/log preparation. Ordinary startup
+still selects its current native root. No alternate materializer, launcher,
+provider credential read or persisted-format change is introduced. Existing root,
+registration, owner, listener, config and final launch admission remain required.
+Accepted desired intent, workspace or runtime effects can precede later refusal;
+there is no rollback, replay or automatic retry.
+
+The archive identity selects bytes embedded in this binary; it does not attest
+an existing cache tree, dependencies, inherited environment, loaded code or an
+actual resource outcome. Complete public effect disclosure, fresh exact-target
+user consent/outcomes and separate restart handling remain unfinished.
+Schema44 and `runtime_controls:false` are unchanged.

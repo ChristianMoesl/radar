@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"radar/internal/agentruntime"
 	"radar/internal/integration"
 )
 
@@ -27,6 +28,14 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 					t.Fatal(err)
 				}
 				original, ok := v.runner.Declaration()
+				if host == "" {
+					expected, err := agentruntime.RunnerPath(os.Getenv("RADAR_AGENT_ROOT"))
+					if err != nil || original.SuppliedRuntime != expected {
+						t.Fatal("original runtime materialization target missing from approval", err)
+					}
+				} else if original.SuppliedRuntime != "" {
+					t.Fatal("override claims supplied runtime materialization")
+				}
 				executable, executableErr := os.Executable()
 				directory, directoryErr := os.Getwd()
 				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || original.LogPath != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID, "runner.log") || original.LogExists || executableErr != nil || original.DaemonSocket != os.Getenv("RADAR_SOCKET") || original.RadarBinary != executable || original.RadarBinaryOverride || original.DataDirectory != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID) || original.ConfigPath != filepath.Join(original.DataDirectory, "config.json") || original.ListenerSocket == "" || original.ListenerSocket == original.DaemonSocket || filepath.Dir(original.ListenerSocket) != filepath.Dir(original.DaemonSocket) || w.effects != 0 {
@@ -58,6 +67,7 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 					}
 					declaration.Entrypoint, declaration.Node, declaration.HostOverride, declaration.WorkingDirectory = "replacement", "/replacement", "/replacement", "/replacement"
 					declaration.DataDirectory, declaration.ConfigPath, declaration.ListenerSocket = "/replacement", "/replacement", "/replacement"
+					declaration.SuppliedRuntime = "/replacement"
 					if kind == "deny" {
 						return errors.New("PRIVATE denial")
 					}

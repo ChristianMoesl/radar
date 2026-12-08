@@ -22,6 +22,8 @@ import (
 // RadarBinaryOverride records explicit selection versus this same executable.
 // DataDirectory, ConfigPath and ListenerSocket are the original native argv
 // targets, not their contents, socket peer identity or an observed effect.
+// SuppliedRuntime is the exact content-addressed runner path, empty only for an
+// explicit HostOverride. It discloses native materialization, not cache presence.
 // This discloses selectors, never contents or an independently verified effect.
 // Workspace is the runner's original registered binding, not host process cwd.
 type AgentStartRunnerDeclaration struct {
@@ -30,6 +32,7 @@ type AgentStartRunnerDeclaration struct {
 	LogExists, RadarBinaryOverride                            bool
 	DaemonSocket, RadarBinary                                 string
 	DataDirectory, ConfigPath, ListenerSocket                 string
+	SuppliedRuntime                                           string
 	Node, HostOverride, Entrypoint, WorkingDirectory, LogPath string
 }
 
@@ -43,6 +46,7 @@ type agentStartRunnerData struct {
 }
 
 var agentStartRunnerID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+var agentStartRuntimeID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func NewAgentStartRunnerPreview(d AgentStartRunnerDeclaration) (AgentStartRunnerPreview, error) {
 	fail := func() (AgentStartRunnerPreview, error) {
@@ -62,12 +66,24 @@ func NewAgentStartRunnerPreview(d AgentStartRunnerDeclaration) (AgentStartRunner
 	if b.Mode != "local" && b.Mode != "sbx" || b.Mode == "local" && b.Sandbox != "" || b.Mode == "sbx" && !agentStartSandboxName.MatchString(b.Sandbox) {
 		return fail()
 	}
+	if d.HostOverride == "" {
+		if !path(d.SuppliedRuntime) {
+			return fail()
+		}
+		directory := filepath.Dir(filepath.Dir(filepath.Dir(d.SuppliedRuntime)))
+		if !agentStartRuntimeID.MatchString(filepath.Base(directory)) || filepath.Dir(directory) != filepath.Join(filepath.Dir(d.DataDirectory), ".runtime") || d.SuppliedRuntime != filepath.Join(directory, "dist", "src", "runner.js") {
+			return fail()
+		}
+	} else if d.SuppliedRuntime != "" {
+		return fail()
+	}
 	d.ID, d.Node, d.HostOverride, d.Entrypoint = strings.Clone(d.ID), strings.Clone(d.Node), strings.Clone(d.HostOverride), strings.Clone(d.Entrypoint)
 	d.WorkingDirectory, d.LogPath = strings.Clone(d.WorkingDirectory), strings.Clone(d.LogPath)
 	d.DaemonSocket, d.RadarBinary = strings.Clone(d.DaemonSocket), strings.Clone(d.RadarBinary)
 	d.DataDirectory, d.ConfigPath, d.ListenerSocket = strings.Clone(d.DataDirectory), strings.Clone(d.ConfigPath), strings.Clone(d.ListenerSocket)
+	d.SuppliedRuntime = strings.Clone(d.SuppliedRuntime)
 	d.Workspace = protocol.AgentWorkspaceBinding{ID: strings.Clone(b.ID), Path: strings.Clone(b.Path), Mode: strings.Clone(b.Mode), Sandbox: strings.Clone(b.Sandbox)}
-	size := len(d.ID) + len(b.ID) + len(b.Path) + len(b.Mode) + len(b.Sandbox) + len(d.Node) + len(d.HostOverride) + len(d.Entrypoint) + len(d.WorkingDirectory) + len(d.LogPath) + len(d.DaemonSocket) + len(d.RadarBinary) + len(d.DataDirectory) + len(d.ConfigPath) + len(d.ListenerSocket)
+	size := len(d.ID) + len(b.ID) + len(b.Path) + len(b.Mode) + len(b.Sandbox) + len(d.Node) + len(d.HostOverride) + len(d.Entrypoint) + len(d.WorkingDirectory) + len(d.LogPath) + len(d.DaemonSocket) + len(d.RadarBinary) + len(d.DataDirectory) + len(d.ConfigPath) + len(d.ListenerSocket) + len(d.SuppliedRuntime)
 	return AgentStartRunnerPreview{data: &agentStartRunnerData{declaration: d, bytes: 1024 + 4*size}}, nil
 }
 

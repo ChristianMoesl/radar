@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"radar/internal/agentruntime"
 	"radar/internal/integration"
 	"radar/internal/protocol"
 )
@@ -116,7 +117,14 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	if err != nil {
 		return fail()
 	}
-	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint, WorkingDirectory: directory, LogPath: filepath.Join(dir, "runner.log"), LogExists: log != nil, DaemonSocket: control.socket, RadarBinary: control.binary, RadarBinaryOverride: control.binaryOverride, DataDirectory: dir, ConfigPath: filepath.Join(dir, "config.json"), ListenerSocket: files.socketPath})
+	supplied := ""
+	if launch.override == "" {
+		supplied, err = agentruntime.RunnerPath(files.rootPath)
+		if err != nil {
+			return fail()
+		}
+	}
+	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint, WorkingDirectory: directory, LogPath: filepath.Join(dir, "runner.log"), LogExists: log != nil, DaemonSocket: control.socket, RadarBinary: control.binary, RadarBinaryOverride: control.binaryOverride, DataDirectory: dir, ConfigPath: filepath.Join(dir, "config.json"), ListenerSocket: files.socketPath, SuppliedRuntime: supplied})
 	if err != nil {
 		return fail()
 	}

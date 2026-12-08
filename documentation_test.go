@@ -790,3 +790,15 @@ func TestDocumentationOriginalGuardedRunnerArgumentTargets(t *testing.T) {
 		t.Fatal("guarded startup must link its bounded runner argument topic", err)
 	}
 }
+
+func TestDocumentationOriginalSuppliedRuntimeMaterialization(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-runner.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range []string{"`SuppliedRuntime`", "embedded-archive-sha256", "reads only this binary's embedded archive", "Capture performs no cache inspection", "development binary without the bundle refuses", "explicit host override does not require the bundle", "4096", "64-hex archive identity", "public/default JSON remains unchanged", "unique `.prepare-*` staging directory", "`.complete` marker", "old runtime directories are retained", "original disclosed root", "actual Node entrypoint", "there is no rollback, replay or automatic retry", "does not attest", "fresh exact-target", "`runtime_controls:false`"} {
+		if !strings.Contains(doc.Content, contract) {
+			t.Errorf("supplied runtime boundary omitted %q", contract)
+		}
+	}
+}

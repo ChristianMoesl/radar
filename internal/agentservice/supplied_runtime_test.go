@@ -58,7 +58,7 @@ if (typeof radar !== "function") throw Error("SDK subpath unavailable");
 	t.Cleanup(func() {
 		_, _ = manager.Handle(context.Background(), protocol.AgentRequest{Operation: "stop", ID: "counter"})
 	})
-	_, args, err := hostCommand(nil)
+	_, args, err := hostCommand(nil, "")
 	if err != nil || len(args) != 1 || !strings.HasPrefix(args[0], filepath.Join(root, ".runtime")+string(filepath.Separator)) {
 		t.Fatalf("runner is not supplied by Radar: %v, %v", args, err)
 	}

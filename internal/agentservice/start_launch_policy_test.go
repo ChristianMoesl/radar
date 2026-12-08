@@ -117,7 +117,7 @@ func TestNativeStartLauncherActualCommandAdmissionBeforeMaterialization(t *testi
 			case "same_resolution_path_noise":
 				t.Setenv("PATH", t.TempDir()+string(os.PathListSeparator)+os.Getenv("PATH"))
 			}
-			command, args, err := hostCommand(&p.capture.launch)
+			command, args, err := hostCommand(&p.capture.launch, "")
 			if kind == "original" || kind == "same_resolution_path_noise" {
 				if err != nil || command != p.capture.launch.node || len(args) != 1 || args[0] != p.capture.launch.override {
 					t.Fatal("original actual native command changed", err)
@@ -135,7 +135,7 @@ func TestNativeStartLauncherActualCommandAdmissionBeforeMaterialization(t *testi
 
 func TestNativeStartLauncherOrdinaryRelativeOverrideUnchanged(t *testing.T) {
 	t.Setenv("RADAR_AGENT_HOST", "relative/runner.js")
-	_, args, err := hostCommand(nil)
+	_, args, err := hostCommand(nil, "")
 	if err != nil || len(args) != 1 || args[0] != "relative/runner.js" {
 		t.Fatal("ordinary override policy changed", err)
 	}
