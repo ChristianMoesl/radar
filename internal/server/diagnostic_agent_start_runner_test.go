@@ -29,7 +29,7 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 				original, ok := v.runner.Declaration()
 				executable, executableErr := os.Executable()
 				directory, directoryErr := os.Getwd()
-				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || original.LogPath != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID, "runner.log") || original.LogExists || executableErr != nil || original.DaemonSocket != os.Getenv("RADAR_SOCKET") || original.RadarBinary != executable || original.RadarBinaryOverride || w.effects != 0 {
+				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || original.LogPath != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID, "runner.log") || original.LogExists || executableErr != nil || original.DaemonSocket != os.Getenv("RADAR_SOCKET") || original.RadarBinary != executable || original.RadarBinaryOverride || original.DataDirectory != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID) || original.ConfigPath != filepath.Join(original.DataDirectory, "config.json") || original.ListenerSocket == "" || original.ListenerSocket == original.DaemonSocket || filepath.Dir(original.ListenerSocket) != filepath.Dir(original.DaemonSocket) || w.effects != 0 {
 					t.Fatal("missing original runner disclosure", err)
 				}
 				if kind == "selector_drift" {
@@ -57,6 +57,7 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 						t.Fatal("approval adopted a new runner declaration")
 					}
 					declaration.Entrypoint, declaration.Node, declaration.HostOverride, declaration.WorkingDirectory = "replacement", "/replacement", "/replacement", "/replacement"
+					declaration.DataDirectory, declaration.ConfigPath, declaration.ListenerSocket = "/replacement", "/replacement", "/replacement"
 					if kind == "deny" {
 						return errors.New("PRIVATE denial")
 					}
@@ -98,7 +99,9 @@ func TestDiagnosticAgentStartPrivateInvalidRunnerDisclosurePreservesOriginalPlan
 			declaration, _ := v.runner.Declaration()
 			if kind == "wrong_agent" {
 				declaration.ID = "other"
-				declaration.LogPath = filepath.Join(filepath.Dir(filepath.Dir(declaration.LogPath)), "other", "runner.log")
+				declaration.DataDirectory = filepath.Join(filepath.Dir(declaration.DataDirectory), "other")
+				declaration.ConfigPath = filepath.Join(declaration.DataDirectory, "config.json")
+				declaration.LogPath = filepath.Join(declaration.DataDirectory, "runner.log")
 			}
 			if kind == "wrong_binding" {
 				declaration.Workspace.Path = "/PRIVATE/replacement"

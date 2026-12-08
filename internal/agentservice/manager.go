@@ -345,6 +345,18 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		return fmt.Errorf("runner process exists but is not ready; inspect its logs before replacement")
 	}
 	dir, _ := instanceDir(reg.ID)
+	configuration := filepath.Join(dir, "config.json")
+	var originalRunner integration.AgentStartRunnerDeclaration
+	if retained != nil {
+		var known bool
+		originalRunner, known = retained.runner.Declaration()
+		if !known {
+			return startPlanUnavailable()
+		}
+		// Use only the original declared argv targets. Existing repeated native
+		// admission still checks their ambient selection and file/owner evidence.
+		dir, configuration = originalRunner.DataDirectory, originalRunner.ConfigPath
+	}
 	finishStartup := func(ctx context.Context, binding protocol.AgentWorkspaceBinding) (result error) {
 		// The provider may supply an earlier completion deadline than the outer
 		// request. Keep its failure sticky even if the provider swallows it.
@@ -390,9 +402,12 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		if err != nil {
 			return err
 		}
-		path, err := socketPath(reg.ID)
-		if err != nil {
-			return err
+		path := originalRunner.ListenerSocket
+		if retained == nil {
+			path, err = socketPath(reg.ID)
+			if err != nil {
+				return err
+			}
 		}
 		if err := socket.EnsureDir(path); err != nil {
 			return err
@@ -407,7 +422,7 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 			return err
 		}
 		defer log.Close()
-		args = append(args, "--id", reg.ID, "--entrypoint", reg.Entrypoint, "--data-dir", dir, "--config", filepath.Join(dir, "config.json"), "--socket", path)
+		args = append(args, "--id", reg.ID, "--entrypoint", reg.Entrypoint, "--data-dir", dir, "--config", configuration, "--socket", path)
 		args = append(args, "--workspace", reg.Workspace.Path, "--workspace-id", reg.Workspace.ID)
 		cmd := exec.Command(command, args...)
 		if retained != nil {

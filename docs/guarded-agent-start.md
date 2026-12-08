@@ -982,3 +982,5 @@ lifecycle retains its relative override/environment policy. No new launcher,
 public control, schema or persisted format. Schema44/`runtime_controls:false`
 remains. Complete public effect disclosure, actual fresh consent and independent
 outcomes still precede public startup; restart needs separate partial-failure design.
+
+See [original guarded runner arguments](guarded-agent-runner.md) for exact native argv targets.

@@ -774,3 +774,19 @@ func TestDocumentationNativeStartControlEnvironmentBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationOriginalGuardedRunnerArgumentTargets(t *testing.T) {
+	doc, err := Read("docs/guarded-agent-runner.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"[guarded agent startup admission](guarded-agent-start.md)", "`DataDirectory`, `ConfigPath` and `ListenerSocket`", "4096 bytes", "Strings are cloned and budgeted", "no paths enter public/default JSON", "without shell", "does not add a pathname reservation", "never authorize replay or automatic retry", "Ordinary lifecycle argv selection remains", "No persisted format changes"} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("missing original native argv boundary %q", want)
+		}
+	}
+	index, err := Read("docs/guarded-agent-start.md")
+	if err != nil || !strings.Contains(index.Content, "(guarded-agent-runner.md)") {
+		t.Fatal("guarded startup must link its bounded runner argument topic", err)
+	}
+}

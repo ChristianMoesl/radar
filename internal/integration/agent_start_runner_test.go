@@ -2,6 +2,7 @@ package integration
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -10,11 +11,11 @@ import (
 )
 
 func runnerDeclarationFixture() AgentStartRunnerDeclaration {
-	return AgentStartRunnerDeclaration{ID: "worker", Workspace: protocol.AgentWorkspaceBinding{ID: "workspace", Path: "/PRIVATE/workspace", Mode: "local"}, Node: "/PRIVATE/bin/node", HostOverride: "/PRIVATE/runner.js", Entrypoint: "relative/original entry.ts", WorkingDirectory: "/PRIVATE/original host cwd", LogPath: "/PRIVATE/worker/runner.log", DaemonSocket: "/PRIVATE/daemon.sock", RadarBinary: "/PRIVATE/bin/radar"}
+	return AgentStartRunnerDeclaration{ID: "worker", Workspace: protocol.AgentWorkspaceBinding{ID: "workspace", Path: "/PRIVATE/workspace", Mode: "local"}, Node: "/PRIVATE/bin/node", HostOverride: "/PRIVATE/runner.js", Entrypoint: "relative/original entry.ts", WorkingDirectory: "/PRIVATE/original host cwd", LogPath: "/PRIVATE/worker/runner.log", DaemonSocket: "/PRIVATE/daemon.sock", RadarBinary: "/PRIVATE/bin/radar", DataDirectory: "/PRIVATE/worker", ConfigPath: "/PRIVATE/worker/config.json", ListenerSocket: "/PRIVATE/agent-listener"}
 }
 
 func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testing.T) {
-	for _, kind := range []string{"override", "supplied", "sandbox", "absolute_entrypoint", "maximum_entrypoint", "maximum_directory", "maximum_log", "existing_log", "binary_override", "maximum_socket", "maximum_binary"} {
+	for _, kind := range []string{"override", "supplied", "sandbox", "absolute_entrypoint", "maximum_entrypoint", "maximum_directory", "maximum_log", "existing_log", "binary_override", "maximum_socket", "maximum_binary", "maximum_config", "maximum_listener"} {
 		t.Run(kind, func(t *testing.T) {
 			d := runnerDeclarationFixture()
 			switch kind {
@@ -22,6 +23,14 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 				d.RadarBinaryOverride = true
 			case "maximum_socket":
 				d.DaemonSocket = "/" + strings.Repeat("a", 4095)
+				d.ListenerSocket = "/PRIVATE-listener"
+			case "maximum_config":
+				d.ConfigPath = "/" + strings.Repeat("a", 4096-len("/worker/config.json")-1) + "/worker/config.json"
+				d.DataDirectory = filepath.Dir(d.ConfigPath)
+				d.LogPath = filepath.Join(d.DataDirectory, "runner.log")
+			case "maximum_listener":
+				d.ListenerSocket = "/" + strings.Repeat("a", 4095)
+				d.DaemonSocket = "/daemon.sock"
 			case "maximum_binary":
 				d.RadarBinary = "/" + strings.Repeat("a", 4095)
 			case "existing_log":
@@ -35,18 +44,21 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 			case "maximum_entrypoint":
 				d.Entrypoint = strings.Repeat("a", 4096)
 			case "maximum_log":
-				d.LogPath = "/" + strings.Repeat("a", 4096-len("/worker/runner.log")-1) + "/worker/runner.log"
+				d.LogPath = "/" + strings.Repeat("a", 4096-len("/worker/config.json")-1) + "/worker/runner.log"
+				d.DataDirectory = filepath.Dir(d.LogPath)
+				d.ConfigPath = filepath.Join(d.DataDirectory, "config.json")
 			case "maximum_directory":
 				d.WorkingDirectory = "/" + strings.Repeat("a", 4095)
 			}
 			want := d
 			p, err := NewAgentStartRunnerPreview(d)
-			if err != nil || !p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() < 1024+4*(len(d.Node)+len(d.HostOverride)+len(d.Entrypoint)+len(d.WorkingDirectory)+len(d.LogPath)+len(d.DaemonSocket)+len(d.RadarBinary)) {
+			if err != nil || !p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() < 1024+4*(len(d.Node)+len(d.HostOverride)+len(d.Entrypoint)+len(d.WorkingDirectory)+len(d.LogPath)+len(d.DaemonSocket)+len(d.RadarBinary)+len(d.DataDirectory)+len(d.ConfigPath)+len(d.ListenerSocket)) {
 				t.Fatal("missing/unbudgeted original declaration", err)
 			}
 			d.Entrypoint, d.Node, d.Workspace.Path, d.WorkingDirectory, d.LogPath = "mutation", "/mutation", "/mutation", "/mutation", "/mutation"
 			d.LogExists = !d.LogExists
 			d.DaemonSocket, d.RadarBinary, d.RadarBinaryOverride = "/mutation", "/mutation", !d.RadarBinaryOverride
+			d.DataDirectory, d.ConfigPath, d.ListenerSocket = "/mutation", "/mutation", "/mutation"
 			var wg sync.WaitGroup
 			for i := 0; i < 8; i++ {
 				wg.Add(1)
@@ -60,6 +72,7 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 						got.Node, got.HostOverride, got.Entrypoint, got.Workspace.Path, got.WorkingDirectory, got.LogPath = "private mutation", "private mutation", "private mutation", "private mutation", "private mutation", "private mutation"
 						got.LogExists = !got.LogExists
 						got.DaemonSocket, got.RadarBinary, got.RadarBinaryOverride = "/mutation", "/mutation", !got.RadarBinaryOverride
+						got.DataDirectory, got.ConfigPath, got.ListenerSocket = "/mutation", "/mutation", "/mutation"
 					}
 				}()
 			}
@@ -201,5 +214,70 @@ func TestAgentStartRunnerRefusesUnsafeControlPaths(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestAgentStartRunnerRefusesUnsafeArgumentTargets(t *testing.T) {
+	for _, field := range []string{"directory", "config", "listener"} {
+		for _, kind := range []string{"missing", "relative", "unclean", "control", "utf8", "oversized", "unbound"} {
+			t.Run(field+"/"+kind, func(t *testing.T) {
+				d := runnerDeclarationFixture()
+				value := ""
+				switch kind {
+				case "relative":
+					value = "PRIVATE/relative"
+				case "unclean":
+					value = "/PRIVATE/../path"
+				case "control":
+					value = "/PRIVATE/unsafe\npath"
+				case "utf8":
+					value = "/PRIVATE/unsafe\xffpath"
+				case "oversized":
+					value = "/" + strings.Repeat("a", 4096)
+				case "unbound":
+					value = "/PRIVATE/other"
+					if field == "listener" {
+						value = "/PRIVATE/other/listener"
+					}
+				}
+				switch field {
+				case "directory":
+					d.DataDirectory = value
+				case "config":
+					d.ConfigPath = value
+				case "listener":
+					d.ListenerSocket = value
+				}
+				p, err := NewAgentStartRunnerPreview(d)
+				if err == nil || strings.Contains(err.Error(), "PRIVATE") || p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() != 0 {
+					t.Fatal("unsafe native argument target retained or exposed", err)
+				}
+			})
+		}
+	}
+	for _, kind := range []string{"config_other_directory", "config_other_leaf", "log_other_directory", "listener_daemon_collision", "listener_other_parent", "directory_wrong_agent"} {
+		t.Run(kind, func(t *testing.T) {
+			d := runnerDeclarationFixture()
+			switch kind {
+			case "config_other_directory":
+				d.ConfigPath = "/PRIVATE/other/config.json"
+			case "config_other_leaf":
+				d.ConfigPath = filepath.Join(d.DataDirectory, "registration.json")
+			case "log_other_directory":
+				d.LogPath = "/PRIVATE/other/worker/runner.log"
+			case "listener_daemon_collision":
+				d.ListenerSocket = d.DaemonSocket
+			case "listener_other_parent":
+				d.ListenerSocket = "/PRIVATE/other/listener"
+			case "directory_wrong_agent":
+				d.DataDirectory = "/PRIVATE/other"
+				d.ConfigPath = filepath.Join(d.DataDirectory, "config.json")
+				d.LogPath = filepath.Join(d.DataDirectory, "runner.log")
+			}
+			p, err := NewAgentStartRunnerPreview(d)
+			if err == nil || strings.Contains(err.Error(), "PRIVATE") || p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() != 0 {
+				t.Fatal("unbound native argument target retained or exposed", err)
+			}
+		})
 	}
 }
