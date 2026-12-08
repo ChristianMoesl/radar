@@ -15,7 +15,7 @@ import (
 
 func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testing.T) {
 	for _, host := range []string{"", "/PRIVATE/original runner.js"} {
-		for _, kind := range []string{"deny", "partial_native", "selector_drift", "directory_drift"} {
+		for _, kind := range []string{"deny", "partial_native", "selector_drift", "directory_drift", "log_drift"} {
 			t.Run(map[bool]string{true: "supplied", false: "override"}[host == ""]+"/"+kind, func(t *testing.T) {
 				s, _, _, w, q, _, pending := startAdapterFixture(t, "origin")
 				t.Chdir(t.TempDir())
@@ -27,7 +27,7 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 				}
 				original, ok := v.runner.Declaration()
 				directory, directoryErr := os.Getwd()
-				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || w.effects != 0 {
+				if !ok || directoryErr != nil || !v.runner.ValidFor(q.AgentID, w.binding) || original.Node != node || original.HostOverride != host || original.Entrypoint != "PRIVATE entrypoint" || original.Workspace != w.binding || original.WorkingDirectory != directory || original.LogPath != filepath.Join(os.Getenv("RADAR_AGENT_ROOT"), q.AgentID, "runner.log") || original.LogExists || w.effects != 0 {
 					t.Fatal("missing original runner disclosure", err)
 				}
 				if kind == "selector_drift" {
@@ -35,6 +35,11 @@ func TestDiagnosticAgentStartPrivateOriginalRunnerDisclosureAndApproval(t *testi
 				}
 				if kind == "directory_drift" {
 					t.Chdir(t.TempDir())
+				}
+				if kind == "log_drift" {
+					if err := os.WriteFile(original.LogPath, []byte("PRIVATE-new-log"), 0600); err != nil {
+						t.Fatal(err)
+					}
 				}
 				approvals := 0
 				got, err := s.applyDiagnosticAgentStart(context.Background(), startApply(q, v), q.AgentID, func(_ context.Context, shown diagnosticAgentStartView) error {
@@ -85,6 +90,7 @@ func TestDiagnosticAgentStartPrivateInvalidRunnerDisclosurePreservesOriginalPlan
 			declaration, _ := v.runner.Declaration()
 			if kind == "wrong_agent" {
 				declaration.ID = "other"
+				declaration.LogPath = filepath.Join(filepath.Dir(filepath.Dir(declaration.LogPath)), "other", "runner.log")
 			}
 			if kind == "wrong_binding" {
 				declaration.Workspace.Path = "/PRIVATE/replacement"
@@ -129,6 +135,32 @@ func TestDiagnosticAgentStartPrivateUnsafeRunnerDirectoryPreservesOriginalPlan(t
 			}
 			if _, err := s.prepareDiagnosticAgentStart(context.Background(), q, q.AgentID); err == nil || strings.Contains(err.Error(), "PRIVATE") || w.captures != captures || w.effects != 0 || *pending || s.cleanupPlans[v.taskID].id != v.planID {
 				t.Fatal("unsafe host cwd replaced valid plan or reached native effects", err)
+			}
+		})
+	}
+}
+
+func TestDiagnosticAgentStartPrivateUnsafeLogPreservesOriginalPlan(t *testing.T) {
+	for _, kind := range []string{"symlink", "directory"} {
+		t.Run(kind, func(t *testing.T) {
+			s, _, _, w, q, _, pending := startAdapterFixture(t, "origin")
+			v := mustStartPreview(t, s, q)
+			declaration, _ := v.runner.Declaration()
+			captures := w.captures
+			var err error
+			if kind == "symlink" {
+				err = os.Symlink(filepath.Join(filepath.Dir(declaration.LogPath), "config.json"), declaration.LogPath)
+			} else {
+				err = os.Mkdir(declaration.LogPath, 0700)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.prepareDiagnosticAgentStart(context.Background(), q, q.AgentID); err == nil || strings.Contains(err.Error(), "PRIVATE") || w.captures != captures || w.effects != 0 || *pending || s.cleanupPlans[v.taskID].id != v.planID {
+				t.Fatal("unsafe log replaced original admission or reached effects", err)
+			}
+			if original, ok := v.runner.Declaration(); !ok || original != declaration {
+				t.Fatal("failed capture mutated original disclosure")
 			}
 		})
 	}

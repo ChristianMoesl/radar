@@ -397,7 +397,12 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 		if err := socket.EnsureDir(path); err != nil {
 			return err
 		}
-		log, err := os.OpenFile(filepath.Join(dir, "runner.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		var log *os.File
+		if retained != nil {
+			log, err = retained.openLog(ctx)
+		} else {
+			log, err = os.OpenFile(filepath.Join(dir, "runner.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		}
 		if err != nil {
 			return err
 		}

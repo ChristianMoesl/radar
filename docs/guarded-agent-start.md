@@ -914,3 +914,41 @@ Actual fresh exact-target effect consent and independently grounded resource
 evidence remain required before public daemon/CLI/Pi startup; restart still needs
 separate shutdown/partial-failure design. Schema44/`runtime_controls:false` and
 persisted formats remain unchanged.
+
+## Original runner log target admission and disclosure
+
+The private immutable runner declaration now includes the original `LogPath` and
+`LogExists`: stdout and stderr append to that original regular file, or exclusively
+create an originally absent `runner.log` with mode 0600 subject to the current
+umask. The path is canonical, control-free, at most 4096 bytes and bound to the
+exact agent's instance leaf.
+It is cloned and budgeted with the existing runner disclosure; missing evidence is
+not an empty/no-log policy. Manager/provider and trusted daemon approval retain
+this original distinction even after an accepted creation or partial failure.
+No log path, contents or existence metadata is added to public/default JSON.
+
+Capture uses metadata only and neither opens nor reads log contents. Symlinks,
+FIFOs, directories and unavailable evidence refuse. Original absence, leaf
+identity and mode are rechecked across retained native admission, including
+before/after the trusted guard, across workspace preparation and before launch.
+Same-byte replacements, removal, new leaves and permission drift refuse rather
+than becoming a new target. Growth at the same original inode/mode remains
+allowed: this is target admission, not log-content or writer attestation.
+
+The existing native startup continuation opens a retained log relative to a
+no-follow descriptor for the original instance directory. The leaf open is
+no-follow/nonblocking, append-only, and exclusive-create when originally absent;
+an existing original leaf is never recreated if removed. Descriptor and named
+leaf identities/modes are checked before accepting the descriptor. Only our own
+accepted creation advances log continuity; the immutable original approval view
+is not changed. The final native owner/registration checks still precede launch.
+Ordinary add/start/restart/supervision retain their existing log behavior.
+
+A failed admission can follow accepted workspace, desired-intent or log-creation
+effects; these are not rolled back and do not restore one-use retry authority.
+Checks do not reserve pathnames, prevent subsequent external writes/replacement,
+attest log contents or exclude other hard-link aliases. No new launcher, public
+startup transport, schema or persisted format is introduced. Schema44 and
+`runtime_controls:false` remain unchanged. Complete public effect disclosure,
+actual fresh exact-target consent and independent outcomes still precede public
+startup; restart retains its separate shutdown/partial-failure design.

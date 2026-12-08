@@ -10,14 +10,16 @@ import (
 )
 
 func runnerDeclarationFixture() AgentStartRunnerDeclaration {
-	return AgentStartRunnerDeclaration{ID: "worker", Workspace: protocol.AgentWorkspaceBinding{ID: "workspace", Path: "/PRIVATE/workspace", Mode: "local"}, Node: "/PRIVATE/bin/node", HostOverride: "/PRIVATE/runner.js", Entrypoint: "relative/original entry.ts", WorkingDirectory: "/PRIVATE/original host cwd"}
+	return AgentStartRunnerDeclaration{ID: "worker", Workspace: protocol.AgentWorkspaceBinding{ID: "workspace", Path: "/PRIVATE/workspace", Mode: "local"}, Node: "/PRIVATE/bin/node", HostOverride: "/PRIVATE/runner.js", Entrypoint: "relative/original entry.ts", WorkingDirectory: "/PRIVATE/original host cwd", LogPath: "/PRIVATE/worker/runner.log"}
 }
 
 func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testing.T) {
-	for _, kind := range []string{"override", "supplied", "sandbox", "absolute_entrypoint", "maximum_entrypoint", "maximum_directory"} {
+	for _, kind := range []string{"override", "supplied", "sandbox", "absolute_entrypoint", "maximum_entrypoint", "maximum_directory", "maximum_log", "existing_log"} {
 		t.Run(kind, func(t *testing.T) {
 			d := runnerDeclarationFixture()
 			switch kind {
+			case "existing_log":
+				d.LogExists = true
 			case "supplied":
 				d.HostOverride = ""
 			case "sandbox":
@@ -26,15 +28,18 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 				d.Entrypoint = "/PRIVATE/original.ts"
 			case "maximum_entrypoint":
 				d.Entrypoint = strings.Repeat("a", 4096)
+			case "maximum_log":
+				d.LogPath = "/" + strings.Repeat("a", 4096-len("/worker/runner.log")-1) + "/worker/runner.log"
 			case "maximum_directory":
 				d.WorkingDirectory = "/" + strings.Repeat("a", 4095)
 			}
 			want := d
 			p, err := NewAgentStartRunnerPreview(d)
-			if err != nil || !p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() < 1024+4*(len(d.Node)+len(d.HostOverride)+len(d.Entrypoint)+len(d.WorkingDirectory)) {
+			if err != nil || !p.ValidFor(d.ID, d.Workspace) || p.RetainedBytes() < 1024+4*(len(d.Node)+len(d.HostOverride)+len(d.Entrypoint)+len(d.WorkingDirectory)+len(d.LogPath)) {
 				t.Fatal("missing/unbudgeted original declaration", err)
 			}
-			d.Entrypoint, d.Node, d.Workspace.Path, d.WorkingDirectory = "mutation", "/mutation", "/mutation", "/mutation"
+			d.Entrypoint, d.Node, d.Workspace.Path, d.WorkingDirectory, d.LogPath = "mutation", "/mutation", "/mutation", "/mutation", "/mutation"
+			d.LogExists = !d.LogExists
 			var wg sync.WaitGroup
 			for i := 0; i < 8; i++ {
 				wg.Add(1)
@@ -45,7 +50,8 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 						if !ok || got != want {
 							t.Error("original declaration mutated")
 						}
-						got.Node, got.HostOverride, got.Entrypoint, got.Workspace.Path, got.WorkingDirectory = "private mutation", "private mutation", "private mutation", "private mutation", "private mutation"
+						got.Node, got.HostOverride, got.Entrypoint, got.Workspace.Path, got.WorkingDirectory, got.LogPath = "private mutation", "private mutation", "private mutation", "private mutation", "private mutation", "private mutation"
+						got.LogExists = !got.LogExists
 					}
 				}()
 			}
@@ -77,7 +83,7 @@ func TestAgentStartRunnerOriginalDeclarationImmutablePrivateAndBudgeted(t *testi
 }
 
 func TestAgentStartRunnerRefusesUnsafeMissingAndOversizedDeclaration(t *testing.T) {
-	for _, kind := range []string{"agent", "agent_case", "agent_length", "workspace", "workspace_path", "workspace_mode", "sandbox_missing", "local_sandbox", "node_missing", "node_relative", "node_unclean", "host_relative", "host_unclean", "entry_missing", "entry_blank", "entry_control", "entry_utf8", "entry_length", "node_control", "host_length", "directory_missing", "directory_relative", "directory_unclean", "directory_control", "directory_utf8", "directory_length"} {
+	for _, kind := range []string{"agent", "agent_case", "agent_length", "workspace", "workspace_path", "workspace_mode", "sandbox_missing", "local_sandbox", "node_missing", "node_relative", "node_unclean", "host_relative", "host_unclean", "entry_missing", "entry_blank", "entry_control", "entry_utf8", "entry_length", "node_control", "host_length", "directory_missing", "directory_relative", "directory_unclean", "directory_control", "directory_utf8", "directory_length", "log_missing", "log_relative", "log_unclean", "log_control", "log_utf8", "log_length", "log_wrong_agent", "log_wrong_leaf"} {
 		t.Run(kind, func(t *testing.T) {
 			d := runnerDeclarationFixture()
 			switch kind {
@@ -121,6 +127,22 @@ func TestAgentStartRunnerRefusesUnsafeMissingAndOversizedDeclaration(t *testing.
 				d.Node = "/private\x1bnode"
 			case "host_length":
 				d.HostOverride = "/" + strings.Repeat("a", 4096)
+			case "log_missing":
+				d.LogPath = ""
+			case "log_relative":
+				d.LogPath = "worker/runner.log"
+			case "log_unclean":
+				d.LogPath = "/private/../worker/runner.log"
+			case "log_control":
+				d.LogPath = "/private\n/worker/runner.log"
+			case "log_utf8":
+				d.LogPath = "/private\xff/worker/runner.log"
+			case "log_length":
+				d.LogPath = "/" + strings.Repeat("a", 4096) + "/worker/runner.log"
+			case "log_wrong_agent":
+				d.LogPath = "/private/other/runner.log"
+			case "log_wrong_leaf":
+				d.LogPath = "/private/worker/config.json"
 			case "directory_missing":
 				d.WorkingDirectory = ""
 			case "directory_relative":

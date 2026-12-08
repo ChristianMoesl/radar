@@ -3,6 +3,7 @@ package agentservice
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ type startCapture struct {
 	expires         time.Time
 	files           stopFiles
 	config          stopFile
+	log             os.FileInfo
 	launch          hostCommandSelection
 	directory       string
 	runner          integration.AgentStartRunnerPreview
@@ -101,16 +103,20 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 	if err != nil {
 		return fail()
 	}
-	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint, WorkingDirectory: directory})
-	if err != nil {
-		return fail()
-	}
-	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, launch: launch, directory: directory, runner: runner, reg: reg}
-	if !c.current(ctx) {
-		return fail()
-	}
 	dir, err := instanceDir(id)
 	if err != nil {
+		return fail()
+	}
+	log, err := captureStartLog(ctx, id)
+	if err != nil {
+		return fail()
+	}
+	runner, err := integration.NewAgentStartRunnerPreview(integration.AgentStartRunnerDeclaration{ID: reg.ID, Workspace: reg.Workspace, Node: launch.node, HostOverride: launch.override, Entrypoint: reg.Entrypoint, WorkingDirectory: directory, LogPath: filepath.Join(dir, "runner.log"), LogExists: log != nil})
+	if err != nil {
+		return fail()
+	}
+	c := &startCapture{manager: m, guard: guard, expires: expires, files: files, config: config, log: log, launch: launch, directory: directory, runner: runner, reg: reg}
+	if !c.current(ctx) {
 		return fail()
 	}
 	expectedCopy := reg.Workspace
@@ -150,7 +156,7 @@ func (m *Manager) PrepareStart(ctx context.Context, id string, expected protocol
 func (c *startCapture) current(ctx context.Context) bool      { return c.evidence(ctx, true) }
 func (c *startCapture) ownerCurrent(ctx context.Context) bool { return c.evidence(ctx, false) }
 func (c *startCapture) evidence(ctx context.Context, registration bool) bool {
-	if removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !c.launchCurrent(ctx) {
+	if removalContextError(ctx) != nil || !time.Now().Before(c.expires) || !c.launchCurrent(ctx) || !c.logCurrent(ctx) {
 		return false
 	}
 	binding, err := c.manager.workspace.AgentWorkspace(ctx, c.reg.Workspace.Path)
@@ -166,7 +172,7 @@ func (c *startCapture) evidence(ctx context.Context, registration bool) bool {
 		return false
 	}
 	after, _, err := captureStopFiles(c.reg.ID)
-	return err == nil && before.same(after) && c.launchCurrent(ctx) && removalContextError(ctx) == nil && time.Now().Before(c.expires)
+	return err == nil && before.same(after) && c.launchCurrent(ctx) && c.logCurrent(ctx) && removalContextError(ctx) == nil && time.Now().Before(c.expires)
 }
 func (c *startCapture) sameOwners(f stopFiles) bool {
 	return c.files.rootPath == f.rootPath && c.files.socketPath == f.socketPath && sameStopFile(c.files.root, f.root) && sameStopFile(c.files.instance, f.instance) && sameStopFile(c.files.socket, f.socket) && sameStopLeaf(c.files.owner, f.owner)
