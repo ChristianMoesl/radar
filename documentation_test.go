@@ -796,7 +796,7 @@ func TestDocumentationLiveOnlyNativeStartupReadiness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Live-only native startup readiness", "`observeRunner` hello/snapshot", "not display status's cached snapshot fallback", "FIFO", "must not block startup cancellation", "Ordinary status inspection keeps", "both ordinary and retained startup", "eight-second startup timeout", "cannot replay its consumed admission", "not loaded-definition", "runtime_controls:false"} {
+	for _, want := range []string{"Live-only native startup readiness", "`observeRunner` hello/snapshot", "not display status's cached snapshot fallback", "FIFO", "must not block startup cancellation", "Ordinary status inspection keeps", "both ordinary and retained startup", "eight-second startup timeout", "cannot replay its consumed admission", "not loaded-definition", "snapshot's PID to equal the native", "another PID cannot", "only the original\nchild", "not OS-authenticated peer credentials", "snapshot can still\nlie about its PID", "runtime_controls:false"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing live-only startup readiness boundary %q", want)
 		}

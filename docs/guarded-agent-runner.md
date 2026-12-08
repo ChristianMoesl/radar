@@ -85,6 +85,15 @@ symlink to a FIFO at that private checkpoint must not block startup cancellation
 readiness no longer opens the checkpoint at all. Ordinary status inspection keeps
 its existing cached display behavior.
 
+Post-launch readiness also requires the live snapshot's PID to equal the native
+child PID just started. A valid matching agent identity with another PID cannot
+complete this launch. Mismatched evidence does not authorize a shutdown request or
+signal to that reported PID; cancellation/timeout still targets only the original
+child. This correlates a reported PID number, not OS-authenticated peer credentials,
+process incarnation, loaded code or completed agent work. The snapshot can still
+lie about its PID; unchanged native observation and inspection semantics are not
+upgraded into an ownership attestation.
+
 This applies to both ordinary and retained startup through the same native
 continuation, not another executor. Existing eight-second startup timeout, caller
 cancellation, matching-peer checks and child termination remain unchanged. Accepted

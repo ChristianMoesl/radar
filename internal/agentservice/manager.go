@@ -488,7 +488,10 @@ func (m *Manager) startWithRetainedWorkspace(ctx context.Context, reg Registrati
 				// Readiness needs a live matching peer, not the inspection path's
 				// cached snapshot fallback. Opening a private checkpoint here can
 				// block cancellation (for example on a FIFO) without proving ready.
-				if s, err := observeRunner(ctx, reg); err == nil && s.Running {
+				// Correlate this post-launch reply with the child we just started.
+				// Another live PID with the same registered identity is not this
+				// child's readiness. This is not a peer-incarnation attestation.
+				if s, err := observeRunner(ctx, reg); err == nil && s.Running && s.Snapshot.PID == cmd.Process.Pid {
 					return nil
 				}
 			case <-deadline.C:
