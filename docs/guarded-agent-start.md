@@ -22,9 +22,9 @@ Retained intent/options/full-plan evidence each has a1MiB admission budget; this
 is **not a persisted schema limit** and does not change ordinary preparation or
 inspection. RetainedBytes conservatively budgets private data and fixed metadata;
 the eventual caller must additionally budget its own closures and authorization.
-Plans serialize as `{}`, and expose an immutable binding, retention data and the
-finite prospective setup, sandbox, exact mount and desired port disclosures below.
-There is no cache, client token, migration or new persisted format.
+Plans serialize as `{}` and expose an immutable binding, retention data and the
+private policy declarations below. No cache, client token, migration or new
+persisted format is introduced.
 
 Apply rechecks original ownership file/root/instance evidence and effective
 creation options. Under existing creation/note locks it replans **only to compare
@@ -204,9 +204,9 @@ content, never permission to expand the caller's authority or expose secrets.
 
 This is disclosure, not executable/script or environment attestation, evidence
 that setup ran or finished, or complete exact-target consent. Readiness commands
-are disclosed below. Remaining note/worktree/branch/registry effects, strict public
-validation and actual fresh user approval/outcome binding still need completion
-before public startup.
+and other private declarations follow below. Complete public effect disclosure,
+strict validation and actual fresh user approval/outcome binding still need
+completion before public startup.
 Original policy guards and per-command native execution remain unchanged; earlier
 partial effects imply no rollback, safe retry or restored one-use admission.
 There is no new executor, cache, schema or persisted format in this increment.
@@ -238,14 +238,13 @@ reconciliation/recovery and the public unsupported startup contract are unchange
 
 ## Still required before enabling start/restart
 
-Public transport/client approval remains required: bind the complete finite exact
-startup disclosure, fresh user consent and independently grounded outcomes to the
-private admission before enabling any public control. No generic Handle
-replay, digest-only authority, alternate runner executor or automatic retry is allowed. Restart additionally requires its
-own shutdown/partial-failure design; this prerequisite does not make restart
-atomic. Runtime lifetime/PID incarnation, filesystem reservation and restored
-change detection are not attested here. CLI/daemon/Pi capabilities must remain
-unsupported until their full exact-target authorization and independently grounded
+See [disclosure coverage](guarded-agent-start-disclosure.md) for current private
+policy and the public gaps. Public transport/client approval remains required:
+bind complete exact startup effects, fresh user consent and independently grounded
+outcomes to the private admission. No generic Handle replay, digest-only authority,
+alternate executor or automatic retry is allowed. Restart requires separate
+shutdown/partial-failure handling, not an atomic composition of stop/start.
+CLI/daemon/Pi startup must remain unsupported until that full authorization and
 outcome contract is implemented and qualified.
 
 See [durable agents](durable-agents.md) for the shipped native lifecycle and
@@ -280,9 +279,8 @@ plans and the daemon approval view still serialize as `{}`. These are not new
 public protocol fields, actual user consent or independently verified effects.
 A retained/resumed lifetime is not proof of ownership or a runtime reservation;
 external changes after point-in-time admission can still cause partial/unknown
-outcomes. Exact mount paths/access, ports, readiness/setup execution and remaining
-note/worktree/branch/registry effects still require complete disclosure before
-public startup can be enabled. Public transport/client approval remains required;
+outcomes. The current private declarations below also cover other workspace
+policy. Complete public effect disclosure and transport/client approval remain required;
 schema44/`runtime_controls:false`, ordinary lifecycle and persisted formats stay
 unchanged. No new cache, executor, migration or reset is introduced.
 
@@ -327,8 +325,8 @@ copy cannot change retained data or restore consumed admission. Local native
 capture performs no sandbox-provider I/O.
 
 This is exact mount/access disclosure inside the private prerequisite, not
-complete workspace disclosure or actual fresh user consent. Ports, readiness and
-setup execution, remaining note/worktree/branch/registry effects, strict public
+complete workspace disclosure or actual fresh user consent. Other private
+policies are disclosed below. Complete public effect disclosure, strict
 client validation and approval/outcome binding still precede public startup.
 Schema44/`runtime_controls:false`, ordinary lifecycle and storage remain unchanged.
 Point-in-time admission is not a runtime/filesystem reservation; later external
@@ -364,8 +362,8 @@ never public changes, PlanID, this snapshot or freshly read configuration. Tests
 compare disclosed desired pairs to actual native publish arguments and cover
 changed-policy refusal and accepted partial port errors without continuation or
 restored retry. These checks are not a reservation: external drift after admission
-can still affect native reconciliation. Complete port effects, readiness/setup,
-note/worktree/branch/registry disclosure, strict public client validation and fresh
+can still affect native reconciliation. Ordered port commands are disclosed below.
+Complete public effect disclosure, strict client validation and fresh
 approval/outcome binding remain required. Schema44/`runtime_controls:false`,
 ordinary native lifecycle and persisted formats are unchanged. No new executor,
 cache, rollback, automatic retry or public startup control is introduced.
@@ -515,9 +513,10 @@ policy refusal and a copy failure that can leave an accepted local branch while
 withholding startup completion. No second executor or public control is added.
 
 This is not actual user consent, a filesystem/ref reservation or complete public
-startup acceptance. Remaining note/registry effects, exact branch/copy freshness
-and approval/outcome binding, strict public client validation and actual fresh
-user consent still precede public startup. Restart needs its separate shutdown
+startup acceptance. Note/registry policies are private, not public effect disclosure.
+Branch/copy freshness limitations remain explicit. Complete public effect
+disclosure, strict client validation and actual fresh approval/outcome binding
+still precede public startup. Restart needs its separate shutdown
 and partial-failure design. Schema44/`runtime_controls:false` remains unchanged.
 
 
@@ -551,10 +550,11 @@ following denial or partial failure. Tests exercise original real note creation,
 attachment and persistence through native retained startup, and partial creation
 when link attachment fails, without invoking a second executor.
 
-This is not note-content/file/link attestation, complete registry
-disclosure, actual user consent, verified effects or public startup acceptance.
-Those remaining policies, strict public validation and fresh approval/outcome
-binding still precede public startup; restart requires its separate shutdown and
+This is not note-content/file/link attestation, public registry disclosure,
+actual user consent, verified effects or public startup acceptance. Private
+registry policy is disclosed below; complete public effect disclosure, strict
+validation and fresh approval/outcome binding still precede public startup;
+restart requires its separate shutdown and
 partial-failure design. Schema 44/`runtime_controls:false` remains unchanged.
 
 ## Original private shared-directory policy
@@ -585,10 +585,11 @@ refusal, changed registry policy, partial readiness failure, denied approval and
 no replay. Native executor, full-plan/options/ownership/lifetime safeguards and
 original deadlines are unchanged.
 
-This is original policy, not filesystem/content/permission attestation, complete
-registry disclosure, actual user consent or verified effects. Remaining registry
-policy, strict public validation and fresh approval/outcome binding still precede
-public startup; restart requires separate shutdown/partial-failure design.
+This is original policy, not filesystem/content/permission attestation, public
+registry disclosure, actual user consent or verified effects. Private registry
+policy is disclosed below. Complete public effect disclosure, strict validation
+and fresh approval/outcome binding still precede public startup; restart requires
+separate shutdown/partial-failure design.
 Schema 44/`runtime_controls:false` remains unchanged.
 
 ## Retained startup registry checkpoints
@@ -614,10 +615,10 @@ Tests reproduce the former overwrite with real native setup, then verify changed
 session/member/removal preservation, runtime/note checkpoint conflicts, successful
 own progress, failed-save accounting, cancellation and no replay. Checks occur at
 registry checkpoints, not continuously between all resource effects. This is not
-a filesystem reservation, restored-change detector, rollback, registry-content
-approval disclosure or independent resource outcome. Remaining complete registry
-policy disclosure, strict public validation and actual fresh approval/outcome
-binding still precede public startup. No transport, capability/schema or persisted
+a filesystem reservation, restored-change detector, rollback, public registry-content
+approval disclosure or independent resource outcome. Complete public effect
+disclosure, strict validation and actual fresh approval/outcome binding still
+precede public startup. No transport, capability/schema or persisted
 format changes; `runtime_controls:false` remains unchanged.
 
 ## Original private registry write policy

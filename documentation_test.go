@@ -540,7 +540,7 @@ func TestDocumentationOriginalSandboxStartupDisclosure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Original exact sandbox target and prospective effect", "none/retain/resume/create/recreate", "replacing it interrupts processes", "SandboxPreview()", "performs no I/O or refresh", "private original observation and native mount decision", "exact original workspace mode/name", "rechecks original", "without superseding an existing valid daemon plan", "serialize as `{}`", "remaining\nnote/worktree/branch/registry effects", "runtime_controls:false"} {
+	for _, want := range []string{"Original exact sandbox target and prospective effect", "none/retain/resume/create/recreate", "replacing it interrupts processes", "SandboxPreview()", "performs no I/O or refresh", "private original observation and native mount decision", "exact original workspace mode/name", "rechecks original", "without superseding an existing valid daemon plan", "serialize as `{}`", "current private declarations", "Complete public effect disclosure", "runtime_controls:false"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing original sandbox disclosure boundary %q", want)
 		}
@@ -624,7 +624,7 @@ func TestDocumentationOriginalAgentStartupWorktrees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Original ordered worktree addition requests", "WorktreePreview()", "EnsureWorktree", "Worktree(i)", "local tracking branch from origin", "not frozen Git argv", "detached copy-file slices", "Known empty differs from missing", "4,096 additions", "combined workspace/Manager/daemon", "Unexpected removal plans refuse", "leave an accepted local branch", "Remaining note/registry effects", "runtime_controls:false"} {
+	for _, want := range []string{"Original ordered worktree addition requests", "WorktreePreview()", "EnsureWorktree", "Worktree(i)", "local tracking branch from origin", "not frozen Git argv", "detached copy-file slices", "Known empty differs from missing", "4,096 additions", "combined workspace/Manager/daemon", "Unexpected removal plans refuse", "leave an accepted local branch", "not public effect disclosure", "runtime_controls:false"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing original worktree boundary %q", want)
 		}
@@ -648,7 +648,7 @@ func TestDocumentationOriginalAgentStartupSharedDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Original private shared-directory policy", "SharedDirectoryPreview()", "Directory()", "ensure_private", "Known none differs from missing", "never invents a temporary path", "no chmod", "readiness failure can leave both directories", "combined workspace/Manager/daemon", "changed registry policy", "no replay", "not filesystem/content/permission attestation", "Remaining registry", "runtime_controls:false"} {
+	for _, want := range []string{"Original private shared-directory policy", "SharedDirectoryPreview()", "Directory()", "ensure_private", "Known none differs from missing", "never invents a temporary path", "no chmod", "readiness failure can leave both directories", "combined workspace/Manager/daemon", "changed registry policy", "no replay", "not filesystem/content/permission attestation", "Complete public effect disclosure", "runtime_controls:false"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing original shared-directory boundary %q", want)
 		}

@@ -1,0 +1,87 @@
+package radar_test
+
+import (
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+
+	"radar"
+	"radar/internal/integration"
+	"radar/internal/protocol"
+)
+
+func TestDocumentationAgentStartDisclosureInventory(t *testing.T) {
+	doc, err := radar.Read("docs/guarded-agent-start-disclosure.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the audit tied to the actual private contracts, not another manually
+	// maintained field list. This checks coverage, not effect completeness or
+	// permission to serialize these structs into a public startup response.
+	for _, tc := range []struct {
+		heading string
+		typeOf  reflect.Type
+	}{
+		{"## Private preview fields", reflect.TypeFor[integration.AgentStartPreview]()},
+		{"## Runner selectors", reflect.TypeFor[integration.AgentStartRunnerDeclaration]()},
+	} {
+		t.Run(tc.typeOf.Name(), func(t *testing.T) {
+			_, section, ok := strings.Cut(doc.Content, tc.heading+"\n")
+			if !ok {
+				t.Fatal("missing inventory section", tc.heading)
+			}
+			section, _, _ = strings.Cut(section, "\n## ")
+			seen := map[string]bool{}
+			for _, line := range strings.Split(section, "\n") {
+				field, ok := strings.CutPrefix(line, "| `")
+				if !ok {
+					continue
+				}
+				field, detail, ok := strings.Cut(field, "` | ")
+				if !ok || strings.Trim(detail, " |") == "" {
+					t.Fatalf("malformed inventory row %q", line)
+				}
+				if _, ok := tc.typeOf.FieldByName(field); !ok || seen[field] {
+					t.Errorf("unknown or duplicate %s field %q", tc.typeOf.Name(), field)
+				}
+				seen[field] = true
+			}
+			for i := 0; i < tc.typeOf.NumField(); i++ {
+				if field := tc.typeOf.Field(i); field.IsExported() && !seen[field.Name] {
+					t.Errorf("private disclosure inventory omits %s.%s", tc.typeOf.Name(), field.Name)
+				}
+			}
+		})
+	}
+	for _, want := range []string{
+		"schema " + strconv.Itoa(protocol.DiagnosticsVersion), "`runtime_controls:false`",
+		"not proof that every native effect is disclosed", "not public fields",
+		"known empty", "unknown", "complete finite public effect view",
+		"fresh exact-target user consent", "independently grounded resource outcomes",
+		"separate shutdown/partial-failure design", "No automatic replay or retry",
+		"commands, paths, note titles and registry records may be sensitive",
+		"(guarded-agent-start.md)", "(guarded-agent-runner.md)",
+	} {
+		if !strings.Contains(doc.Content, want) {
+			t.Errorf("disclosure audit omits boundary %q", want)
+		}
+	}
+	guide, err := radar.Read("docs/guarded-agent-start.md")
+	if err != nil || !strings.Contains(guide.Content, "(guarded-agent-start-disclosure.md)") {
+		t.Fatal("startup guide must link the current coverage audit", err)
+	}
+	for _, stale := range []string{
+		"Remaining note/worktree/branch/registry effects",
+		"remaining\nnote/worktree/branch/registry effects still require complete disclosure",
+		"remaining note/worktree/branch/registry effects",
+		"Complete port effects, readiness/setup,",
+		"Remaining note/registry effects",
+		"Remaining registry\npolicy",
+		"Remaining complete registry\npolicy disclosure",
+	} {
+		if strings.Contains(guide.Content, stale) {
+			t.Errorf("obsolete private-disclosure blocker remains: %q", stale)
+		}
+	}
+}
