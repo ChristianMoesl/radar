@@ -134,6 +134,20 @@ func TestGCPlanSharesGatesLocationAndNextStageWithoutProbes(t *testing.T) {
 	}
 }
 
+func TestGCPlanParentFilterCannotHideConflictingWorkspaceLink(t *testing.T) {
+	_, _, path := fixture(t)
+	now := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	records := []state.TaskRecord{{ID: "owner", NumericID: 1, State: "done", DoneAt: "2026-01-02T00:00:00Z"}, {ID: "active", NumericID: 2, State: "active"}}
+	refs := []state.SourceRefRecord{
+		{TaskRecordID: "owner", Active: true, Snapshot: protocol.SourceRef{ID: "anchor", Path: path, WorkspaceID: "registered", ProvidesWorkspace: true}},
+		{TaskRecordID: "active", Snapshot: protocol.SourceRef{ID: "member", Path: filepath.Join(path, "member")}},
+	}
+	items, err := gcPlanItems(protocol.DiagnosticsRequest{Section: "gc_plan", ParentID: "owner"}, records, refs, now, integration.NewRegistry(workspace.Source{}))
+	if err != nil || len(items) != 1 || items[0].GCPlan.Decision != "workspace_task_ownership_ambiguous" {
+		t.Fatalf("filtered plan lost conflicting task evidence: %+v %v", items, err)
+	}
+}
+
 func TestGCPlanFullIdentityDuplicateCountsAndTimeDrift(t *testing.T) {
 	_, root, _ := fixture(t)
 	now := time.Date(2026, 1, 5, 10, 20, 30, 0, time.UTC)

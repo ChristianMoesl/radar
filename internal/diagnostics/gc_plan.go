@@ -31,6 +31,20 @@ func gcPlanItems(req protocol.DiagnosticsRequest, records []state.TaskRecord, re
 	if err != nil || strings.TrimSpace(root) == "" {
 		return nil, fmt.Errorf("production GC planner workspace configuration unavailable")
 	}
+	// Plan the full snapshot before applying diagnostic display filters. Another
+	// task outside the requested page or parent can pin the same workspace.
+	plan, err := workspacegc.InspectPlan(records, refs, now, workspacegc.Options{WorkspaceRoot: root})
+	if err != nil {
+		return nil, fmt.Errorf("production GC planner unavailable")
+	}
+	candidates := map[int][]workspacegc.Candidate{}
+	for _, candidate := range plan.Candidates {
+		candidates[candidate.TaskID] = append(candidates[candidate.TaskID], candidate)
+	}
+	skips := map[int][]workspacegc.Skipped{}
+	for _, skipped := range plan.Skipped {
+		skips[skipped.TaskID] = append(skips[skipped.TaskID], skipped)
+	}
 	items := []protocol.DiagnosticItem{}
 	seen := map[string]*protocol.DiagnosticGCPlan{}
 	for _, record := range records {
@@ -43,10 +57,6 @@ func gcPlanItems(req protocol.DiagnosticsRequest, records []state.TaskRecord, re
 		refs := byRecord[record.ID]
 		if req.Workspace != "" && !recordInWorkspace(refs, req.Workspace) {
 			continue
-		}
-		plan, err := workspacegc.InspectPlan([]state.TaskRecord{record}, refs, now, workspacegc.Options{WorkspaceRoot: root})
-		if err != nil {
-			return nil, fmt.Errorf("production GC planner unavailable")
 		}
 		add := func(kind string, view protocol.DiagnosticGCPlan) {
 			identity, _ := json.Marshal(struct{ Record, Kind, Path, Workspace string }{record.ID, kind, view.Path, view.WorkspaceID})
@@ -68,7 +78,7 @@ func gcPlanItems(req protocol.DiagnosticsRequest, records []state.TaskRecord, re
 			seen[view.ID] = &view
 			items = append(items, protocol.DiagnosticItem{ID: view.ID, GCPlan: &view})
 		}
-		for _, candidate := range plan.Candidates {
+		for _, candidate := range candidates[record.NumericID] {
 			view := protocol.DiagnosticGCPlan{Decision: "candidate", Path: candidate.Path, WorkspaceID: candidate.WorkspaceID}
 			mode, err := workspacegc.CandidateMode(candidate, now)
 			if err != nil {
@@ -88,14 +98,14 @@ func gcPlanItems(req protocol.DiagnosticsRequest, records []state.TaskRecord, re
 			}
 			add("resource", view)
 		}
-		for _, skipped := range plan.Skipped {
+		for _, skipped := range skips[record.NumericID] {
 			kind := "resource"
 			if skipped.Path == "" {
 				kind = "task_gate"
 			}
 			add(kind, protocol.DiagnosticGCPlan{Decision: skipped.Decision, Path: skipped.Path, WorkspaceID: skipped.WorkspaceID})
 		}
-		if len(plan.Candidates) == 0 && len(plan.Skipped) == 0 {
+		if len(candidates[record.NumericID]) == 0 && len(skips[record.NumericID]) == 0 {
 			decision := workspacegc.InspectRetention(record, refs, now).Decision
 			if decision == "retention_gate_passed" {
 				decision = "no_workspace_candidates"
