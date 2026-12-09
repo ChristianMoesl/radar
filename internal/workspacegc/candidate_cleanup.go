@@ -55,7 +55,7 @@ func prepareRegisteredCandidateCleanup(ctx context.Context, store *state.Store, 
 		}
 	}
 	if matches != 1 || !reflect.DeepEqual(selected, expected) {
-		return fail()
+		return candidateCleanupPlan{}, fmt.Errorf("exact %s candidate unavailable or changed: %w", label, ErrCandidateChanged)
 	}
 	mode, err := CandidateMode(selected, now)
 	if err != nil || mode != requiredMode || ctx.Err() != nil {
@@ -114,7 +114,7 @@ func (p candidateCleanupPlan) execute(ctx context.Context, store *state.Store, s
 			return err
 		}
 		if !candidateStillCurrent(store, p.candidate, p.now, p.options) {
-			return fmt.Errorf("task completion changed or workspace candidate changed during cleanup; preview again")
+			return ErrCandidateChanged
 		}
 		if p.alreadyMissing {
 			// Successful no-ops need the same final lifecycle and path evidence.

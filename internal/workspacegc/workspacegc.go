@@ -161,6 +161,10 @@ func InspectPlan(records []state.TaskRecord, refs []state.SourceRefRecord, now t
 // failure. Only the collected-resource guard may use it to defer a candidate.
 var ErrResourceRefreshPending = errors.New("resource list refresh pending; collect local resources before cleanup")
 
+// ErrCandidateChanged is emitted only before any provider dispatch, when the
+// current task/reference snapshot cannot authorize the planned candidate.
+var ErrCandidateChanged = errors.New("task completion changed or workspace candidate changed during cleanup; preview again")
+
 // Sweep keeps only the identities of unprocessed candidates across a pause in
 // scheduled GC. Each pass rebuilds the plan; it never reuses a prepared bundle.
 // A sweep is owned by the daemon's serialized local refresh/cleanup path.
@@ -241,10 +245,16 @@ func run(ctx context.Context, store *state.Store, cleanupService cleanup.Service
 			prepared, err = prepareCandidateCleanup(ctx, cleanupService, candidate, now, options)
 		}
 		if err != nil {
-			if sweep != nil && !sweep.fresh() {
-				// An interrupted read cannot establish a lasting refusal either.
-				sweep.pending[key] = struct{}{}
-				return result, ErrResourceRefreshPending
+			if sweep != nil {
+				if !sweep.fresh() {
+					// An interrupted read cannot establish a lasting refusal either.
+					sweep.pending[key] = struct{}{}
+					return result, ErrResourceRefreshPending
+				}
+				if errors.Is(err, ErrCandidateChanged) {
+					sweep.pending[key] = struct{}{}
+					return result, err
+				}
 			}
 			result.skip(candidate, err, logger)
 			continue
@@ -258,9 +268,9 @@ func run(ctx context.Context, store *state.Store, cleanupService cleanup.Service
 			_, runtimeChanged, err = prepared.execute(ctx, store, cleanupService)
 		}
 		if err != nil {
-			if sweep != nil && errors.Is(err, ErrResourceRefreshPending) {
-				// The resource guard refused before dispatch. Retain the identity,
-				// but discard the prepared bundle and yield to local collection.
+			if sweep != nil && (errors.Is(err, ErrResourceRefreshPending) || errors.Is(err, ErrCandidateChanged)) {
+				// A guard refused before dispatch. Retain the identity, not the
+				// prepared bundle. A new task snapshot can change eligibility.
 				sweep.pending[key] = struct{}{}
 				return result, err
 			}
