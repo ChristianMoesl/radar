@@ -59,8 +59,10 @@ The shared native inventory paginator accepts only its canonical unpadded
 base64url snapshot/decimal-offset format, matching the receiving contracts.
 Newline and unused-bit encodings, signed offsets and leading-zero aliases are
 rejected without echoing the cursor. Canonical zero-offset and terminal-empty
-pages remain supported. This does not change snapshot contents, scope selection,
-evidence freshness, probe approval or maintenance consent.
+pages remain supported. The native diagnostic log reader now enforces the same
+canonical encoding and decimal-offset rules, including rejection of signed zero;
+log contents, file bounds and snapshot/filter binding are unchanged. This does not
+change scope selection, evidence freshness, probe approval or maintenance consent.
 
 Workspace/repository policy and exact runtime/agent probe reads also sanitize
 malformed JSON and host execution failures before returning an error. Private

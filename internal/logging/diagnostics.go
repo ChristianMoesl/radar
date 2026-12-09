@@ -153,12 +153,14 @@ func diagnosticLogPage(query LogQuery, data []byte, offset, size, modified int64
 	start := 0
 	if cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(cursor)
+		// Match native inventory continuations: decodable newline/unused-bit
+		// aliases are not the exact canonical cursor returned by this reader.
 		parts := strings.Split(string(raw), ":")
-		if err != nil || len(parts) != 2 || parts[0] != snapshot {
+		if err != nil || base64.RawURLEncoding.EncodeToString(raw) != cursor || len(parts) != 2 || parts[0] != snapshot {
 			return LogPage{}, ErrDiagnosticLogSnapshotChanged
 		}
 		start, err = strconv.Atoi(parts[1])
-		if err != nil || start < 0 {
+		if err != nil || start < 0 || strconv.Itoa(start) != parts[1] {
 			return LogPage{}, errors.New("invalid diagnostic log cursor")
 		}
 	}
