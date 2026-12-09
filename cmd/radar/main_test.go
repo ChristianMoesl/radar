@@ -151,7 +151,7 @@ github:
 }
 
 func TestActivityPublishesAndRequestsOnlyLocalRefresh(t *testing.T) {
-	// Keep the socket path short without requiring executable global /tmp.
+	// Keep the fake executable in the checkout (TMPDIR can be noexec).
 	dir, err := os.MkdirTemp(".", ".radar-activity-")
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +161,13 @@ func TestActivityPublishesAndRequestsOnlyLocalRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "s")
+	// The checkout itself can be too deeply nested for a Unix socket on macOS.
+	socketDir, err := os.MkdirTemp("", "ra-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(socketDir)
+	path := filepath.Join(socketDir, "s")
 	output := filepath.Join(dir, "args")
 	t.Setenv("RADAR_SOCKET", path)
 	t.Setenv("TMUX_PANE", "%12")

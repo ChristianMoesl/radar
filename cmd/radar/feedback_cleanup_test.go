@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -33,7 +35,7 @@ func manualCLIView(scope, feedbackID, scopeID string) protocol.DiagnosticCleanup
 	zero := 0
 	return protocol.DiagnosticCleanup{Schema: protocol.DiagnosticsVersion, Operation: "cleanup", Mode: "preview", Scope: scope, RecordID: "record", TaskID: 7, FeedbackWorkspaceID: feedbackID, ScopeWorkspaceID: scopeID, Evidence: "native_exact_manual_cleanup_plan_not_consent", Status: "preview", Problem: "none", PlanID: strings.Repeat("a", 64), ExpiresAt: time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano), Revision: 1, Targets: []protocol.DiagnosticCleanupTarget{{ID: "cleanup-target:" + strings.Repeat("b", 64), RecordID: "record", TaskID: 7, Provider: "git", Effect: "remove_worktree_and_local_changes", BranchEffect: "delete_local_branch", CleanupMode: "manual", Preserved: []string{"remote_repositories"}, Safety: []protocol.DiagnosticCleanupSafety{}, OwnershipEvidence: "fresh_bounded_registration", AgentOwnerCount: &zero, LeaseEvidence: "unknown_no_lock_file", ExecutionEligibility: "unknown_fresh_execution_guards_not_run"}}, Limitations: protocol.DiagnosticCleanupLimitations()}
 }
-func serveManualCLI(t *testing.T, handle func(protocol.Request) any) <-chan protocol.Request {
+func serveManualCLI(t *testing.T, allowEarlyClose bool, handle func(protocol.Request) any) <-chan protocol.Request {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "mc-")
 	if err != nil {
@@ -60,6 +62,10 @@ func serveManualCLI(t *testing.T, handle func(protocol.Request) any) <-chan prot
 		if err = json.NewDecoder(conn).Decode(&req); err == nil {
 			seen <- req
 			err = json.NewEncoder(conn).Encode(handle(req))
+			// The bounded reader can close before an oversized frame is fully written.
+			if allowEarlyClose && (errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET)) {
+				err = nil
+			}
 		}
 		done <- err
 	}()
@@ -97,7 +103,7 @@ func TestFeedbackManualCleanupExactScopeRPCAndReturnedPartial(t *testing.T) {
 					view.CompletedTargets = &zero
 					view.Execution = &protocol.OperationCleanupExecution{Stage: "provider_call", AttemptedTargets: 1}
 				}
-				seen := serveManualCLI(t, func(protocol.Request) any { return protocol.Response{OK: true, DiagnosticCleanup: &view} })
+				seen := serveManualCLI(t, false, func(protocol.Request) any { return protocol.Response{OK: true, DiagnosticCleanup: &view} })
 				out, err := feedbackManualCleanup(anchor, scope, "record", mode, plan)
 				if err != nil || out["available"] != true || !reflect.DeepEqual(out["cleanup"], &view) {
 					t.Fatalf("result=%+v err=%v", out, err)
@@ -157,9 +163,12 @@ func TestFeedbackManualCleanupRejectsChangedPrivateOrUnavailableNativeResults(t 
 			case "oversized":
 				frame["secret"] = strings.Repeat("x", 40*1024)
 			}
-			seen := serveManualCLI(t, func(protocol.Request) any { return frame })
+			seen := serveManualCLI(t, kind == "oversized", func(protocol.Request) any { return frame })
 			out, err := feedbackManualCleanup(anchor, "origin", "record", "preview", "")
 			<-seen
+			if kind == "oversized" && (err != nil || out["reason"] != "cleanup_outcome_unknown_do_not_replay") {
+				t.Fatalf("expected bounded transport refusal, got %v, %v", out, err)
+			}
 			encoded, _ := json.Marshal(out)
 			if (err == nil && (out == nil || out["available"] != false)) || strings.Contains(string(encoded), "private-sentinel") || (err != nil && strings.Contains(err.Error(), "private-sentinel")) {
 				t.Fatalf("unsafe result %s %v", encoded, err)
