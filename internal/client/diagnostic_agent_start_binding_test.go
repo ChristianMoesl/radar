@@ -77,7 +77,7 @@ func agentStartBindingFixture(t *testing.T) (protocol.DiagnosticMaintenanceReque
 }
 
 func TestDiagnosticAgentStartApplyRejectsInvalidOriginalBeforeSocketIO(t *testing.T) {
-	for _, kind := range []string{"zero", "expired", "extended", "apply_view", "plan", "parent", "agent", "scope", "schema", "limits", "observed", "running", "dispatched", "operation", "mode", "request_operation", "request_mode", "request_schema", "request_path"} {
+	for _, kind := range []string{"zero", "expired", "extended", "apply_view", "plan", "parent", "agent", "scope", "schema", "limits", "observed", "running", "dispatched", "operation", "mode", "request_operation", "request_mode", "request_schema", "request_path", "effects"} {
 		t.Run(kind, func(t *testing.T) {
 			q, original := agentStartBindingFixture(t)
 			switch kind {
@@ -117,6 +117,8 @@ func TestDiagnosticAgentStartApplyRejectsInvalidOriginalBeforeSocketIO(t *testin
 				q.Mode = "preview"
 			case "request_schema":
 				q.Schema--
+			case "effects":
+				original.Effects = protocol.DiagnosticAgentStartEffects{}
 			case "request_path":
 				q.Workspace = "PRIVATE/relative"
 			}
@@ -152,7 +154,7 @@ func TestDiagnosticAgentStartApplyRejectsInvalidOriginalBeforeSocketIO(t *testin
 
 func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testing.T) {
 	for _, scope := range []string{"origin", "feedback", "installation"} {
-		for _, kind := range []string{"valid", "record", "task", "feedback", "workspace", "expiry_shortened", "expiry_extended", "revision", "desired", "handler_error", "cancelled", "observed_desired", "observed_original", "no_listener", "refusal"} {
+		for _, kind := range []string{"valid", "record", "task", "feedback", "workspace", "expiry_shortened", "expiry_extended", "revision", "desired", "handler_error", "cancelled", "observed_desired", "observed_original", "no_listener", "refusal", "effects"} {
 			t.Run(scope+"/"+kind, func(t *testing.T) {
 				q, original := agentStartBindingFixture(t)
 				q.Scope, original.Scope = scope, scope
@@ -204,6 +206,9 @@ func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testi
 					valid = false
 				case "desired":
 					applied.DesiredBefore = !applied.DesiredBefore
+					valid = false
+				case "effects":
+					applied.Effects.Note = "retain"
 					valid = false
 				case "handler_error":
 					applied.Problem, applied.Outcome = "native_error", "unverified_may_be_partial"
