@@ -12,12 +12,12 @@ func TestDiagnosticAgentStartClientNestedObservationsFailClosed(t *testing.T) {
 	_ = json.Unmarshal(agentStartWireFixture(), &base)
 	v := base["diagnostic_agent_start"].(map[string]any)
 	v["mode"], v["outcome"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "native_handler_returned_unverified", "operation", "native_start_callback_entered_not_process_outcome", true
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "matching_desired_definition", "runner": "no_listener_and_no_live_observed_owner", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "matching_desired_definition", "runner": "no_listener_and_no_live_observed_owner", "runner_log": "original_log_absence_preserved", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(base)
 	if _, err := decodeDiagnosticAgentStart(raw); err != nil {
 		t.Fatal("finite independently observed result rejected", err)
 	}
-	for _, key := range []string{"evidence", "registration", "runner", "observed_at"} {
+	for _, key := range []string{"evidence", "registration", "runner", "runner_log", "observed_at"} {
 		for _, mutation := range []string{"missing", "null", "private", "duplicate", "folded"} {
 			t.Run(key+"/"+mutation, func(t *testing.T) {
 				var changed map[string]any
@@ -49,6 +49,8 @@ func TestDiagnosticAgentStartClientNestedObservationsFailClosed(t *testing.T) {
 		strings.Replace(string(raw), `"observation":{`, `"observation":{"hash":"PRIVATE",`, 1),
 		strings.Replace(string(raw), `"observation":{`, `"observation":{"checkpoint":{"payload":"PRIVATE"},`, 1),
 		strings.Replace(string(raw), `"registration":"matching_desired_definition"`, `"registration":"matching_desired_definition","regist\u0072ation":"original_preserved"`, 1),
+		strings.Replace(string(raw), `"runner_log":"original_log_absence_preserved"`, `"runner_log":"original_log_absence_preserved","runner\u005flog":"unknown"`, 1),
+		strings.Replace(string(raw), `"runner_log":"original_log_absence_preserved"`, `"runner_log":"original_regular_log_retained"`, 1),
 		strings.Replace(string(raw), `"problem":"none"`, `"problem":"cancelled_or_timed_out"`, 1),
 	} {
 		if _, err := decodeDiagnosticAgentStart([]byte(bad)); err == nil {

@@ -41,16 +41,21 @@ type AgentStartPreview struct {
 // Present means a matching native hello/snapshot, not completed startup/work or
 // OS peer/PID-incarnation attestation. Absence requires no listener and no live
 // recorded owner. Neither state proves resource/lease/workspace/sandbox outcomes.
+// RunnerLog independently describes only the original/accepted regular target
+// or preserved original absence, never contents, append success or byte ownership.
+// Unsafe/unavailable/log-only drift leaves that field unknown independently.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
 	ObservedAt   time.Time
 	Registration AgentStartRegistrationState
 	Runner       AgentStartRunnerState
+	RunnerLog    AgentStartRunnerLogState
 }
 
 type AgentStartRegistrationState string
 type AgentStartRunnerState string
+type AgentStartRunnerLogState string
 
 const (
 	AgentStartRegistrationUnknown  AgentStartRegistrationState = ""
@@ -59,6 +64,10 @@ const (
 	AgentStartRunnerUnknown        AgentStartRunnerState       = ""
 	AgentStartRunnerPresent        AgentStartRunnerState       = "matching_listener_present"
 	AgentStartRunnerAbsent         AgentStartRunnerState       = "no_listener_and_no_live_observed_owner"
+	AgentStartRunnerLogUnknown     AgentStartRunnerLogState    = ""
+	AgentStartRunnerLogOriginal    AgentStartRunnerLogState    = "original_regular_log_retained"
+	AgentStartRunnerLogCreated     AgentStartRunnerLogState    = "accepted_created_log_present"
+	AgentStartRunnerLogAbsent      AgentStartRunnerLogState    = "original_log_absence_preserved"
 )
 
 // AgentStartPlan retains one bounded native capture and its ORIGINAL guard.

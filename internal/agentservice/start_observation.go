@@ -56,6 +56,9 @@ func (c *startCapture) observeStart(ctx context.Context,
 		// Never contact a peer on behalf of a changed/replacement definition.
 		return observed
 	}
+	// Metadata only: never open/read runner.log. A log-only failure must not
+	// erase independently grounded registration/listener evidence.
+	logBefore, logBeforeErr := captureStartLog(ctx, c.reg.ID)
 	status, probeErr := probe(ctx, reg)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -72,6 +75,24 @@ func (c *startCapture) observeStart(ctx context.Context,
 	after, _, err := capture(c.reg.ID)
 	if err != nil || !sameDirectories(after) || !before.same(after) || !live() {
 		return integration.AgentStartObservation{}
+	}
+	logAfter, logAfterErr := captureStartLog(ctx, c.reg.ID)
+	if !live() {
+		return integration.AgentStartObservation{}
+	}
+	if logBeforeErr == nil && logAfterErr == nil && sameStartLog(logBefore, logAfter) && sameStartLog(c.log, logAfter) {
+		if original, ok := c.runner.Declaration(); ok {
+			switch {
+			case original.LogExists && c.log != nil:
+				observed.RunnerLog = integration.AgentStartRunnerLogOriginal
+			case !original.LogExists && c.log != nil:
+				// c.log advances only after the native exclusive creation has
+				// accepted its descriptor and named leaf, never from observation.
+				observed.RunnerLog = integration.AgentStartRunnerLogCreated
+			case !original.LogExists && c.log == nil:
+				observed.RunnerLog = integration.AgentStartRunnerLogAbsent
+			}
+		}
 	}
 	observed.ObservedAt = time.Now().UTC()
 	return observed

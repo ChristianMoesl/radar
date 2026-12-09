@@ -112,7 +112,7 @@ loaded code or detection of changes restored between point-in-time checks.
 
 `protocol.DiagnosticAgentStart` and the pure private daemon projector expose only
 finite identity, capture/dispatch/handler facts, the prospective category/count
-summary below and independently read registration/listener observations. They do
+summary below and independently read registration/listener/runner-log-target observations. They do
 not expose the exact private policy tables above.
 The public dispatcher does not route startup; a strict staged client contract
 is not an enabled control. The private synchronous approval hook is also not
@@ -139,6 +139,38 @@ already stopped registration is not atomic restart. No automatic replay or retry
 silent replan, alternate executor, capability/schema or persisted-format change is
 introduced by this audit. Partial effects may survive failure, cancellation or a
 lost reply without rollback or renewed admission.
+
+## Independent runner-log target observation
+
+After the original native effect sequence is entered, `Observation().RunnerLog`
+adds one independently grounded resource fact, separate from handler success and
+from prospective `Effects.RunnerLog` policy. Two bounded `Lstat` metadata reads
+bracket the existing native listener probe under the original directory/leaf
+continuity checks and earliest caller/original deadline. No log contents, sizes,
+timestamps, paths, inode identifiers or provider errors enter the finite result.
+
+* `original_regular_log_retained`: both reads match the original accepted regular
+  log identity and mode; the captured policy was append-original.
+* `accepted_created_log_present`: both reads match the exact target accepted by
+  native exclusive creation after original absence, not an arbitrary new file.
+* `original_log_absence_preserved`: original absence and no accepted creation are
+  still observed; absence after an accepted creation is not this state.
+* `unknown`: unavailable, unsafe, replaced, permission-changed or interval-drifting
+  log evidence. **Log-only uncertainty does not erase registration/listener facts.**
+
+Regular-file growth is allowed; metadata is not contents, append success, byte
+attribution, loaded code or completed startup. External writers/hard-link aliases
+and changes restored between reads are not excluded. These point-in-time facts
+are not a reservation, rollback or permission to replay. Preview, pre-native
+refusal and cancellation/expiry do not gain observations. Shared observation
+inspection is immutable and performs no I/O. Invalid/private enums are withheld.
+
+The strict staged `runner_log` member is required, including explicit unknown;
+missing/null/duplicate/folded/private members and policy-inconsistent claims
+refuse. Log facts can survive a native error without rewriting handler status.
+This adds no public startup routing, consent authority, schema/capability or
+persisted-format change. Complete exact-effect consent and other independently
+grounded per-resource outcomes remain required; restart remains separate.
 
 ## Staged finite effect summary
 

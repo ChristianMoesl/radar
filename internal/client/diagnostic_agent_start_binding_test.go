@@ -215,7 +215,7 @@ func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testi
 				case "cancelled":
 					applied.Problem, applied.Outcome = "cancelled_or_timed_out", "unverified_may_be_partial"
 				case "observed_desired", "observed_original", "no_listener":
-					applied.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "matching_listener_present", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+					applied.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "matching_listener_present", RunnerLog: "accepted_created_log_present", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 					if kind == "observed_original" {
 						applied.Problem, applied.Outcome, applied.Observation.Registration = "native_error", "unverified_may_be_partial", "original_preserved"
 					}

@@ -69,7 +69,7 @@ execution or guard call. Missing or duplicate providers refuse. This private
 in-process capability does not enable daemon/client/CLI/Pi startup controls.
 
 After the original native effect sequence is entered, `Observation()` publishes
-only immutable, independently read registration/listener facts, separately from
+only immutable, independently read registration/listener/runner-log-target facts, separately from
 its handler error. A failed workspace preparation or launch may leave the
 original registration or accepted desired intent; a later error may leave a
 matching listener. None of these observations attributes effects to this attempt
@@ -121,7 +121,7 @@ cooperative 15-second cap. Absolute deadline expiry is checked even before timer
 notification. The original native guard rechecks scope and resource publication
 AFTER approval and native reads, before entering the original startup sequence.
 
-Native handler status and finite independently read registration/listener facts
+Native handler status and finite independently read registration/listener/log-target facts
 remain separate. Unknown provider enums or stale/future observations are withheld,
 not exposed as private payloads or refreshed by another read. Cancellation/expiry
 withholds observations even when triggered during inspection. Once the original
@@ -665,7 +665,7 @@ schema 44/`runtime_controls:false` remains unchanged.
 ## Finite startup response contract and strict client boundary
 
 `DiagnosticAgentStart` defines only bounded public identity, capture/dispatch/
-handler facts and finite independently read registration/listener observations.
+handler facts and finite independently read registration/listener/log-target observations.
 It is not the private effect-policy approval view. A pure private daemon projector
 checks this contract without I/O, native execution or retained admission changes;
 no public daemon dispatcher calls it. Startup/restart remain unsupported and
@@ -801,6 +801,7 @@ never restore retry authority. Ordinary native lifecycle/execution is unchanged.
 
 The immutable post-attempt registration/listener observation still performs no
 config, token or checkpoint-content reads and never claims loaded configuration.
+See [log target facts](guarded-agent-start-disclosure.md#independent-runner-log-target-observation).
 This is point-in-time admission, not an atomic filesystem reservation, detection
 of restored changes, executable/script/environment attestation, complete effect
 disclosure, actual fresh user consent or an independently grounded resource

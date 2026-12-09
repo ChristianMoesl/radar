@@ -271,7 +271,7 @@ func TestNativeStartObservationImmutableOneUseAndConcurrentCopies(t *testing.T) 
 			got := plan.Observation()
 			attempted := kind == "concurrent" || kind == "native_error" || kind == "guard_error"
 			if attempted {
-				if got.Registration != integration.AgentStartRegistrationOriginal || got.Runner != integration.AgentStartRunnerAbsent || got.ObservedAt.IsZero() {
+				if got.Registration != integration.AgentStartRegistrationOriginal || got.Runner != integration.AgentStartRunnerAbsent || got.RunnerLog != integration.AgentStartRunnerLogAbsent || got.ObservedAt.IsZero() {
 					t.Fatal("handler failure erased independent reads", got)
 				}
 			} else if got != (integration.AgentStartObservation{}) {
@@ -279,6 +279,7 @@ func TestNativeStartObservationImmutableOneUseAndConcurrentCopies(t *testing.T) 
 			}
 			copy, frozen := plan, got
 			got.Runner = integration.AgentStartRunnerPresent
+			got.RunnerLog = integration.AgentStartRunnerLogCreated
 			cancel()
 			dir, _ := instanceDir(reg.ID)
 			if err := os.Rename(dir, dir+".retained"); err != nil {

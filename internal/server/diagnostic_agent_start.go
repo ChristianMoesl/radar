@@ -253,5 +253,10 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
+	switch o.RunnerLog {
+	case integration.AgentStartRunnerLogUnknown, integration.AgentStartRunnerLogOriginal, integration.AgentStartRunnerLogCreated, integration.AgentStartRunnerLogAbsent:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	return o
 }
