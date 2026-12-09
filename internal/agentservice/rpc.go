@@ -15,13 +15,16 @@ import (
 func call(ctx context.Context, path, method string, params any, target any) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	// Check before our own deferred cancel: a cancelled transport must not
-	// certify success, even if decoding finished concurrently with cancellation.
+	// Check before our own deferred cancel, including absolute expiry when
+	// timer notification lags. Decoding already entered is not rolled back.
 	defer func() {
-		if ctx.Err() != nil {
-			err = ctx.Err()
+		if contextErr := removalContextError(ctx); contextErr != nil {
+			err = contextErr
 		}
 	}()
+	if err := removalContextError(ctx); err != nil {
+		return err
+	}
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
 		return err
@@ -46,7 +49,7 @@ func call(ctx context.Context, path, method string, params any, target any) (err
 	if len(encoded) > protocol.AgentMaxFrameBytes {
 		return fmt.Errorf("agent request exceeds 1 MiB")
 	}
-	if err := ctx.Err(); err != nil {
+	if err := removalContextError(ctx); err != nil {
 		return err
 	}
 	if _, err := conn.Write(append(encoded, '\n')); err != nil {
@@ -98,7 +101,7 @@ func call(ctx context.Context, path, method string, params any, target any) (err
 	if response.Error != nil {
 		return &protocol.AgentRPCError{Code: response.Error.Code, Message: response.Error.Message}
 	}
-	if err := ctx.Err(); err != nil {
+	if err := removalContextError(ctx); err != nil {
 		return err
 	}
 	if target != nil {

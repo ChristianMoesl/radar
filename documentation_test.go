@@ -422,7 +422,7 @@ func TestDocumentationNativeAgentRPCCancellationBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"five-second cap", "cancellation closes the connected socket", "before writing the encoded request", "before decoding a result into its target", "void shutdown reply", "target decoding already entered is not rolled back", "No transport retry is added"} {
+	for _, want := range []string{"five-second cap", "cancellation closes the connected socket", "before writing the encoded request", "before decoding a result into its target", "void shutdown reply", "target decoding already entered is not rolled back", "No transport retry is added", "Absolute\ncaller expiry", "even while timer notification lags", "expiry during result decoding overrides even a decoder error", "without rolling back target changes"} {
 		if !strings.Contains(doc.Content, want) {
 			t.Errorf("missing native RPC cancellation contract %q", want)
 		}
