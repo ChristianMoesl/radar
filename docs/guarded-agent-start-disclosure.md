@@ -111,8 +111,9 @@ loaded code or detection of changes restored between point-in-time checks.
 ## Public approval and outcome gap
 
 `protocol.DiagnosticAgentStart` and the pure private daemon projector expose only
-finite identity, capture/dispatch/handler facts and independently read
-registration/listener observations. They do not expose the policy tables above.
+finite identity, capture/dispatch/handler facts, the prospective category/count
+summary below and independently read registration/listener observations. They do
+not expose the exact private policy tables above.
 The public dispatcher does not route startup; a strict staged client contract
 is not an enabled control. The private synchronous approval hook is also not
 proof of interactive consent.
@@ -138,3 +139,59 @@ already stopped registration is not atomic restart. No automatic replay or retry
 silent replan, alternate executor, capability/schema or persisted-format change is
 introduced by this audit. Partial effects may survive failure, cancellation or a
 lost reply without rollback or renewed admission.
+
+## Staged finite effect summary
+
+`DiagnosticAgentStart.Effects` now summarizes validated original private policy
+without serializing it. This is **not complete effect disclosure or consent**:
+same-count command replacements, different private paths/arguments/records and
+other same-category effects may have identical summaries. No digest or summary
+is an executor, a substitute for exact-effect review or verified resource outcomes.
+
+This extends only the strict staged startup response and its pure private daemon
+projector. Public startup routing, CLI/Pi advertisement and existing public
+schema 44 transport remain unchanged; `runtime_controls:false` stays explicit.
+It is not a new inspection endpoint. Enabling startup still requires a coordinated
+version-matched public contract and actual fresh exact-target private-effect
+approval, not a routing flip or implicit approval of these counts.
+
+Every field is required and bounded; zero/missing policy is not known none. The
+projector checks each original private snapshot against the same runner workspace
+before summarizing. Missing/mismatched policy refuses without I/O, native execution,
+or consuming/replacing retained admission. Local no-sandbox lists and explicitly
+validated empty sandbox policies retain their native distinct absence rules.
+Client decoding rejects missing/null, duplicate, folded and unknown nested fields;
+apply replies must retain the exact original summary, independently of handler and
+observation changes. These checks do not attest hidden selectors or user consent.
+
+| Field | Prospective category/count only; exact selectors remain private |
+| --- | --- |
+| `Evidence` | `captured_native_effect_categories_not_consent`, not live state. |
+| `WorkspaceMode` | Original local or sbx execution policy. |
+| `SetupLocation` | Known none, host or sandbox; no command/source/directory text. |
+| `SetupMembers` | Members with unscheduled commands, not all workspace members. |
+| `SetupCommands` | Ordered command count, not command identity or execution. |
+| `Sandbox` | None, retain, resume, create or recreate; recreate can interrupt work. |
+| `ReadinessArguments` | Original optional argv count, including empty arguments; not observed readiness. |
+| `Note` | None, retain, attach or create_attach, not title/link/path or note outcome. |
+| `SharedDirectory` | None or ensure_private mode 0700 policy, not creation or chmod success. |
+| `RegistryWrites` | Conditional original checkpoint-write count, not records or completed writes. |
+| `Worktrees` | Original EnsureWorktree request count, not branch/ref/copy-file authority. |
+| `ReadOnlyMounts` | Read-only same-path binding count, not observed filesystem access. |
+| `WritableMounts` | Writable same-path binding count, including the sandbox primary mount. |
+| `DesiredPorts` | Desired localhost TCP IPv4 pair count, not all mutations or exposure. |
+| `PortPublications` | Original ordered publish-command count, not successful publications. |
+| `PortUnpublications` | Original removal-command count; targets all address bindings per selector. |
+| `RunnerRuntime` | Explicit override or supplied materialize-or-reuse policy, not cache presence/code. |
+| `RunnerLog` | Append original or exclusive-create policy, not log contents or observed creation. |
+| `DesiredRegistration` | Replace with Desired=true even when already true; unknown extensions may be lost. |
+| `ListenerDirectory` | Recursive mode 0700 parent preparation; existing permissions/symlinks retained. |
+
+Counts are at most 4,096 per original collection; mount and port-change totals
+share that bound. Setup known-none requires zero members/commands; a nonempty
+location requires at least one member and one command per counted member.
+Registry policy has at least its two native fixed checkpoints. Local policy
+cannot advertise sandbox setup/readiness/shared-directory/mount/port effects;
+sandbox policy requires the original writable primary mount. Unknown enum values
+never become free-form public strings. All outcomes remain independently grounded
+or unknown; no native, persisted-format, admission, replay or rollback changes.

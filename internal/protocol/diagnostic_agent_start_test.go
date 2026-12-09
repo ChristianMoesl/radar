@@ -8,7 +8,7 @@ import (
 
 func agentStartContractFixture() (DiagnosticAgentStart, DiagnosticMaintenanceRequest) {
 	q := DiagnosticMaintenanceRequest{Schema: DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", ParentID: "record", AgentID: "worker"}
-	v := DiagnosticAgentStart{Schema: DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", RecordID: "record", TaskID: 7, AgentID: "worker", FeedbackWorkspaceID: "feedback", ScopeWorkspaceID: "origin", AgentWorkspaceID: "origin", Evidence: "native_exact_agent_start_plan_not_consent", PlanID: strings.Repeat("a", 64), ExpiresAt: time.Now().Add(30 * time.Second).UTC().Format(time.RFC3339Nano), Revision: 1, DesiredBefore: true, RunningBefore: false, DispatchEvidence: "not_dispatched", Problem: "none", Outcome: "not_attempted", Observation: UnknownDiagnosticAgentStartObservation(), Limitations: DiagnosticAgentStartLimitations()}
+	v := DiagnosticAgentStart{Schema: DiagnosticsVersion, Operation: "agent_start", Mode: "preview", Scope: "origin", RecordID: "record", TaskID: 7, AgentID: "worker", FeedbackWorkspaceID: "feedback", ScopeWorkspaceID: "origin", AgentWorkspaceID: "origin", Evidence: "native_exact_agent_start_plan_not_consent", PlanID: strings.Repeat("a", 64), ExpiresAt: time.Now().Add(30 * time.Second).UTC().Format(time.RFC3339Nano), Revision: 1, DesiredBefore: true, RunningBefore: false, DispatchEvidence: "not_dispatched", Problem: "none", Outcome: "not_attempted", Observation: UnknownDiagnosticAgentStartObservation(), Effects: startEffectsContractFixture(), Limitations: DiagnosticAgentStartLimitations()}
 	return v, q
 }
 func TestDiagnosticAgentStartFiniteContract(t *testing.T) {

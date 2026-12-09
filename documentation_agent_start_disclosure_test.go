@@ -142,3 +142,40 @@ func TestDocumentationRetainedNodeBootstrapBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationStagedAgentStartEffectSummary(t *testing.T) {
+	doc, err := radar.Read("docs/guarded-agent-start-disclosure.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, ok := strings.Cut(doc.Content, "## Staged finite effect summary\n")
+	if !ok {
+		t.Fatal("missing staged effect summary boundary")
+	}
+	shape := reflect.TypeFor[protocol.DiagnosticAgentStartEffects]()
+	seen := map[string]bool{}
+	for _, line := range strings.Split(section, "\n") {
+		field, ok := strings.CutPrefix(line, "| `")
+		if !ok {
+			continue
+		}
+		field, detail, ok := strings.Cut(field, "` | ")
+		if !ok || strings.Trim(detail, " |") == "" {
+			t.Fatalf("malformed summary row %q", line)
+		}
+		if _, ok := shape.FieldByName(field); !ok || seen[field] {
+			t.Errorf("unknown or duplicate effect summary field %q", field)
+		}
+		seen[field] = true
+	}
+	for i := 0; i < shape.NumField(); i++ {
+		if !seen[shape.Field(i).Name] {
+			t.Errorf("missing staged effect summary field %s", shape.Field(i).Name)
+		}
+	}
+	for _, want := range []string{"not complete effect disclosure or consent", "same-count command replacements", "without I/O, native execution", "consuming/replacing retained admission", "schema 44 transport remain unchanged", "missing/null", "exact original summary", "PortUnpublications", "No digest or summary"} {
+		if !strings.Contains(section, want) {
+			t.Errorf("missing finite-summary boundary %q", want)
+		}
+	}
+}

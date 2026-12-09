@@ -11,7 +11,7 @@ import (
 )
 
 // DiagnosticAgentStart is a finite response contract, not enabled startup
-// routing, private effect disclosure, consent or work/resource proof. Startup
+// routing, complete effect disclosure, consent or work/resource proof. Startup
 // remains unsupported until fresh exact-target approval/outcome binding exists.
 // Captured running/desired facts are explicitly before execution.
 type DiagnosticAgentStart struct {
@@ -37,6 +37,7 @@ type DiagnosticAgentStart struct {
 	OperationID            string                          `json:"operation_id,omitempty"`
 	ResourceRefreshPending bool                            `json:"resource_refresh_pending"`
 	Observation            DiagnosticAgentStartObservation `json:"observation"`
+	Effects                DiagnosticAgentStartEffects     `json:"effects"`
 	Limitations            []string                        `json:"limitations"`
 }
 
@@ -74,7 +75,8 @@ func DiagnosticAgentStartLimitations() []string {
 		"one_exact_current_task_agent_ref_and_registered_feedback_scope_no_subset",
 		"preview_retains_original_native_stopped_registration_owner_and_full_workspace_plan_without_effects",
 		"running_false_and_desired_before_are_capture_facts_not_post_apply_state",
-		"original_setup_sandbox_mount_port_readiness_worktree_note_shared_directory_registry_policy_stays_private",
+		"effect_categories_and_counts_only_original_selectors_commands_arguments_and_records_stay_private",
+		"prospective_effect_summary_not_complete_disclosure_consent_or_resource_outcomes",
 		"apply_may_prepare_resources_persist_desired_true_and_launch_original_native_runner",
 		"latest_per_task_shared_maintenance_plan_one_use_original_native_30_second_expiry",
 		"plan_identity_is_freshness_not_user_consent",
@@ -111,7 +113,7 @@ func ValidDiagnosticAgentStart(v DiagnosticAgentStart, q DiagnosticMaintenanceRe
 		return false
 	}
 	raw, err := json.Marshal(v)
-	if err != nil || len(raw) > 32*1024 || !validDiagnosticAgentStartObservation(v) {
+	if err != nil || len(raw) > 32*1024 || !validDiagnosticAgentStartObservation(v) || !validDiagnosticAgentStartEffects(v.Effects) {
 		return false
 	}
 	if q.Mode == "preview" {
