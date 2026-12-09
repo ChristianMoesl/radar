@@ -478,11 +478,11 @@ func removeSandboxForRecreation(ctx context.Context, runner Runner, name, worksp
 	// the name holder before SBX resolves it. A command error is not absence
 	// evidence and must not allow another removal or create attempt.
 	// A failed create does not prove ownership of a name. Keep cleanup ID-only.
-	selector := runtime.ID
 	if replaceExisting {
-		selector = name
-	}
-	if _, err := client.Run(ctx, "", "rm", "--force", selector); err != nil {
+		if err := client.RemoveObservedRuntime(ctx, *current); err != nil {
+			return err
+		}
+	} else if _, err := client.Run(ctx, "", "rm", "--force", runtime.ID); err != nil {
 		return err
 	}
 	checks := max(policy.removalChecks, 1)

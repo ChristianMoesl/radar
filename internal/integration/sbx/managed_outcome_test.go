@@ -150,7 +150,7 @@ func TestLegacyManagedSandboxRequiresObservedLifetimeRemoval(t *testing.T) {
 					if (len(result.Targets) == 1) != success {
 						t.Error("incorrect returned-target outcome", result)
 					}
-					want := []string{"sbx ls --json", "sbx ls --json", "sbx rm --force managed-lifetime", "sbx ls --json"}
+					want := []string{"sbx ls --json", "sbx ls --json", "sbx rm --force owner-sandbox", "sbx ls --json"}
 					switch {
 					case scenario == "missing-cli":
 						want = nil
@@ -162,7 +162,7 @@ func TestLegacyManagedSandboxRequiresObservedLifetimeRemoval(t *testing.T) {
 						want = want[:3]
 					}
 					if !reflect.DeepEqual(runner.calls, want) || admissionChecks != len(want) {
-						t.Error("native commands replayed, name-addressed or missing observation", runner.calls, want, admissionChecks)
+						t.Error("unexpected removal selector, replay or missing observation", runner.calls, want, admissionChecks)
 					}
 					if !maps.Equal(original, target.Operation) {
 						t.Error("caller target changed")
@@ -222,7 +222,7 @@ func TestLegacyManagedSandboxUnverifiedOutcomeStopsLaterTargets(t *testing.T) {
 			if data, err := os.ReadFile(later); err != nil || string(data) != "retained\n" {
 				t.Fatal("later resource changed", err)
 			}
-			if !reflect.DeepEqual(runner.calls, []string{"sbx ls --json", "sbx ls --json", "sbx rm --force managed-lifetime", "sbx ls --json"}) {
+			if !reflect.DeepEqual(runner.calls, []string{"sbx ls --json", "sbx ls --json", "sbx rm --force owner-sandbox", "sbx ls --json"}) {
 				t.Fatal("unexpected retry or missing outcome read", runner.calls)
 			}
 			assertRuntimeAdmissionReleased(t, owner)

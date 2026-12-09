@@ -95,7 +95,7 @@ func TestCleanupSbxSandboxE2EUsesForceWithoutWorkspaceCWD(t *testing.T) {
 	}
 	log := strings.TrimSpace(string(logData))
 	lines := strings.Split(log, "\n")
-	expected := []string{"ls --json", "ls --json", "rm --force sandbox-lifetime", "ls --json"}
+	expected := []string{"ls --json", "ls --json", "rm --force sandbox-conn-test", "ls --json"}
 	if len(lines) != len(expected) {
 		t.Fatalf("fake sbx log = %q, want identity checks, one forced rm and an outcome observation", log)
 	}
@@ -126,7 +126,7 @@ if [ "$1" = "ls" ] && [ "$2" = "--json" ]; then
   fi
   exit 0
 fi
-if [ "$1" = "rm" ] && [ "$2" = "--force" ] && [ "$3" = "sandbox-lifetime" ] && [ "$#" = 3 ]; then
+if [ "$1" = "rm" ] && [ "$2" = "--force" ] && [ "$3" = "sandbox-conn-test" ] && [ "$#" = 3 ]; then
   touch "$SBX_REMOVED"
   exit 0
 fi

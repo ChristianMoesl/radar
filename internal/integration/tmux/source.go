@@ -48,10 +48,24 @@ func (Source) PreviewCleanup(ctx context.Context, req integration.CleanupPreview
 	if req.Mode == integration.CleanupRetire {
 		return workspace.RuntimeCleanupTargets(req.Task, "tmux")
 	}
-	_ = ctx
+	return previewCleanup(ctx, workspace.ExecRunner{}, req)
+}
+
+func previewCleanup(ctx context.Context, runner workspace.Runner, req integration.CleanupPreviewRequest) ([]protocol.CleanupTarget, error) {
 	targets := make([]protocol.CleanupTarget, 0)
+	managed := map[string]bool{}
+	if req.Mode == integration.CleanupExpired {
+		var err error
+		targets, err = previewRegisteredExpiry(ctx, runner, req.Task)
+		if err != nil {
+			return nil, err
+		}
+		for _, target := range targets {
+			managed[target.ResourceID] = true
+		}
+	}
 	for _, ref := range req.Task.SourceRefs {
-		if ref.Source != "tmux" || ref.Kind != "session" {
+		if ref.Source != "tmux" || ref.Kind != "session" || managed[ref.Title] {
 			continue
 		}
 		session := SessionTarget(protocol.Task{Kind: "session", SourceRefs: []protocol.SourceRef{ref}})

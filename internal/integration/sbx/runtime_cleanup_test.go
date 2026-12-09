@@ -113,7 +113,7 @@ func TestSandboxRetirementFailsClosedAndNeverRemovesSandbox(t *testing.T) {
 			}
 			log = strings.Join(runner.commands, "\n")
 			wantRemove := scenario == "running" || scenario == "stopped"
-			if strings.Contains(log, "sbx stop") || strings.Contains(log, "sbx rm --force container-1") != wantRemove {
+			if strings.Contains(log, "sbx stop") || strings.Contains(log, "sbx rm --force fixture") != wantRemove {
 				t.Fatalf("unsafe destructive commands:\n%s", log)
 			}
 		})

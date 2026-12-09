@@ -169,8 +169,8 @@ func cleanupRegisteredSandboxAdmitted(ctx context.Context, runner workspace.Runn
 		if target.Operation["runtime_id"] == "" {
 			return target, fmt.Errorf("sandbox removal requires a previewed runtime identity")
 		}
-		// Address only the inspected lifetime, never a reusable sandbox name.
-		if _, err := client.Run(ctx, "", "rm", "--force", runtime.ID); err != nil {
+		// SBX addresses local runtimes by name; the UUID above remains the identity check.
+		if err := client.RemoveObservedRuntime(ctx, *runtime); err != nil {
 			return target, err
 		}
 		if err := refresh(); err != nil {

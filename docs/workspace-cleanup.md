@@ -444,18 +444,26 @@ partially removed target), preserves remaining registration, and offers the same
 retry path. Fix the reported permission/identity/provider problem before retrying;
 registration-only removal is not a substitute for deleting owned resources.
 
-Registered SBX deletion requires a fresh identifiable listing proving both the
-previewed lifetime and its reusable name absent. A renamed original, replacement
+Registered expiry covers the registered terminal even if retirement already
+removed its live reference. A fresh tmux observation pins the incarnation or
+records absence. At execution Radar verifies that a terminal recorded as absent
+has not appeared; a live terminal is removed only by its admitted ID.
+
+Registered SBX deletion checks the previewed UUID and ownership before one
+name-addressed removal (local SBX resolves commands by name), then requires a
+fresh identifiable listing proving both the UUID and the name absent. A renamed original, replacement
 or ambiguous listing fails closed under retained path/name admission; no second
 removal is attempted. This bounded observation is not future-state reservation,
 safe-retry evidence or diagnostic/Pi outcome attestation.
 
 Ordinary name-only SBX Source cleanup, including targets whose registered owner
 is discovered during removal, also pins the currently observed lifetime,
-revalidates it before one ID-addressed removal, and independently checks both
+revalidates it before one name-addressed removal, and independently checks both
 name and lifetime absence. Managed targets retain actual-owner/path/name
 admission and repeat registration, filesystem, agent and cancellation checks
 around those observations, without holding the note lock across SBX commands.
+Radar locks do not prevent an external SBX client from changing the name holder
+between the UUID check and SBX resolving the removal.
 Successful command exits or errors containing `not found` are not absence
 proof. An initial complete absent-name listing has no earlier lifetime to attest.
 This does not bind a name-only preview to a runtime lifetime or grant safe-retry

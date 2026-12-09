@@ -18,12 +18,66 @@ import (
 	"radar/internal/workspacelease"
 )
 
-func retireSession(ctx context.Context, runner workspace.Runner, target protocol.CleanupTarget, verify func() (sessionlease.Identity, error), pathsAdmitted bool) (protocol.CleanupTarget, error) {
+// previewRegisteredExpiry covers the registered terminal even after retirement
+// has removed its active source reference. Only a fresh complete observation
+// can distinguish a pinned session from an already-absent no-op.
+func previewRegisteredExpiry(ctx context.Context, runner workspace.Runner, task protocol.Task) ([]protocol.CleanupTarget, error) {
+	targets, err := workspace.RuntimeCleanupTargets(task, "tmux")
+	if err != nil || len(targets) == 0 {
+		return targets, err
+	}
+	rows, err := listRuntimeSessions(ctx, runner)
+	if err != nil {
+		return nil, err
+	}
+	for i := range targets {
+		target := &targets[i]
+		expected := target.Operation["runtime_id"]
+		target.Operation["runtime_absent"] = "true"
+		if expected != "" {
+			target.Operation["session_id"] = expected[strings.LastIndex(expected, ":")+1:]
+		}
+		for _, row := range rows {
+			if row.Name != target.ResourceID {
+				if expected != "" && expected == row.sourceRefID() {
+					return nil, fmt.Errorf("registered tmux runtime was renamed; preview cleanup again")
+				}
+				continue
+			}
+			if expected != "" && expected != row.sourceRefID() {
+				return nil, fmt.Errorf("tmux runtime identity changed; preview cleanup again")
+			}
+			if row.AttachedCount > 0 {
+				return nil, fmt.Errorf("registered tmux session is attached; cannot expire workspace")
+			}
+			delete(target.Operation, "runtime_absent")
+			target.Operation["runtime_id"], target.Operation["session_id"] = row.sourceRefID(), row.ID
+		}
+	}
+	return targets, ctx.Err()
+}
+
+func listRuntimeSessions(ctx context.Context, runner workspace.Runner) ([]session, error) {
+	output, err := runner.Run(ctx, "", "tmux", "list-sessions", "-F", sessionFormat)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		detail := strings.ToLower(output + " " + err.Error())
+		if strings.Contains(detail, "no server running") || (strings.Contains(detail, "error connecting to") && strings.Contains(detail, "no such file or directory")) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return parseSessions(output)
+}
+
+func removeRegisteredSession(ctx context.Context, runner workspace.Runner, target protocol.CleanupTarget, verify func() (sessionlease.Identity, error), pathsAdmitted, expiring bool) (protocol.CleanupTarget, error) {
 	// Never mutate the caller's preview while stamping the result.
 	target.Operation = maps.Clone(target.Operation)
 	delete(target.Operation, "runtime_retired")
 	if target.Source != "tmux" || target.Kind != "session" {
-		return target, fmt.Errorf("invalid registered tmux retirement target")
+		return target, fmt.Errorf("invalid registered tmux cleanup target")
 	}
 	if err := ctx.Err(); err != nil {
 		return target, err
@@ -121,19 +175,11 @@ func retireSession(ctx context.Context, runner workspace.Runner, target protocol
 	if identity.ID == "" {
 		return target, nil
 	}
-	output, err := runner.Run(ctx, "", "tmux", "list-sessions", "-F", sessionFormat)
+	sessions, err := listRuntimeSessions(ctx, runner)
 	if err != nil {
-		detail := strings.ToLower(output + " " + err.Error())
-		if strings.Contains(detail, "no server running") || (strings.Contains(detail, "error connecting to") && strings.Contains(detail, "no such file or directory")) {
-			return target, refresh()
-		}
 		return target, err
 	}
 	if err := refresh(); err != nil {
-		return target, err
-	}
-	sessions, err := parseSessions(output)
-	if err != nil {
 		return target, err
 	}
 	for _, session := range sessions {
@@ -149,6 +195,9 @@ func retireSession(ctx context.Context, runner workspace.Runner, target protocol
 		}
 		if session.Path == "" || !owned {
 			return target, fmt.Errorf("tmux session no longer belongs to its registered workspace")
+		}
+		if expiring && session.AttachedCount > 0 {
+			return target, fmt.Errorf("registered tmux session is attached; cannot expire workspace")
 		}
 		if _, err := runner.Run(ctx, "", "tmux", "kill-session", "-t", session.ID); err != nil {
 			return target, err
@@ -169,8 +218,21 @@ func retireSession(ctx context.Context, runner workspace.Runner, target protocol
 		if remaining.ID != "" {
 			return target, fmt.Errorf("registered tmux session still exists after retirement")
 		}
-		target.Operation["runtime_retired"] = "true"
+		if !expiring {
+			target.Operation["runtime_retired"] = "true"
+		}
 		return target, nil
+	}
+	if expiring {
+		// With numeric admission, a rename must not look like disappearance.
+		remaining, err := verify()
+		if err != nil {
+			return target, err
+		}
+		if remaining.ID != "" {
+			return target, fmt.Errorf("registered tmux session still exists after cleanup")
+		}
+		return target, refresh()
 	}
 	return target, nil // Already missing; ordinary open will recreate the session.
 }

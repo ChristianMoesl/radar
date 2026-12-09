@@ -334,8 +334,8 @@ func TestManagedSandboxRetainsFullAndDiscoveredBundleThroughLaterOutcomes(t *tes
 					if len(result.Targets) != want {
 						t.Fatal("incorrect partial completion", result)
 					}
-					if strings.Join(runner.calls, "\n") != "sbx ls --json\nsbx ls --json\nsbx rm --force lifetime-1\nsbx ls --json" {
-						t.Fatal("missing observations or incorrect lifetime-addressed removal", runner.calls)
+					if strings.Join(runner.calls, "\n") != "sbx ls --json\nsbx ls --json\nsbx rm --force owner-sandbox\nsbx ls --json" {
+						t.Fatal("missing observations or incorrect guarded removal selector", runner.calls)
 					}
 					assertRuntimeAdmissionReleased(t, owner)
 				})

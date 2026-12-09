@@ -52,9 +52,18 @@ func admitCleanup(ctx context.Context, runner workspace.Runner, targets []protoc
 		if !strings.HasPrefix(expected, "tmux:session:") {
 			expected = ""
 		}
-		if mode == integration.CleanupRetire {
+		expiring := mode == integration.CleanupExpired && target.WorkspaceID != ""
+		if mode == integration.CleanupRetire || expiring {
 			name, expected = target.ResourceID, target.Operation["runtime_id"]
 			selector = "=" + name
+			if expiring {
+				if id := target.Operation["session_id"]; expected != "" && strings.HasPrefix(id, "$") {
+					selector = id
+				} else if target.Operation["runtime_absent"] != "true" || expected != "" {
+					bound.leases.Close()
+					return nil, nil, fmt.Errorf("registered tmux expiry requires a previewed identity or verified absence")
+				}
+			}
 		}
 		// Cleanup names are exact, never prefix/glob targets. Collected numeric
 		// IDs retain the reusable name so an absent runtime cannot authorize a
@@ -70,6 +79,10 @@ func admitCleanup(ctx context.Context, runner workspace.Runner, targets []protoc
 		if err != nil {
 			bound.leases.Close()
 			return nil, nil, err
+		}
+		if expiring && identity.ID != "" && (identity.Name != name || target.Operation["runtime_absent"] == "true") {
+			bound.leases.Close()
+			return nil, nil, fmt.Errorf("registered tmux session appeared or changed after preview; preview cleanup again")
 		}
 		bound.sessions[targetKey(target)] = cleanupSession{request: request, identity: identity}
 	}
@@ -90,6 +103,7 @@ func (b *admittedCleanup) Cleanup(ctx context.Context, req integration.CleanupRe
 	if !ok {
 		return req.Target, fmt.Errorf("tmux target was not admitted for cleanup")
 	}
+	expiring := req.Mode == integration.CleanupExpired && req.Target.WorkspaceID != ""
 	verify := func() (sessionlease.Identity, error) {
 		request := session.request
 		if session.identity.ID != "" {
@@ -99,10 +113,13 @@ func (b *admittedCleanup) Cleanup(ctx context.Context, req integration.CleanupRe
 		if err == nil && session.identity.ID == "" && current.ID != "" {
 			err = fmt.Errorf("tmux runtime appeared after cleanup admission; refresh and retry")
 		}
+		if err == nil && expiring && current.ID != "" && current.Name != request.Name {
+			err = fmt.Errorf("registered tmux session was renamed; preview cleanup again")
+		}
 		return current, err
 	}
-	if req.Mode == integration.CleanupRetire {
-		return retireSession(ctx, b.runner, req.Target, verify, b.pathsAdmitted)
+	if req.Mode == integration.CleanupRetire || expiring {
+		return removeRegisteredSession(ctx, b.runner, req.Target, verify, b.pathsAdmitted, expiring)
 	}
 	return cleanupSessionTarget(ctx, b.runner, req.Target, verify)
 }

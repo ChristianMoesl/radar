@@ -232,7 +232,7 @@ func TestRegisteredSandboxIOAllowsUnrelatedRecovery(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						want := "rm --force lifetime-1"
+						want := "rm --force " + owner.Sandbox.Name
 						if phase == "retirement" {
 							want = "stop lifetime-1"
 							if strings.Contains(string(calls), "rm ") {

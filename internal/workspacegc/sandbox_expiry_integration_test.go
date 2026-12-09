@@ -79,6 +79,7 @@ ls)
  fi
  printf '[{"id":"container-1","name":"registered-sandbox","status":"stopped","workspaces":[%%s]}]' '%q';;
 rm)
+ [ "$3" = registered-sandbox ] || { echo "sandbox '$3' not found" >&2; exit 1; }
  [ ! -f %q ] || exit 1
  [ %q = 'removal no-op' ] || : > %q;;
 *) exit 42;;
@@ -172,8 +173,8 @@ esac
 				if scenario == "already absent" {
 					want = 0
 				}
-				if want == 1 && !strings.Contains(string(log), "rm --force container-1") {
-					t.Fatalf("removal did not use inspected runtime ID: %s", log)
+				if want == 1 && !strings.Contains(string(log), "rm --force registered-sandbox") {
+					t.Fatalf("removal did not use the inspected runtime name: %s", log)
 				}
 				if strings.Count(string(log), "rm --force ") != want {
 					t.Fatalf("removal count: %s", log)

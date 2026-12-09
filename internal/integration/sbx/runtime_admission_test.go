@@ -191,7 +191,7 @@ func TestRegisteredSandboxIORevalidatesEveryOutcome(t *testing.T) {
 								return mutate()
 							}
 						}
-						if command == "sbx rm --force lifetime-1" {
+						if command == "sbx rm --force owner-sandbox" {
 							if change == "removal-error" {
 								return failure
 							}

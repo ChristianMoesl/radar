@@ -88,7 +88,7 @@ func TestLegacyManagedSandboxRefreshesAfterEveryObservation(t *testing.T) {
 						if change == "cancelled" && !errors.Is(err, context.Canceled) {
 							t.Fatal("cancellation lost", err)
 						}
-						want := []string{"sbx ls --json", "sbx ls --json", "sbx rm --force managed-lifetime", "sbx ls --json"}
+						want := []string{"sbx ls --json", "sbx ls --json", "sbx rm --force owner-sandbox", "sbx ls --json"}
 						if phase == "initial-absent" || !success && phase == "initial" {
 							want = want[:1]
 						} else if !success && phase == "before" {

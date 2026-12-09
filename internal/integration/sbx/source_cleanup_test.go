@@ -115,11 +115,11 @@ func TestSandboxCleanupWaitsOnlyForManagedResources(t *testing.T) {
 					t.Fatalf("stale managed target was removed: %s, %v", data, err)
 				}
 			} else {
-				expected := "ls --json\nls --json\nrm --force managed-lifetime\nls --json\n"
+				expected := "ls --json\nls --json\nrm --force managed-sandbox\nls --json\n"
 				if !tc.managed {
 					expected = "ls --json\n"
 					if !tc.missing {
-						expected += "ls --json\nrm --force standalone-lifetime\nls --json\n"
+						expected += "ls --json\nrm --force standalone-sandbox\nls --json\n"
 					}
 				}
 				if err != nil || string(data) != expected {

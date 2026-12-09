@@ -209,7 +209,7 @@ func cleanupObservedSandbox(ctx context.Context, runner workspace.Runner, target
 	if current.ID != runtime.ID {
 		return target, fmt.Errorf("sandbox runtime identity changed; preview cleanup again")
 	}
-	if _, err := client.Run(ctx, "", "rm", "--force", runtime.ID); err != nil {
+	if err := client.RemoveObservedRuntime(ctx, *current); err != nil {
 		// Provider errors, including "not found", are not absence evidence.
 		return target, err
 	}

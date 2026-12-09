@@ -95,7 +95,7 @@ func TestRegisteredSandboxRemovalIdentityFailurePreservesSuccessfulPrefix(t *tes
 			if err != nil || !reflect.DeepEqual(before, after) {
 				t.Fatal("registration changed", err)
 			}
-			if !reflect.DeepEqual(runner.commands, []string{"sbx ls --json", "sbx rm --force lifetime-1", "sbx ls --json"}) {
+			if !reflect.DeepEqual(runner.commands, []string{"sbx ls --json", "sbx rm --force owner-sandbox", "sbx ls --json"}) {
 				t.Fatal("removal replayed or broadened", runner.commands)
 			}
 			assertRuntimeAdmissionReleased(t, owner)
@@ -190,7 +190,7 @@ func TestRegisteredSandboxRemovalRequiresOriginalLifetimeAbsence(t *testing.T) {
 					initialOnly := scenario == "initial-missing" || strings.HasSuffix(scenario, "-before")
 					expected := []string{"sbx ls --json"}
 					if !initialOnly {
-						expected = append(expected, "sbx rm --force lifetime-1", "sbx ls --json")
+						expected = append(expected, "sbx rm --force owner-sandbox", "sbx ls --json")
 					}
 					if !reflect.DeepEqual(runner.commands, expected) || checked == initialOnly {
 						t.Error("wrong native effects or missing observation", runner.commands, expected, checked)

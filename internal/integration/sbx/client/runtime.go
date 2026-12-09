@@ -15,6 +15,21 @@ type Runtime struct {
 	Mounts     []string `json:"mounts"`
 }
 
+// RemoveObservedRuntime sends one local SBX removal using its name selector.
+// Callers must hold admission, freshly verify the expected UUID and ownership,
+// and verify absence by both name and UUID afterward. External SBX clients can
+// still change the name holder before SBX resolves the command.
+func (c *Client) RemoveObservedRuntime(ctx context.Context, runtime Runtime) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(runtime.ID) == "" || strings.TrimSpace(runtime.Name) == "" || strings.HasPrefix(runtime.Name, "-") {
+		return fmt.Errorf("sandbox removal requires an observed name and runtime identity")
+	}
+	_, err := c.Run(ctx, "", "rm", "--force", runtime.Name)
+	return err
+}
+
 // FindRuntime returns nil only after a complete, identifiable listing proves
 // absence. Every row must have a unique name and lifetime ID: ambiguity anywhere
 // invalidates both presence and absence, not just identity-bound removal.

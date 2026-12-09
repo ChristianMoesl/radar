@@ -617,8 +617,10 @@ observations of the same UUID, state, and mounts, and checks the recorded
 loopback IPv4 ports. Radar does not switch selectors or replay commands after
 an error or observed drift. The workspace and name locks cannot prevent an
 external SBX client from taking over a name between observations. Do not modify
-the target directly in SBX during the operation. Failed-create cleanup and other
-retirement operations do not switch to name addressing. On SBX 0.54.0, stopping
+the target directly in SBX during the operation. Registered expiry and ordinary
+cleanup also remove once by the observed local name, after validating identity
+and ownership, and independently verify absence of the name and UUID afterward.
+Failed-create cleanup and runtime-only retirement do not switch selectors. On SBX 0.54.0, stopping
 a sandbox can hide its published bindings; if Radar records ports and SBX lists
 none, the existing port mismatch guard blocks recreation.
 The observations remain
