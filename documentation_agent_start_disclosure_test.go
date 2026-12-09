@@ -61,6 +61,9 @@ func TestDocumentationAgentStartDisclosureInventory(t *testing.T) {
 		"fresh exact-target user consent", "independently grounded resource outcomes",
 		"separate shutdown/partial-failure design", "No automatic replay or retry",
 		"commands, paths, note titles and registry records may be sensitive",
+		"complete canonical startup request", "ValidDiagnosticAgentStartRequest",
+		"without echoing paths, I/O or consuming admission",
+		"Wire-shape validation alone", "not registered-path attestation",
 		"(guarded-agent-start.md)", "(guarded-agent-runner.md)",
 	} {
 		if !strings.Contains(doc.Content, want) {

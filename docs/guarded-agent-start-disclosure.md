@@ -117,6 +117,13 @@ The public dispatcher does not route startup; a strict staged client contract
 is not an enabled control. The private synchronous approval hook is also not
 proof of interactive consent.
 
+The pure daemon projector requires the complete canonical startup request through
+`ValidDiagnosticAgentStartRequest`, as well as a matching finite response. Missing,
+relative or unclean private selectors, feedback-path mismatches and installation
+workspace selectors refuse without echoing paths, I/O or consuming admission.
+Wire-shape validation alone cannot check those withheld request paths. Canonical
+selectors are not registered-path attestation, effect approval or outcome proof.
+
 Before enabling startup, bind a complete finite public effect view, strict
 version-matched validation, fresh exact-target user consent and
 independently grounded resource outcomes to the same retained admission.
