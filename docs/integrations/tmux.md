@@ -35,7 +35,9 @@ When run inside tmux, Radar switches to the new session.
 
 ## Collection and refs
 
-Radar collects tmux sessions from the local tmux server and attaches them to matching tasks when their name contains a configured linking mark, or when the session working directory matches a Git worktree path. Sessions without matches are shown as standalone in-progress tasks.
+Radar records the workspace ID on each tmux session it starts for a registered workspace. When that session and its registered workspace are collected, the session is a resource of the workspace, not a separate task or evidence that two authored tasks should be linked. Terminal activity and switching still work from the workspace. An earlier terminal-only row with no independent task state can resolve on refresh when that exact session’s association is verified. Already-running sessions without the marker are not adopted by name or path alone; a normal Radar launch after the session ends supplies the marker.
+
+For other sessions, Radar still uses configured linking marks or matching working-directory paths. Sessions without matches are shown as standalone in-progress tasks.
 
 Pi sessions inside registered Radar workspaces publish generic activity through the installed `pi-radar` extension (Pi 0.85.1 or newer). The task row shows `● busy` while the agent works and amber `! waiting` instead while an extension UI prompt is open. Closing the prompt restores busy or idle; idle has no badge. Parent sessions and in-process subagents that activate the extension share one activity publisher: the pane stays busy until all their runs settle, and one session's startup or shutdown cannot clear another's activity. Waiting takes precedence across those sessions, other panes, and linked sessions. Task details expose the same activity, and existing workspace navigation takes you back to the agent to respond.
 

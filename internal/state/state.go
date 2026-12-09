@@ -619,10 +619,19 @@ func reconcileStateForSources(previous persistedState, observed []protocol.Task,
 		sourceRefsByID[state.SourceRefs[i].ID] = i
 	}
 
-	for _, task := range observed {
+	for _, task := range workspaceTerminalsLast(observed) {
 		task = taskWithSourceSignals(task)
+		var record *TaskRecord
+		if isWorkspaceTerminal(task) {
+			ref := task.SourceRefs[0]
+			record = attachWorkspaceTerminal(&ref, state.SourceRefs, sourceRefsByID, recordsByID, recordsByKey, owners)
+			task.SourceRefs = []protocol.SourceRef{ref}
+		}
+		resourceOnly := record != nil
 		key := canonicalTaskKey(task)
-		record := matchingRecord(task, key, recordsByNumericID, recordsBySourceRef, recordsByKey, owners)
+		if record == nil {
+			record = matchingRecord(task, key, recordsByNumericID, recordsBySourceRef, recordsByKey, owners)
+		}
 		if record == nil {
 			state.NextTaskID++
 			record = &TaskRecord{
@@ -636,7 +645,7 @@ func reconcileStateForSources(previous persistedState, observed []protocol.Task,
 			state.Records = append(state.Records, *record)
 			indexRecords()
 			record = &state.Records[len(state.Records)-1]
-		} else if key != "" && record.CanonicalKey == "" {
+		} else if !resourceOnly && key != "" && record.CanonicalKey == "" {
 			record.CanonicalKey = key
 		}
 		if record.CanonicalKey != "" {
@@ -646,14 +655,16 @@ func reconcileStateForSources(previous persistedState, observed []protocol.Task,
 		owners[record.ID] = mergeStringSet(owners[record.ID], authoredIdentities(task.SourceRefs))
 		record.LastSeen = nowText
 		record.UpdatedAt = nowText
-		authoritative := taskHasAuthoritativeSource(task)
-		if sourceScope == nil && authoritative {
-			record.Snapshot = task
-		} else {
-			record.Snapshot = mergeTasks(record.Snapshot, task)
-		}
 		record.SourceRefIDs = mergeStringSet(record.SourceRefIDs, sourceRefIDs(task.SourceRefs))
-		if authoritative {
+		authoritative := taskHasAuthoritativeSource(task)
+		if !resourceOnly {
+			if sourceScope == nil && authoritative {
+				record.Snapshot = task
+			} else {
+				record.Snapshot = mergeTasks(record.Snapshot, task)
+			}
+		}
+		if authoritative && !resourceOnly {
 			if task.Attention == "done" {
 				record.State = "done"
 				record.DoneAt = firstNonEmpty(record.DoneAt, task.DoneAt, nowText)

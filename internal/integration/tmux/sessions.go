@@ -3,6 +3,7 @@ package tmux
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,13 +13,15 @@ import (
 	"time"
 
 	"radar/internal/command"
+	"radar/internal/integration/tmux/sessionlease"
 	"radar/internal/linking"
 	"radar/internal/protocol"
 )
 
 const (
-	sessionFormat      = "#{pid}\t#{session_created}\t#{session_id}\t#{session_name}\t#{session_attached}\t#{session_windows}\t#{session_path}"
-	activityPaneFormat = "#{session_id}\t#{pane_dead}\t#{@radar_activity}\t#{pane_id}\t#{@radar_prompt_ids}"
+	sessionFormat          = "#{pid}\t#{session_created}\t#{session_id}\t#{session_name}\t#{session_attached}\t#{session_windows}\t#{session_path}"
+	collectedSessionFormat = sessionFormat + "#{?" + sessionlease.WorkspaceEnv + ",\t#{" + sessionlease.WorkspaceEnv + "},}"
+	activityPaneFormat     = "#{session_id}\t#{pane_dead}\t#{@radar_activity}\t#{pane_id}\t#{@radar_prompt_ids}"
 )
 
 type session struct {
@@ -31,6 +34,7 @@ type session struct {
 	Path          string
 	Activity      protocol.Activity
 	PromptIDs     []string
+	WorkspaceID   string
 }
 
 func SourceStatus(ctx context.Context) protocol.SourceStatus {
@@ -49,14 +53,14 @@ func SourceStatus(ctx context.Context) protocol.SourceStatus {
 
 func FetchSessions(ctx context.Context, logger *slog.Logger, marks linking.MarkMatcher) ([]protocol.SourceRef, protocol.SourceStatus) {
 	status := protocol.SourceStatus{Name: "tmux", Status: "ok"}
-	output, err := tmuxOutput(ctx, "list-sessions", "-F", sessionFormat)
+	output, err := tmuxOutput(ctx, "list-sessions", "-F", collectedSessionFormat)
 	if err != nil {
 		status.Status = "error"
 		status.Detail = tmuxErrorDetail(err)
 		return nil, status
 	}
 
-	sessions, err := parseSessions(output)
+	sessions, err := parseSessionRows(output, true)
 	if err != nil {
 		status.Status = "error"
 		status.Detail = err.Error()
@@ -76,10 +80,23 @@ func FetchSessions(ctx context.Context, logger *slog.Logger, marks linking.MarkM
 		return nil, status
 	}
 
+	// Format lookup also sees the server environment. A value inherited from
+	// it is not evidence that Radar started this particular session.
+	var globalOwner string
+	for _, s := range sessions {
+		if s.WorkspaceID != "" {
+			globalOwner = globalWorkspaceMarker(ctx)
+			break
+		}
+	}
+
 	sourceRefs := make([]protocol.SourceRef, 0, len(sessions))
 	for _, s := range sessions {
 		s.Activity = sessionActivities[s.ID]
 		s.PromptIDs = prompts[s.ID]
+		if globalOwner == "?" || s.WorkspaceID == globalOwner {
+			s.WorkspaceID = ""
+		}
 		sourceRefs = append(sourceRefs, s.SourceRef(marks))
 	}
 
@@ -91,7 +108,29 @@ func FetchSessions(ctx context.Context, logger *slog.Logger, marks linking.MarkM
 // A complete native listing belongs to one server and has one row per session
 // name/ID. Validate all rows before collection, diagnostics or retirement can
 // use a selected row; a valid prefix cannot make ambiguous evidence usable.
+func globalWorkspaceMarker(ctx context.Context) string {
+	value, err := tmuxOutput(ctx, "show-environment", "-g", sessionlease.WorkspaceEnv)
+	if err != nil {
+		if strings.HasSuffix(err.Error(), "unknown variable: "+sessionlease.WorkspaceEnv) {
+			return ""
+		}
+		return "?" // Unavailable; do not claim any session in this observation.
+	}
+	value = strings.TrimSuffix(value, "\n")
+	if value == "-"+sessionlease.WorkspaceEnv {
+		return ""
+	}
+	if value, ok := strings.CutPrefix(value, sessionlease.WorkspaceEnv+"="); ok {
+		return value
+	}
+	return "?"
+}
+
 func parseSessions(output string) ([]session, error) {
+	return parseSessionRows(output, false)
+}
+
+func parseSessionRows(output string, withWorkspace bool) ([]session, error) {
 	sessions := make([]session, 0)
 	names, ids := map[string]bool{}, map[string]bool{}
 	serverPID := ""
@@ -102,7 +141,7 @@ func parseSessions(output string) ([]session, error) {
 			continue
 		}
 		fields := strings.Split(line, "\t")
-		if len(fields) != 7 {
+		if len(fields) != 7 && !(withWorkspace && len(fields) == 8) {
 			return nil, fmt.Errorf("unexpected tmux session output: got %d fields", len(fields))
 		}
 		if fields[0] == "" || fields[1] == "" || fields[2] == "" || fields[3] == "" {
@@ -121,6 +160,12 @@ func parseSessions(output string) ([]session, error) {
 		if err != nil {
 			return nil, fmt.Errorf("unexpected tmux session window count %q", fields[5])
 		}
+		var workspaceID string
+		if len(fields) == 8 && len(fields[7]) == 32 {
+			if _, err := hex.DecodeString(fields[7]); err == nil {
+				workspaceID = fields[7]
+			}
+		}
 		sessions = append(sessions, session{
 			ServerPID:     fields[0],
 			CreatedAt:     fields[1],
@@ -129,6 +174,7 @@ func parseSessions(output string) ([]session, error) {
 			AttachedCount: attachedCount,
 			WindowCount:   windowCount,
 			Path:          fields[6],
+			WorkspaceID:   workspaceID,
 		})
 	}
 	return sessions, scanner.Err()
@@ -209,6 +255,7 @@ func (s session) SourceRef(marks linking.MarkMatcher) protocol.SourceRef {
 		Authority:         protocol.SourceRefAuthorityNone,
 		Title:             s.Name,
 		Path:              s.Path,
+		WorkspaceID:       s.WorkspaceID,
 		Presentation: protocol.SourceRefPresentation{
 			Label: "tmux:session:" + s.Name,
 		},

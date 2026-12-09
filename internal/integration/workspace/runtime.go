@@ -6,6 +6,7 @@ import (
 
 	obsidiansettings "radar/internal/integration/obsidian/settings"
 	sbxsettings "radar/internal/integration/sbx/settings"
+	"radar/internal/integration/tmux/sessionlease"
 	"radar/internal/integration/workspace/group"
 	"radar/internal/pi"
 )
@@ -149,7 +150,7 @@ func startWorkspaceSession(ctx context.Context, runner Runner, group workspacegr
 		}
 		args += " --extension " + shellQuote(guard)
 	}
-	environment := map[string]string{}
+	environment := map[string]string{sessionlease.WorkspaceEnv: group.ID}
 	if group.Sandbox != nil {
 		environment["PI_SBX_REQUIRED_SANDBOX"] = group.Sandbox.Name
 	}

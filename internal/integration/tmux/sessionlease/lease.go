@@ -13,6 +13,9 @@ import (
 	"radar/internal/workspacelease"
 )
 
+// WorkspaceEnv is set on the tmux session at registered workspace launch.
+const WorkspaceEnv = "RADAR_TMUX_WORKSPACE_ID"
+
 type Runner interface {
 	Run(context.Context, string, string, ...string) (string, error)
 }
