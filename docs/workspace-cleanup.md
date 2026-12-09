@@ -28,8 +28,12 @@ and require the usual resource safety checks.
 ## Workspace expiry
 
 The daemon checks GC hourly; deadlines describe eligibility at the next run,
-not an exact deletion instant. A registered note-only or multi-member workspace
-is one bundle, including its linked tmux session and sandbox.
+not an exact deletion instant. If the resource list becomes stale during a
+scheduled sweep, GC yields to local collection. Once fresh data is published,
+it replans only the unprocessed candidates from that sweep instead of waiting
+another hour or retrying removals that already ran. A registered note-only or
+multi-member workspace is one bundle, including its linked tmux session and
+sandbox.
 
 | Time continuously done | Garbage-collection policy |
 | --- | --- |

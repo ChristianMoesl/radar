@@ -954,6 +954,9 @@ func refresher(ctx context.Context, store *state.Store, logger *slog.Logger, mu 
 	var fullDone chan struct{}
 	var lastFullRefresh time.Time
 	var lastWorkspaceGC time.Time
+	var sweep *workspacegc.Sweep
+	var sweepResult workspacegc.Result
+	freshResources := func() bool { return !tasks.ResourceSnapshot().ResourceRefreshPending }
 
 	return func(scope refreshScope, force bool) {
 		if collectionDisabled() {
@@ -997,24 +1000,40 @@ func refresher(ctx context.Context, store *state.Store, logger *slog.Logger, mu 
 			mu.Lock()
 		}
 		var gcNotification *protocol.GarbageCollectionResult
-		if time.Since(lastWorkspaceGC) >= time.Hour {
-			lastWorkspaceGC = time.Now()
+		if (sweep != nil || time.Since(lastWorkspaceGC) >= time.Hour) && freshResources() {
+			started := time.Now()
+			var gcErr error
 			manager, managerErr := integrations.WorkspaceManager()
 			if managerErr != nil {
-				logger.Warn("workspace gc failed", "error", managerErr)
+				gcErr = managerErr
 			} else if root, rootErr := manager.DefaultRoot(); rootErr != nil {
-				logger.Warn("workspace gc failed", "error", rootErr)
+				gcErr = rootErr
 			} else {
-				gcResult, err := workspacegc.Run(ctx, store, cleanupService, logger, time.Now(), workspacegc.Options{WorkspaceRoot: root, GuardExecution: guardCollectedCleanup(tasks, store)})
+				if sweep == nil {
+					sweep = workspacegc.NewSweep(started, freshResources)
+				}
+				gcResult, err := sweep.Run(ctx, store, cleanupService, logger, workspacegc.Options{WorkspaceRoot: root, GuardExecution: guardCollectedCleanup(tasks, store)})
+				sweepResult.Deleted = append(sweepResult.Deleted, gcResult.Deleted...)
+				sweepResult.Retired = append(sweepResult.Retired, gcResult.Retired...)
+				sweepResult.Skipped = append(sweepResult.Skipped, gcResult.Skipped...)
 				tasks.MarkResourceRefreshPending()
-				if err != nil {
-					logger.Warn("workspace gc failed", "error", err)
-				} else if len(gcResult.Deleted) > 0 || len(gcResult.Retired) > 0 {
-					converted := garbageCollectionResult(gcResult)
+				gcErr = err
+			}
+			if errors.Is(gcErr, workspacegc.ErrResourceRefreshPending) {
+				// Release the collection mutex before the next refresh. Do not
+				// count this as an hourly run or replay candidates already handled.
+				logger.Info("workspace gc deferred until local resources refresh")
+			} else {
+				lastWorkspaceGC = started
+				if gcErr != nil {
+					logger.Warn("workspace gc failed", "error", gcErr)
+				} else if len(sweepResult.Deleted) > 0 || len(sweepResult.Retired) > 0 {
+					converted := garbageCollectionResult(sweepResult)
 					gcNotification = &converted
 					result = tasks.Refresh(ctx, true)
-					logger.Debug("workspace gc refresh finished", "deleted", len(gcResult.Deleted), "tasks", len(result.Tasks))
+					logger.Debug("workspace gc refresh finished", "deleted", len(sweepResult.Deleted), "tasks", len(result.Tasks))
 				}
+				sweep, sweepResult = nil, workspacegc.Result{}
 			}
 		}
 		mu.Unlock()
@@ -1071,7 +1090,7 @@ func guardCollectedCleanup(tasks *taskservice.Service, store *state.Store) func(
 	return func(ctx context.Context, task protocol.Task, execute func() error) error {
 		return tasks.GuardCleanup(ctx, task, func() error {
 			if tasks.ResourceSnapshot().ResourceRefreshPending {
-				return errors.New("resource list refresh pending; collect local resources before cleanup")
+				return workspacegc.ErrResourceRefreshPending
 			}
 			op := store.BeginOperation("gc", task.ID, "")
 			err := execute()

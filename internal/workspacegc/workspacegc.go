@@ -2,6 +2,7 @@ package workspacegc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -150,14 +151,72 @@ func InspectPlan(records []state.TaskRecord, refs []state.SourceRefRecord, now t
 	return plan, nil
 }
 
+// ErrResourceRefreshPending is a pre-dispatch refusal, not an execution
+// failure. Only the collected-resource guard may use it to defer a candidate.
+var ErrResourceRefreshPending = errors.New("resource list refresh pending; collect local resources before cleanup")
+
+// Sweep keeps only the identities of unprocessed candidates across a pause in
+// scheduled GC. Each pass rebuilds the plan; it never reuses a prepared bundle.
+// A sweep is owned by the daemon's serialized local refresh/cleanup path.
+type Sweep struct {
+	now     time.Time
+	fresh   func() bool
+	pending map[sweepCandidate]struct{}
+}
+
+type sweepCandidate struct {
+	record, workspace, path, doneAt string
+}
+
+func sweepKey(c Candidate) sweepCandidate {
+	return sweepCandidate{c.RecordID, c.WorkspaceID, c.Path, c.DoneAt}
+}
+
+func NewSweep(now time.Time, fresh func() bool) *Sweep {
+	return &Sweep{now: now, fresh: fresh}
+}
+
+func (s *Sweep) Run(ctx context.Context, store *state.Store, cleanupService cleanup.Service, logger *slog.Logger, options Options) (Result, error) {
+	if !s.fresh() {
+		return Result{}, ErrResourceRefreshPending
+	}
+	return run(ctx, store, cleanupService, logger, s.now, options, s)
+}
+
 func Run(ctx context.Context, store *state.Store, cleanupService cleanup.Service, logger *slog.Logger, now time.Time, options Options) (Result, error) {
+	return run(ctx, store, cleanupService, logger, now, options, nil)
+}
+
+func run(ctx context.Context, store *state.Store, cleanupService cleanup.Service, logger *slog.Logger, now time.Time, options Options, sweep *Sweep) (Result, error) {
 	ctx = phasetiming.WithLogger(ctx, logger)
 	plan, err := BuildPlan(store, now, options)
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{Skipped: append([]Skipped(nil), plan.Skipped...)}
+	var result Result
+	if sweep == nil || sweep.pending == nil {
+		result.Skipped = append(result.Skipped, plan.Skipped...)
+		if sweep != nil {
+			sweep.pending = make(map[sweepCandidate]struct{}, len(plan.Candidates))
+			for _, candidate := range plan.Candidates {
+				sweep.pending[sweepKey(candidate)] = struct{}{}
+			}
+		}
+	}
 	for _, candidate := range plan.Candidates {
+		key := sweepKey(candidate)
+		if sweep != nil {
+			if _, ok := sweep.pending[key]; !ok {
+				continue
+			}
+			if err := ctx.Err(); err != nil {
+				return result, err
+			}
+			if !sweep.fresh() {
+				return result, ErrResourceRefreshPending
+			}
+			delete(sweep.pending, key)
+		}
 		mode, err := CandidateMode(candidate, now)
 		if err != nil {
 			result.skip(candidate, err, logger)
@@ -176,6 +235,11 @@ func Run(ctx context.Context, store *state.Store, cleanupService cleanup.Service
 			prepared, err = prepareCandidateCleanup(ctx, cleanupService, candidate, now, options)
 		}
 		if err != nil {
+			if sweep != nil && !sweep.fresh() {
+				// An interrupted read cannot establish a lasting refusal either.
+				sweep.pending[key] = struct{}{}
+				return result, ErrResourceRefreshPending
+			}
 			result.skip(candidate, err, logger)
 			continue
 		}
@@ -188,6 +252,12 @@ func Run(ctx context.Context, store *state.Store, cleanupService cleanup.Service
 			_, runtimeChanged, err = prepared.execute(ctx, store, cleanupService)
 		}
 		if err != nil {
+			if sweep != nil && errors.Is(err, ErrResourceRefreshPending) {
+				// The resource guard refused before dispatch. Retain the identity,
+				// but discard the prepared bundle and yield to local collection.
+				sweep.pending[key] = struct{}{}
+				return result, err
+			}
 			result.skip(candidate, err, logger)
 			continue
 		}
