@@ -4,6 +4,11 @@
 
 The current directory may be the Radar workspace root rather than a repository. Before running Git or package-manager commands, identify and enter the relevant member worktree, or use its absolute path.
 
+## Sandbox-first execution
+
+- When the workspace is sandboxed, prefer sandbox tools for file access, commands, and validation. If a needed host file is not visible, prefer using an existing mount or adding a narrowly scoped read-only mount through Radar when practical. Do not mount sensitive directories or expose unrelated files just to avoid a host call.
+- Use host execution only when the operation cannot reasonably be done in the sandbox. Keep it narrowly scoped and follow the tool's approval requirements. Use designated Radar and integration tools for operations they manage.
+
 ## Remote services
 
 - Use the host session's configured MCP tools for Datadog, Jira, Terraform and GitHub service requests. Keep workspace file operations, local Git, builds and tests in the workspace's configured execution boundary.
