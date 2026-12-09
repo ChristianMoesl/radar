@@ -994,7 +994,15 @@ func refresher(ctx context.Context, store *state.Store, logger *slog.Logger, mu 
 		}
 
 		logger.Debug("refresh started", "scope", scope, "force", force)
-		result := tasks.Refresh(ctx, scope == refreshLocal)
+		var result collector.Result
+		if scope == refreshFull || sweep == nil || !freshResources() {
+			result = tasks.Refresh(ctx, scope == refreshLocal)
+		} else {
+			// A queued local collection may already have published while the
+			// sweep was paused. Use that publication rather than reading it
+			// again and losing the fresh window to another background change.
+			result.Tasks, result.Sources = store.CollectionTasks(), store.Sources()
+		}
 		// Remote collection never owns the local/cleanup mutex.
 		if scope == refreshFull {
 			mu.Lock()
@@ -1019,10 +1027,10 @@ func refresher(ctx context.Context, store *state.Store, logger *slog.Logger, mu 
 				tasks.MarkResourceRefreshPending()
 				gcErr = err
 			}
-			if errors.Is(gcErr, workspacegc.ErrResourceRefreshPending) {
+			if errors.Is(gcErr, workspacegc.ErrResourceRefreshPending) || errors.Is(gcErr, workspacegc.ErrCandidateChanged) {
 				// Release the collection mutex before the next refresh. Do not
 				// count this as an hourly run or replay candidates already handled.
-				logger.Info("workspace gc deferred until local resources refresh")
+				logger.Info("workspace gc deferred until it can replan", "reason", gcErr)
 			} else {
 				lastWorkspaceGC = started
 				if gcErr != nil {

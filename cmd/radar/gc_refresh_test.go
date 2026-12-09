@@ -24,6 +24,9 @@ type gcRefreshProbe struct {
 	invalidateRead bool
 	invalidatePlan int
 	failedPreview  bool
+	publishAt      int
+	publish        func()
+	titleSuffix    string
 	done           string
 	previews       []string
 	calls          []string
@@ -44,7 +47,7 @@ func (p *gcRefreshProbe) Collect(context.Context, integration.CollectRequest) in
 		key := "fixture:" + name
 		work := protocol.SourceRef{ID: key + ":task", CanonicalKey: key + ":task", LinkingKeys: []string{key},
 			Kind: "item", Role: protocol.SourceRefRoleAuthoritative, Lifecycle: protocol.SourceRefLifecycleWorkItem,
-			Authority: protocol.SourceRefAuthorityPrimary, Title: name, Metadata: map[string]string{"completed_at": p.done}}
+			Authority: protocol.SourceRefAuthorityPrimary, Title: name + p.titleSuffix, Metadata: map[string]string{"completed_at": p.done}}
 		anchor := protocol.SourceRef{ID: key + ":anchor", CanonicalKey: key + ":anchor", LinkingKeys: []string{key},
 			Kind: "workspace", Role: protocol.SourceRefRoleAuthoritative, Lifecycle: protocol.SourceRefLifecycleWorkspace,
 			Path: filepath.Join(p.root, name), WorkspaceID: name, ProvidesWorkspace: true, WorkspaceEntry: true}
@@ -59,6 +62,9 @@ func (p *gcRefreshProbe) PreviewCleanup(_ context.Context, req integration.Clean
 			continue
 		}
 		p.previews = append(p.previews, ref.WorkspaceID)
+		if len(p.previews) == p.publishAt {
+			p.publish()
+		}
 		if len(p.previews) == p.invalidatePlan {
 			p.invalidate()
 			if p.failedPreview {
@@ -126,6 +132,33 @@ func testScheduledGCResume(t *testing.T, failedPreview bool) {
 	refresh(refreshLocal, false)
 	if len(p.previews) != 5 || len(p.calls) != 4 {
 		t.Fatalf("completed hourly sweep immediately reran: previews=%v cleanup=%v", p.previews, p.calls)
+	}
+}
+
+func TestScheduledGCReplansAfterTaskPublicationWithoutResourceInvalidation(t *testing.T) {
+	p := &gcRefreshProbe{root: t.TempDir(), names: []string{"one", "two", "three", "four"},
+		publishAt: 3, done: time.Now().Add(-8 * 24 * time.Hour).Format(time.RFC3339)}
+	store, tasks, registry, logger := refreshProbeFixture(t, p)
+	ctx := context.Background()
+	p.publish = func() {
+		p.titleSuffix = " updated"
+		tasks.Refresh(ctx, true)
+		if tasks.ResourceSnapshot().ResourceRefreshPending {
+			t.Fatal("fixture changed the resource freshness epoch")
+		}
+	}
+	var mu sync.Mutex
+	refresh := refresher(ctx, store, logger, &mu, registry, cleanup.New(registry.CleanupProviders()), notification.Service{}, tasks)
+	refresh(refreshLocal, false)
+	if len(p.previews) != 3 || len(p.calls) != 2 {
+		t.Fatalf("sweep did not pause after task publication: previews=%v cleanup=%v", p.previews, p.calls)
+	}
+	// Let the queued collection publish first. The scheduled refresh can use
+	// the fresh graph directly and must replan the untouched workspace.
+	localRefresher(ctx, &mu, tasks)()
+	refresh(refreshLocal, false)
+	if len(p.calls) != 4 || p.calls[2] != p.previews[2] || len(p.previews) != 5 {
+		t.Fatalf("sweep abandoned or replayed candidates: previews=%v cleanup=%v", p.previews, p.calls)
 	}
 }
 
