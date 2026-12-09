@@ -94,6 +94,7 @@ func InspectPlan(records []state.TaskRecord, refs []state.SourceRefRecord, now t
 	root = filepath.Clean(root)
 
 	refsByRecord := activeRefsByRecord(refs)
+	workspaceTasks := indexWorkspaceTaskLinks(refs)
 	plan := Plan{}
 	for _, record := range records {
 		refs := refsByRecord[record.ID]
@@ -135,6 +136,11 @@ func InspectPlan(records []state.TaskRecord, refs []state.SourceRefRecord, now t
 			}
 			if reason := cleanup.LocationIssue(path, root); reason != "" {
 				plan.Skipped = append(plan.Skipped, Skipped{TaskID: record.NumericID, Path: path, Reason: reason, Decision: "outside_workspace_root", WorkspaceID: workspaceID})
+				continue
+			}
+			if workspaceID != "" && workspaceTasks.conflicts(workspaceID, path, record.ID) {
+				plan.Skipped = append(plan.Skipped, Skipped{TaskID: record.NumericID, Path: path, WorkspaceID: workspaceID,
+					Decision: "workspace_task_ownership_ambiguous", Reason: "workspace links to more than one task; cannot establish one owning task for automatic cleanup"})
 				continue
 			}
 			plan.Candidates = append(plan.Candidates, Candidate{

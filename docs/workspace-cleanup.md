@@ -46,12 +46,16 @@ Radar-owned branches, and unknown workspace-root files. There is no recovery
 archive.** Move valuable work outside the workspace or publish it before the
 deadline. Keeping a local commit inside a deletable branch is not preservation.
 
-Both stages use the latest transition to Done: runtime retirement is `DoneAt`
-plus 24 hours, and destructive expiry is `DoneAt` plus seven days, not
-workspace creation, file modification times, recent terminal activity, or daemon
-startup. Reopening the task cancels expiry; completing it again starts a new
-completion-based deadline. A missing or malformed completion time does not grant
-destructive expiry eligibility.
+Both stages use the owning task's latest transition to Done: runtime retirement
+is `DoneAt` plus 24 hours, and destructive expiry is `DoneAt` plus seven days,
+not workspace creation, file modification times, recent terminal activity, or
+daemon startup. GC skips a registered workspace if another task is linked by
+workspace ID, anchor path, or a path within that anchor, even when only a
+historical reference remains. The completion of one task cannot authorize
+cleanup of a workspace whose task ownership is ambiguous. Reopening the owning
+task cancels expiry; completing it again starts a new completion-based deadline.
+A missing or malformed completion time does not grant destructive expiry
+eligibility.
 
 Only **registered** Radar workspaces expire: the task must have a workspace-owning
 ref (`ProvidesWorkspace`) with a nonempty `WorkspaceID` and workspace path.
