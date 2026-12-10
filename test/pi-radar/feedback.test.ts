@@ -2178,6 +2178,20 @@ function bundleHarness(scope = "origin") {
   return { h, sections, fixtures, params, reply, run };
 }
 
+for (const surface of ["session instructions", "tool description"]) test(`bundle ${surface} discloses every inventory and the same private inspection bounds`, () => {
+  const { h } = bundleHarness();
+  const disclosure = surface === "session instructions"
+    ? h.session.instructions()!.split("\n").find(line => line.includes("section=bundle"))!
+    : h.tools.get("radar_diagnostics").description.split(" Exact agent_remove")[0];
+  assert.equal(disclosure.replace(/^- /, ""), h.session.instructions()!.split("\n").find(line => line.includes("section=bundle"))!.slice(2));
+  assert.ok(disclosure.includes(`${expectedBundleSections.length} fixed inventories (${expectedBundleSections.join(", ")})`));
+  for (const text of ["origin", "feedback", "installation", "no other selectors", "16 reads", "96 KiB", "30 seconds", "existing allowlists", "not clipped summary IDs or inferred parent joins", "nested truncation", "No private logs, repository files, probes, previews or maintenance", "Private local inspection only", "attachment consent"]) assert.ok(disclosure.includes(text), text);
+  assert.match(disclosure, /without partial output, fallback or automatic retry/);
+  assert.doesNotMatch(disclosure, /five existing allowlisted inventory sections/);
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.confirmations, []);
+});
+
 // Test the native child inventories directly, not a reconstruction from the
 // bounded parent summaries. Opaque native row IDs remain exact page selectors.
 function bundleChildRow(section: string, original: any, index: number): any {
