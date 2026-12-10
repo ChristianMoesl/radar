@@ -2154,3 +2154,179 @@ for (const kind of ["envelope", "page", "row", "plan", "retention", "unavailable
  await assert.rejects(h.tools.get("radar_diagnostics").execute("call",{section:"gc_plan",parent_id:"record"},undefined,undefined,h.ctx),error=>error instanceof Error&&!error.message.includes(secret)&&/GC plan metadata.*fallback.*retry/.test(error.message));
  assert.deepEqual(h.confirmations,[]);
 });
+
+function bundleHarness(scope = "origin") {
+  const h = harness(); h.activate();
+  const sections = ["tasks", "workspaces", "agents", "integrations", "operations"];
+  const fixtures: Record<string, any> = { tasks: taskFixture(scope), workspaces: workspaceFixture(scope), agents: agentSupervisionFixture(scope), integrations: integrationInventoryFixture(scope), operations: operationFixture(scope) };
+  for (const data of Object.values(fixtures)) {
+    data.feedback_workspace_id = "feedback";
+    if (scope === "origin") data.origin_workspace_id = "origin";
+    else delete data.origin_workspace_id;
+    data.inventory.revision = 7;
+    data.inventory.resource_refresh_pending = false;
+  }
+  const reply = (args: string[]) => structuredClone(fixtures[args[args.indexOf("--section") + 1]]);
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options });
+    return { code: 0, stdout: JSON.stringify(reply(args)), stderr: "", killed: false };
+  };
+  const params: any = { section: "bundle", scope };
+  const run = (signal?: AbortSignal) => h.tools.get("radar_diagnostics").execute("call", params, signal, undefined, h.ctx);
+  return { h, sections, fixtures, params, reply, run };
+}
+
+for (const scope of ["origin", "feedback", "installation"]) test(`bundle composes existing allowlisted ${scope} inventories without private reads or maintenance`, async () => {
+  const { h, sections, fixtures, run } = bundleHarness(scope);
+  h.ctx.hasUI = false; // These same inventory reads require no private-log/file/probe approval.
+  const result = await run(), data = JSON.parse(result.content[0].text);
+  assert.deepEqual(result.details, data);
+  assert.equal(data.private, true);
+  assert.equal(data.scope, scope);
+  assert.equal(data.revision, 7);
+  assert.equal(data.coverage, "complete_selected_inventory_pages_not_nested_details");
+  assert.equal(data.evidence, "serial_allowlisted_inventory_pages_not_atomic_or_resource_verification");
+  assert.deepEqual(data.captures, sections.map(section => fixtures[section]));
+  assert.deepEqual(h.confirmations, []);
+  assert.ok(Buffer.byteLength(result.content[0].text) <= 96 * 1024);
+  assert.equal(h.calls.length, 5);
+  for (const [index, call] of h.calls.entries()) {
+    assert.deepEqual(call.args, ["feedback-diagnostics", "--workspace", "/work/feedback", "--section", sections[index], "--json", "--scope", scope, "--limit", "20"]);
+    assert.equal(call.options.timeout, 15_000);
+    assert.ok(call.options.signal instanceof AbortSignal);
+  }
+  assert.ok(h.session.instructions()!.includes("section=bundle"));
+  assert.ok(h.tools.get("radar_diagnostics").parameters.properties.section.enum.includes("bundle"));
+});
+
+for (const extra of [{ scope: undefined }, { scope: "all" }, { scope: ["origin"] }, { scope: { value: "origin" } }, { id: "record" }, { parent_id: "registered" }, { agent_id: "worker" }, { state: "done" }, { cursor: "cursor" }, { limit: 1 }, { since: "2026-01-01 00:00:00" }, { severity: "error" }, { provider: "a".repeat(64) }, { entity: "a".repeat(64) }, { operation: "a".repeat(64) }, { action: "apply" }, { plan_id: "a".repeat(64) }, { cleanup_mode: "expired" }, { workspace_id: "registered" }, { arbitrary_path: "/private" }]) test(`bundle rejects scope/selector expansion before reads: ${JSON.stringify(extra)}`, async () => {
+  const { h, params, run } = bundleHarness(); Object.assign(params, extra);
+  await assert.rejects(run()); assert.deepEqual(h.calls, []); assert.deepEqual(h.confirmations, []);
+});
+
+for (const section of ["tasks", "workspaces", "agents", "integrations", "operations"]) {
+  for (const kind of ["private-envelope", "private-page", "private-row", "duplicate", "malformed", "host-error", "nonzero", "unavailable"]) test(`bundle withholds entire partial composition on ${section}/${kind}`, async () => {
+    const { h, sections, reply, run } = bundleHarness(); const marker = "synthetic-private-bundle-sentinel";
+    h.pi.exec = async (binary, args, options) => {
+      h.calls.push({ binary, args, options }); const data = reply(args);
+      if (data.section !== section) return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+      if (kind === "host-error") throw Object.assign(new Error(marker), { stdout: marker, stderr: marker });
+      if (kind === "private-envelope") data.secret = marker;
+      if (kind === "private-page") data.inventory.secret = marker;
+      if (kind === "private-row") data.inventory.items[0].secret = marker;
+      if (kind === "unavailable") { data.available = false; data.evidence = "unavailable"; data.reason = "daemon_unavailable"; delete data.inventory; }
+      let stdout = JSON.stringify(data);
+      if (kind === "duplicate") stdout = stdout.replace('"available":true', '"\\u0061vailable":false,"available":true');
+      if (kind === "malformed") stdout = `{"private":"${marker}",`;
+      return { code: kind === "nonzero" ? 1 : 0, stdout, stderr: marker, killed: false };
+    };
+    await assert.rejects(run(), error => {
+      assert.ok(error instanceof Error); assert.match(error.message, /^Diagnostic bundle unavailable.*no partial bundle.*automatic retry$/);
+      assert.ok(!String(error.stack).includes(marker)); assert.equal(error.cause, undefined); return true;
+    });
+    assert.equal(h.calls.length, sections.indexOf(section) + 1); assert.deepEqual(h.confirmations, []);
+  });
+}
+
+for (const changed of ["revision", "pending", "feedback", "origin", "scope"]) test(`bundle refuses cross-section ${changed} drift without restarting`, async () => {
+  const { h, fixtures, run } = bundleHarness(); const data = fixtures.workspaces;
+  if (changed === "revision") data.inventory.revision++;
+  if (changed === "pending") data.inventory.resource_refresh_pending = true;
+  if (changed === "feedback") data.feedback_workspace_id = "other";
+  if (changed === "origin") data.origin_workspace_id = "other";
+  if (changed === "scope") data.scope = "installation";
+  await assert.rejects(run(), /no partial bundle/); assert.equal(h.calls.length, 2);
+});
+
+for (const pages of [2, 12, 13]) test(`bundle follows exact native continuations within its total read budget: ${pages}`, async () => {
+  const { h, fixtures, reply, run } = bundleHarness(); let index = 0;
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    if (data.section === "operations") {
+      const page = data.inventory;
+      if (index > 0) assert.equal(args[args.indexOf("--cursor") + 1], operationCursor(index));
+      else assert.ok(!args.includes("--cursor"));
+      page.total = pages; page.items[0].id = page.items[0].operation.id = `opaque:${index}`;
+      index++; page.pagination_complete = index === pages;
+      if (!page.pagination_complete) page.next_cursor = operationCursor(index);
+    }
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  if (pages === 13) { await assert.rejects(run(), /exceeds bounds/); assert.equal(h.calls.length, 16); }
+  else {
+    const result = await run(); assert.equal(h.calls.length, pages + 4);
+    assert.equal(result.details.captures.length, pages + 4);
+    assert.equal(result.details.captures.at(-1).inventory.pagination_complete, true);
+    assert.equal(result.details.captures.at(-1).inventory.snapshot, fixtures.operations.inventory.snapshot);
+  }
+});
+
+for (const kind of ["snapshot", "total", "repeated-row", "offset", "empty-page"]) test(`bundle rejects changed or contradictory cross-page ${kind}`, async () => {
+  const { h, reply, run } = bundleHarness(); let index = 0;
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    if (data.section === "operations") {
+      const page = data.inventory; page.total = 2;
+      if (index++ === 0) { page.pagination_complete = false; page.next_cursor = operationCursor(1); }
+      else {
+        if (kind === "snapshot") page.snapshot = "b".repeat(64);
+        if (kind === "total") { page.total = 3; page.pagination_complete = false; page.next_cursor = operationCursor(2); }
+        if (kind !== "repeated-row") page.items[0].id = page.items[0].operation.id = "opaque:other";
+        if (kind === "offset") { page.pagination_complete = false; page.next_cursor = operationCursor(1); }
+        if (kind === "empty-page") page.items = [];
+      }
+    }
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  await assert.rejects(run(), /no partial bundle/); assert.equal(h.calls.length, 6);
+});
+
+test("bundle enforces its UTF-8 output budget even when an individual native page is valid", async () => {
+  const { h, fixtures, run } = bundleHarness(); const page = fixtures.workspaces.inventory;
+  const original = page.items[0]; page.items = [];
+  for (let i = 0; i < 8; i++) {
+    const row = structuredClone(original); row.id = row.workspace.id = `workspace-${i}`;
+    row.workspace.member_count = 16;
+    row.workspace.members = Array.from({ length: 16 }, (_, j) => ({ path: "/registered/" + "é".repeat(240) + j, repository: "/registered/" + "é".repeat(240) + j }));
+    page.items.push(row);
+  }
+  page.total = 8;
+  assert.ok(Buffer.byteLength(JSON.stringify(fixtures.workspaces)) > 96 * 1024);
+  assert.ok(Buffer.byteLength(JSON.stringify(fixtures.workspaces)) < 256 * 1024);
+  // Establish that refusal belongs to composition, not the existing page allowlist.
+  const { parseWorkspaceDiagnostics } = await import("../../extensions/pi-radar/workspace-resource-diagnostics.ts");
+  assert.doesNotThrow(() => parseWorkspaceDiagnostics(JSON.stringify(fixtures.workspaces), { scope: "origin", limit: 20 }));
+  await assert.rejects(run(), /exceeds bounds/); assert.equal(h.calls.length, 2);
+});
+
+for (const condition of ["pre-aborted", "mid-aborted", "context-update", "cwd-change", "MCP-loss", "final-MCP-loss", "deadline", "absolute-deadline"]) test(`bundle refuses publication after ${condition}`, async t => {
+  const { h, reply, run } = bundleHarness(); const controller = new AbortController();
+  if (condition === "pre-aborted") controller.abort();
+  if (condition === "deadline") t.mock.method(AbortSignal, "timeout", (milliseconds: number) => { assert.equal(milliseconds, 30_000); return controller.signal; });
+  let monotonic = 0;
+  if (condition === "absolute-deadline") t.mock.method(performance, "now", () => monotonic);
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    if (["mid-aborted", "deadline"].includes(condition)) controller.abort();
+    if (condition === "absolute-deadline") monotonic = 30_001;
+    if (condition === "context-update") h.activate();
+    if (condition === "cwd-change") h.ctx.cwd = "/work/other";
+    if (condition === "MCP-loss" || (condition === "final-MCP-loss" && h.calls.length === 5)) h.tools.delete("mcp__linear__save_issue");
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  await assert.rejects(run(controller.signal), /no partial bundle/);
+  assert.equal(h.calls.length, condition === "pre-aborted" ? 0 : condition === "final-MCP-loss" ? 5 : 1);
+});
+
+test("bundle binds an immutable explicit request and preserves empty inventory coverage", async () => {
+  const { h, fixtures, params, reply, run } = bundleHarness();
+  for (const data of Object.values(fixtures)) { data.inventory.items = []; data.inventory.total = 0; }
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); params.scope = "installation"; params.action = "apply";
+    return { code: 0, stdout: JSON.stringify(reply(args)), stderr: "", killed: false };
+  };
+  const result = await run(); assert.equal(result.details.scope, "origin");
+  assert.ok(result.details.captures.every((data: any) => data.inventory.total === 0 && data.inventory.pagination_complete));
+  assert.equal(h.calls.length, 5);
+  assert.ok(h.calls.every(call => call.args[call.args.indexOf("--scope") + 1] === "origin" && !call.args.includes("--action")));
+});
