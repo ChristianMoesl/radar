@@ -25,6 +25,41 @@ function harness(response: unknown) {
   return { calls, confirmations, ctx, execute: (params: any = { section: "logs" }, signal?: AbortSignal) => tools.get("radar_diagnostics").execute("log-call", params, signal, undefined, ctx) };
 }
 
+for (const [name, key] of [
+  ["envelope", "available"], ["page", "snapshot"], ["entries", "entries"],
+  ["entry", "outcome"], ["identity", "field"], ["unavailable", "reason"],
+  ["escaped", "available"],
+]) test(`log boundary rejects ambiguous JSON members: ${name}`, async () => {
+  const marker = "synthetic-private-log-sentinel";
+  const data = name === "unavailable"
+    ? { diagnostics_schema: 44, section: "logs", scope: "installation", private: true, available: false, evidence: "unavailable", reason: "snapshot_changed_restart_pagination" }
+    : populatedLogFixture();
+  const raw = JSON.stringify(data);
+  const duplicate = name === "escaped" ? '"\\u0061vailable"' : JSON.stringify(key);
+  const response = raw.replace(`${JSON.stringify(key)}:`, `${duplicate}:${JSON.stringify(marker)},${JSON.stringify(key)}:`);
+  assert.notEqual(response, raw);
+  const h = harness(response);
+  await assert.rejects(h.execute(), error => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, "Invalid or unavailable Radar log metadata; no raw-log fallback or automatic retry");
+    assert.ok(!String(error.stack).includes(marker));
+    assert.equal(error.cause, undefined);
+    return true;
+  });
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.confirmations.length, 1);
+});
+
+test("log boundary accepts unique escaped members without changing native evidence", async () => {
+  const data = populatedLogFixture();
+  const h = harness(JSON.stringify(data).replace('"available":', '"\\u0061vailable":'));
+  const result = await h.execute();
+  assert.deepEqual(result.details.logs, data.logs);
+  assert.deepEqual(JSON.parse(result.content[0].text).logs, data.logs);
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.confirmations.length, 1);
+});
+
 for (const kind of ["envelope", "page", "entry", "identity", "warning", "unavailable"]) {
   test(`log boundary rejects private metadata before text/details: ${kind}`, async () => {
     const data: any = populatedLogFixture();

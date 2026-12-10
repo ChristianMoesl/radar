@@ -1355,6 +1355,48 @@ function operationFixture(scope = "origin"): any {
   const evidence = "volatile_current_daemon_managed_operation_observations";
   return {diagnostics_schema:44,section:"operations",scope,available:true,feedback_workspace_id:"feedback",...(scope==="origin"?{origin_workspace_id:"origin"}:{}),evidence,inventory:{diagnostics_schema:44,section:"operations",evidence,observed_at:"2026-11-17T11:30:00.000000001Z",revision:2,snapshot:"a".repeat(64),total:1,items:[{id:"opaque:2",operation:{id:"opaque:2",kind:"cleanup",status:"partial",task_id:7,execution_evidence:"daemon_handler_result_not_resource_verification",target_evidence:"native_cleanup_successful_prefix_only",timing_evidence:"unknown_not_captured",phase_timing_evidence:"unknown_not_captured",cleanup_target_evidence:"unknown_not_captured",cleanup_execution_evidence:"unknown_not_captured",completed_targets:1,total_targets:3}}],pagination_complete:true,resource_refresh_pending:true,limitations:[...operationLimitations]}};
 }
+for (const scope of ["origin", "feedback", "installation"]) {
+ for (const [name, key] of [
+  ["envelope", "available"], ["page", "snapshot"], ["row", "operation"],
+  ["operation", "status"], ["counts", "completed_targets"], ["unavailable", "reason"],
+  ["escaped", "status"],
+ ]) test(`operation boundary rejects ambiguous JSON members: ${scope}/${name}`, async () => {
+  const h = harness(); h.activate();
+  const marker = "synthetic-private-operation-sentinel";
+  const data = name === "unavailable"
+   ? {diagnostics_schema:44, section:"operations", scope, available:false, feedback_workspace_id:"feedback", evidence:"unavailable", reason:"daemon_unavailable"}
+   : operationFixture(scope);
+  const raw = JSON.stringify(data);
+  const duplicate = name === "escaped" ? '"\\u0073tatus"' : JSON.stringify(key);
+  const stdout = raw.replace(`${JSON.stringify(key)}:`, `${duplicate}:${JSON.stringify(marker)},${JSON.stringify(key)}:`);
+  assert.notEqual(stdout, raw);
+  h.pi.exec = async (binary, args, options) => {
+   h.calls.push({binary, args, options});
+   return {code:0, stdout, stderr:marker, killed:false};
+  };
+  await assert.rejects(h.tools.get("radar_diagnostics").execute("call", {section:"operations", scope}, undefined, undefined, h.ctx), error => {
+   assert.ok(error instanceof Error);
+   assert.equal(error.message, "Invalid Radar managed-operation diagnostics");
+   assert.ok(!String(error.stack).includes(marker));
+   assert.equal(error.cause, undefined);
+   return true;
+  });
+  assert.equal(h.calls.length, 1);
+  assert.deepEqual(h.confirmations, []);
+ });
+ test(`operation boundary accepts unique escaped members: ${scope}`, async () => {
+  const h = harness(); h.activate(); const data = operationFixture(scope);
+  h.pi.exec = async (binary, args, options) => {
+   h.calls.push({binary, args, options});
+   return {code:0, stdout:JSON.stringify(data).replace('"status":', '"\\u0073tatus":'), stderr:"", killed:false};
+  };
+  const result = await h.tools.get("radar_diagnostics").execute("call", {section:"operations", scope}, undefined, undefined, h.ctx);
+  assert.deepEqual(result.details.inventory, data.inventory);
+  assert.deepEqual(JSON.parse(result.content[0].text).inventory, data.inventory);
+  assert.equal(h.calls.length, 1);
+  assert.deepEqual(h.confirmations, []);
+ });
+}
 const operationCursor = (offset: number | string, snapshot = "a".repeat(64)) => Buffer.from(`${snapshot}:${offset}`).toString("base64url");
 for (const scope of ["origin", "feedback", "installation"]) {
  for (const kind of ["first", "middle", "last", "empty", "end-offset", "zero-offset"]) test(`operations preserve native snapshot cursor coverage: ${scope}/${kind}`, async () => {
