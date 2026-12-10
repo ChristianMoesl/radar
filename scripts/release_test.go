@@ -301,8 +301,9 @@ func TestMakeTestBoundsPackageParallelismAndChecksLinuxInstaller(t *testing.T) {
 	cmd := exec.Command("make", "--no-print-directory", "-n", "test", "GO=go")
 	cmd.Dir = ".."
 	output, err := cmd.CombinedOutput()
-	if err != nil || strings.TrimSpace(string(output)) != "go test -p 2 -timeout 25m ./...\nnode --test scripts/linux-install.test.mjs" {
-		t.Fatalf("make test must bound Go package concurrency, allow long macOS suites, and run installer checks: %v; %s", err, output)
+	want := "pnpm --filter @christianmoesl/radar-agent build\nGO=\"go\" node scripts/build-agent-runtime.mjs\ngo test -p 2 -timeout 25m ./...\nnode --test scripts/linux-install.test.mjs"
+	if err != nil || strings.TrimSpace(string(output)) != want {
+		t.Fatalf("make test must build the agent runtime, bound Go package concurrency, allow long macOS suites, and run installer checks: %v; %s", err, output)
 	}
 }
 

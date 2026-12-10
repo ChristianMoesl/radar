@@ -46,6 +46,11 @@ func expiredFixture(t *testing.T) (*state.Store, string, []workspacegroup.Worksp
 
 func TestExpiredCleanupPreviewUsesProductionCandidateAndExactNativeResourceBoundary(t *testing.T) {
 	store, root, groups, _ := expiredFixture(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "tmux"), []byte("#!/bin/sh\necho 'no server running' >&2\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	providers := integration.NewRegistry(workspace.Source{}, tmux.Source{})
 	records, refs, revision := store.InspectionSnapshot()
 	plan, err := workspacegc.InspectPlan(records, refs, time.Now(), workspacegc.Options{WorkspaceRoot: root})
