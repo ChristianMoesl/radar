@@ -58,7 +58,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	}
 	// Metadata only: never open/read runner.log. A log-only failure must not
 	// erase independently grounded registration/listener evidence.
-	logBefore, logBeforeErr := captureStartLog(ctx, c.reg.ID)
+	logBefore, logBeforeErr := c.observeLog(ctx)
 	status, probeErr := probe(ctx, reg)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -76,7 +76,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	if err != nil || !sameDirectories(after) || !before.same(after) || !live() {
 		return integration.AgentStartObservation{}
 	}
-	logAfter, logAfterErr := captureStartLog(ctx, c.reg.ID)
+	logAfter, logAfterErr := c.observeLog(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
 	}

@@ -29,6 +29,32 @@ func captureStartLog(ctx context.Context, id string) (os.FileInfo, error) {
 	return info, nil
 }
 
+// Log leaves (including absence or a hard-linked original inode) do not bind
+// their parents. Independently bracket each observation read with the ORIGINAL
+// root/instance identities and modes, not only the earlier registration reads.
+// A log-only directory failure withholds the log fact, not earlier independent
+// registration/listener observations. No contents are read; no repair or
+// admission is performed.
+func (c *startCapture) observeLog(ctx context.Context) (os.FileInfo, error) {
+	originalDirectories := func() bool {
+		dir, err := instanceDir(c.reg.ID)
+		if err != nil || filepath.Dir(dir) != c.files.rootPath {
+			return false
+		}
+		root, rootErr := os.Lstat(c.files.rootPath)
+		instance, instanceErr := os.Lstat(dir)
+		return rootErr == nil && instanceErr == nil && sameStopFile(c.files.root, root) && sameStopFile(c.files.instance, instance)
+	}
+	if removalContextError(ctx) != nil || !originalDirectories() {
+		return nil, startPlanUnavailable()
+	}
+	info, err := captureStartLog(ctx, c.reg.ID)
+	if err != nil || !originalDirectories() || removalContextError(ctx) != nil {
+		return nil, startPlanUnavailable()
+	}
+	return info, nil
+}
+
 func sameStartLog(a, b os.FileInfo) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
