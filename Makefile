@@ -61,9 +61,10 @@ install: build
 	fi
 
 # Subprocess/PTY fixtures share short deadlines. Bound package concurrency so
-# release checks do not exhaust process-launch capacity on macOS.
+# release checks do not exhaust process-launch capacity on macOS, and allow
+# real-git/workspace suites to complete past Go's 10m per-package default.
 test:
-	$(GO) test -p 2 ./...
+	$(GO) test -p 2 -timeout 25m ./...
 	node --test scripts/linux-install.test.mjs
 
 dist: clean-dist manpages agent-runtime
