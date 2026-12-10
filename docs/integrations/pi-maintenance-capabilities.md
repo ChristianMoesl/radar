@@ -82,12 +82,24 @@ contradictory coverage fail closed without combining observations or retrying.
 Each page still repeats the bounded native probe with fresh exact-target approval;
 a cursor is neither cached approval nor runtime ownership or lease evidence.
 
-There is no consolidated diagnostic-bundle export in this tool. The bounded
-inventory, operation drill-down and filtered redacted log metadata are already
-available separately; raw private logs, payloads, credentials and arbitrary paths
-are not a substitute. Any bundle work must compose those existing allowlisted
-reads with explicit scope, revision/freshness, pagination and total-size bounds,
-not introduce another history platform or silently run probes or maintenance.
+Pi now supports an explicitly scoped private inventory bundle through
+`section=bundle`, composing complete pages of the existing tasks, workspaces,
+agents, integrations and operations allowlists. It adds no native CLI/daemon
+section or capability: at most 16 reads, 96 KiB of UTF-8 output and a cooperative
+30-second deadline. Scope/registration/revision/pending drift, changed section
+snapshots, unavailable evidence or incomplete/oversized coverage refuse the whole
+composition without partial output, fallback or automatic retry. Every native
+capture time and evidence limit is retained; matching revisions are not atomicity,
+registration freshness or verified resource outcomes. Nested detail summaries keep
+their existing truncation, not complete child coverage. See the
+[private bundle contract](pi-diagnostic-bundle.md).
+
+There is still no automatic diagnostic-bundle export or publication. Private logs
+remain separate freshly approved installation-wide queries; no logs, repository
+files, probes, previews, refresh or maintenance are silently included. Raw private
+payloads, credentials and arbitrary paths are not a substitute for allowlisted
+evidence. Bundle inspection never authorizes a Linear attachment or another
+history platform.
 
 Product coverage and qualification debt are separate. A later successful live
 qualification does not diagnose an earlier fixture, collection or catch-up

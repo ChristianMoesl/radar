@@ -42,8 +42,8 @@ version, cached daemon/provider status and a typed `settings` policy projection.
 `feedback_sandbox_registered` separately describes the feedback registration;
 it is not runtime presence or an effective sandbox-permission check.
 
-The [maintenance capability and evidence matrix](pi-maintenance-capabilities.md)
-separates all seven shipped apply flows from unfinished acceptance and qualification.
+See the [capability matrix](pi-maintenance-capabilities.md) and
+[private inventory bundle](pi-diagnostic-bundle.md) for supported flows and limits.
 
 ## Explicit manual cleanup bundle guard check
 

@@ -816,3 +816,24 @@ func TestDocumentationOriginalSuppliedRuntimeMaterialization(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentationPrivateInventoryBundleBoundaries(t *testing.T) {
+	doc, err := Read("docs/integrations/pi-diagnostic-bundle.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range []string{"# Bounded private inventory bundle", "section: \"bundle\"", "Pi-only composition", "complete response allowlists", "16 reads", "96 KiB", "cooperative 30-second deadline", "15-second timeout", "section\nsnapshot", "resource-refresh-pending", "no partial bundle, fallback or automatic retry", "not an atomic snapshot", "Nested\nsummaries", "No private logs, repository files", "private local inspection only", "publication consent"} {
+		if !strings.Contains(doc.Content, contract) {
+			t.Errorf("private inventory bundle contract omitted %q", contract)
+		}
+	}
+	capabilities, err := Read("docs/integrations/pi-maintenance-capabilities.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, contract := range []string{"section=bundle", "16 reads, 96 KiB", "no native CLI/daemon", "no automatic diagnostic-bundle export or publication", "Private logs\nremain separate", "runtime_controls: false", "verified_operation_resource_outcomes: false"} {
+		if !strings.Contains(capabilities.Content, contract) {
+			t.Errorf("bundle capability boundary omitted %q", contract)
+		}
+	}
+}
