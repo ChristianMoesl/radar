@@ -163,9 +163,19 @@ for (const { autoConfirm, mode } of [
           repositories: { "owner/project": repo },
         }),
       );
-      const originalEnvironment = process.env;
+      const originalEnvironment = new Map(
+        Object.keys(env).map((key) => [key, process.env[key]]),
+      );
       try {
-        process.env = { ...env };
+        // Keep Node's native environment synchronized for implicit child spawns;
+        // replacing process.env loses that inheritance on Node 24.23.
+        Object.assign(process.env, env);
+        assert.equal(
+          (await execute(process.execPath, ["-p", "process.env.XDG_CONFIG_HOME"]))
+            .stdout.trim(),
+          env.XDG_CONFIG_HOME,
+          "implicit children must inherit the isolated fixture configuration",
+        );
         const initialPlan = await radar(
           "create",
           "--prepare-only",
@@ -449,7 +459,10 @@ for (const { autoConfirm, mode } of [
           console.error(`Review fixture runner log:\n${log.slice(-16384)}`);
         throw error;
       } finally {
-        process.env = originalEnvironment;
+        for (const [key, value] of originalEnvironment) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
         // Cleanup needs its own deadline after the test's signal has aborted.
         await command(binary, ["agent", "stop", "reviewer", "--json"], {
           env,
