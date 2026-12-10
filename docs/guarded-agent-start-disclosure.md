@@ -181,6 +181,40 @@ This adds no public startup routing, consent authority, schema/capability or
 persisted-format change. Complete exact-effect consent and other independently
 grounded per-resource outcomes remain required; restart remains separate.
 
+## Native shared-directory observation
+
+After entering the original native effect sequence, `Observation().SharedDirectory`
+may report `private_directory_pair_present`. This is independently observed
+metadata at the captured `ensure_private` target, not execution success or
+attribution: an externally created pair can produce the same fact after a native
+error. Prospective shared-directory policy alone never proves this outcome.
+
+Two bounded metadata observations bracket the existing native listener probe.
+Each uses only `Lstat` on the immediate parent, child and parent again: both must
+be real directories with permission bits 0700, and their identities and modes
+must remain stable across the probe. No listing, content read, symlink following
+at either target, creation, chmod or repair occurs. Unrelated parent writes and
+child-content changes do not invalidate this metadata-only fact.
+
+Missing/known-none policy, missing paths, unsafe types, symlinks, permission drift
+or replacement leave this field `unknown`, independently of registration,
+listener and runner-log facts. These reads share the earliest original/caller
+deadline and cooperative five-second observation budget; cancellation/expiry
+withholds the whole observation. Before execution or after denied approval,
+no resource fact is inferred. Inspection remains immutable and performs no I/O;
+native error and consumed one-use admission are not rewritten.
+
+This verifies only the immediate pair, not all ancestors, OS ownership, contents,
+sandbox mounts/access, native creation, restored-between-reads changes or future
+stability. It is not an atomic snapshot, reservation, rollback or safe-retry grant.
+Only the finite state is retained, never paths, identities or native errors.
+
+The fact remains **native-only**: staged daemon retention explicitly strips it,
+and the strict wire response does not gain a field. No public startup routing,
+schema, capability, persisted-format or consent change. Public effect disclosure,
+fresh exact-effect consent and other resource outcomes remain unfinished;
+restart/shutdown and partial-failure handling remain separate.
+
 ## Staged finite effect summary
 
 `DiagnosticAgentStart.Effects` now summarizes validated original private policy
