@@ -1,3 +1,5 @@
+import { parseDiagnosticJSON } from "./diagnostic-json.ts";
+
 // Match the existing native redacted projection, never a raw-log fallback.
 // This validates evidence and bounds, not log authenticity or resource success.
 const limitations = [
@@ -39,8 +41,7 @@ type Query = { limit?: number; cursor?: string; since?: string; until?: string; 
 export function parseLogDiagnostics(output: string, query: Query): Record<string, unknown> {
   // JSON parser/exec errors can quote private stdout. Never surface their text.
   try {
-    if (Buffer.byteLength(output, "utf8") > 32 * 1024) throw new Error();
-    const data: unknown = JSON.parse(output);
+    const data: unknown = parseDiagnosticJSON(output, 32 * 1024);
     validate(data, query);
     return data;
   } catch {

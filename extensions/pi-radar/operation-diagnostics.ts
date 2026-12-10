@@ -1,8 +1,9 @@
+import { parseDiagnosticJSON } from "./diagnostic-json.ts";
+
 // Validate the exact privacy allowlist, not a generic job/status payload.
 export function parseOperationDiagnostics(stdout: string, params: { scope?: string; id?: string; limit?: number; cursor?: string }): Record<string, any> {
   try {
-    if (Buffer.byteLength(stdout, "utf8") > 300 * 1024) throw new Error();
-    const data = JSON.parse(stdout);
+    const data = parseDiagnosticJSON(stdout, 300 * 1024);
     validateOperations(data, params);
     return data;
   } catch { throw new Error("Invalid Radar managed-operation diagnostics"); }

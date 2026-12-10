@@ -1,3 +1,4 @@
+import { parseDiagnosticJSON } from "./diagnostic-json.ts";
 import { resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { radarPackageVersion } from "./version.ts";
@@ -26,44 +27,8 @@ const text = (v: any, n = 512): boolean => typeof v === "string" && v.length > 0
 const integer = (v: any, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(v) && v >= 0 && v <= max;
 const time = (v: any): boolean => text(v, 35) && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(v) && !v.startsWith("0000-") && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 19) === v.slice(0, 19);
 
-// JSON.parse alone loses duplicate/escaped/folded keys. Check the entire bounded
-// frame before parsing or projecting anything, including unavailable replies.
 export function parseRecreationResponse(raw: string): any {
-  if (Buffer.byteLength(raw, "utf8") > 36 * 1024) throw failure();
-  let i = 0;
-  const whitespace = () => { while (/[\x20\t\r\n]/.test(raw[i] ?? "x")) i++; };
-  const string = (): string => {
-    const start = i++;
-    for (; i < raw.length; i++) {
-      if (raw[i] === "\\") { i++; continue; }
-      if (raw[i] === '"') return JSON.parse(raw.slice(start, ++i));
-    }
-    throw failure();
-  };
-  const value = (depth: number): void => {
-    if (depth > 16) throw failure();
-    whitespace();
-    if (raw[i] === "{") {
-      i++; whitespace(); const seen = new Set<string>();
-      if (raw[i] === "}") { i++; return; }
-      while (i < raw.length) {
-        if (raw[i] !== '"') throw failure();
-        const key = string();
-        if (key !== key.toLowerCase() || seen.has(key)) throw failure();
-        seen.add(key); whitespace(); if (raw[i++] !== ":") throw failure(); value(depth + 1); whitespace();
-        const end = raw[i++]; if (end === "}") return; if (end !== ",") throw failure(); whitespace();
-      }
-    } else if (raw[i] === "[") {
-      i++; whitespace(); if (raw[i] === "]") { i++; return; }
-      while (i < raw.length) { value(depth + 1); whitespace(); const end = raw[i++]; if (end === "]") return; if (end !== ",") throw failure(); }
-    } else if (raw[i] === '"') { string(); return; }
-    else {
-      const token = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(raw.slice(i));
-      if (token) { i += token[0].length; return; }
-    }
-    throw failure();
-  };
-  try { value(0); whitespace(); if (i !== raw.length) throw failure(); return JSON.parse(raw); } catch { throw failure(); }
+  try { return parseDiagnosticJSON(raw, 36 * 1024); } catch { throw failure(); }
 }
 
 export function validateRecreationPreview(data: any, params: Params, accepted?: Accepted): void {

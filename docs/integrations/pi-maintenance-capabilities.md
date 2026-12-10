@@ -47,6 +47,11 @@ text. These cached pages still establish neither live access nor cache freshness
 
 Managed-operation pages likewise bind continuation and completion to native
 snapshot offsets, with sanitized malformed-reply/host errors and no replay.
+Operation and log drill-down now reject duplicate decoded JSON members throughout
+the bounded reply, including nested rows and unavailable envelopes, before
+projection. Escaped duplicate names are ambiguous too; unique escaped names remain
+valid. This reuses the native-recreation response member guard, not a new decoder
+contract, probe or authority to publish private evidence.
 This does not extend the current daemon's observation window, reconstruct
 pre-restart history or upgrade handler/dispatch facts to resource outcomes.
 
