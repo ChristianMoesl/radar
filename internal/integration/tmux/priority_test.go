@@ -30,7 +30,14 @@ func TestRealTmuxPromptLifetimesResurfaceLowWithoutChurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	socket := filepath.Join(dir, "s")
+	// Keep the wrapper executable in the checkout, but avoid the Unix socket
+	// path limit when that checkout is deeply nested.
+	socketDir, err := os.MkdirTemp("", "pr-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(socketDir) })
+	socket := filepath.Join(socketDir, "s")
 	run := func(args ...string) string {
 		t.Helper()
 		out, err := exec.Command(binary, append([]string{"-S", socket}, args...)...).CombinedOutput()

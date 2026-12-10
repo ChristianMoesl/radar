@@ -84,6 +84,15 @@ if [ "$1" = kill-session ]; then : > %q; fi
 			}
 			done := make(chan error, 1)
 			go func() {
+				if tc.registrationChanged {
+					// Use the original owner already selected by cleanup. A timed wait
+					// cannot establish that the real subprocess probes finished before
+					// the registry changed, especially on macOS.
+					done <- cleanupManagedSession(context.Background(), root, group, target, func(func() error, string) error {
+						return fmt.Errorf("stale registration reached removal")
+					})
+					return
+				}
 				_, err := (Source{}).Cleanup(context.Background(), integration.CleanupRequest{Target: target})
 				done <- err
 			}()
