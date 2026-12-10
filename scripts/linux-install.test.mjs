@@ -150,7 +150,9 @@ globalThis.fetch = async (address) => {
       ? [ '-c', 'source "$HOME/verifier.sh"; radar_verify_release "$HOME/work" arm64 26.0 "$HOME" darwin' ]
       : umask ? ['-c', `umask ${umask}; exec bash "$HOME/install.sh"`] : stdin ? [] : [join(home, 'install.sh'), ...args];
     if (platform === 'darwin') put(join(home, 'verifier.sh'), script.replace(/\nmain "\$@"\n?$/, '\n'));
-    const result = spawnSync('/bin/bash', command, { cwd: home, env, input: stdin, encoding: 'utf8', timeout: 15000 });
+    // A stdin pipe alone still lets the installer open the caller's /dev/tty.
+    // Use a separate session so these headless fixtures cannot prompt there.
+    const result = spawnSync('/bin/bash', command, { cwd: home, env, input: stdin, encoding: 'utf8', detached: true, timeout: 15000 });
     assert.ifError(result.error);
     return { ...result, output: result.stdout + result.stderr };
   };
