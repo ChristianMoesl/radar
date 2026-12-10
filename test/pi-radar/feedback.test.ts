@@ -2155,10 +2155,12 @@ for (const kind of ["envelope", "page", "row", "plan", "retention", "unavailable
  assert.deepEqual(h.confirmations,[]);
 });
 
+const expectedBundleSections = ["tasks", "source_refs", "bindings", "workspaces", "workspace_resources", "agents", "agent_schedules", "integrations", "operations"];
+const bundleChildSections = ["source_refs", "bindings", "workspace_resources", "agent_schedules"];
 function bundleHarness(scope = "origin") {
   const h = harness(); h.activate();
-  const sections = ["tasks", "workspaces", "agents", "integrations", "operations"];
-  const fixtures: Record<string, any> = { tasks: taskFixture(scope), workspaces: workspaceFixture(scope), agents: agentSupervisionFixture(scope), integrations: integrationInventoryFixture(scope), operations: operationFixture(scope) };
+  const sections = expectedBundleSections;
+  const fixtures: Record<string, any> = { tasks: taskFixture(scope), source_refs: sourceRefFixture(scope), bindings: bindingFixture(scope), workspaces: workspaceFixture(scope), workspace_resources: resourceFixture(scope), agents: agentSupervisionFixture(scope), agent_schedules: scheduleFixture(scope), integrations: integrationInventoryFixture(scope), operations: operationFixture(scope) };
   for (const data of Object.values(fixtures)) {
     data.feedback_workspace_id = "feedback";
     if (scope === "origin") data.origin_workspace_id = "origin";
@@ -2176,6 +2178,108 @@ function bundleHarness(scope = "origin") {
   return { h, sections, fixtures, params, reply, run };
 }
 
+// Test the native child inventories directly, not a reconstruction from the
+// bounded parent summaries. Opaque native row IDs remain exact page selectors.
+function bundleChildRow(section: string, original: any, index: number): any {
+  const row = structuredClone(original);
+  const field = { source_refs: "source_ref", bindings: "binding", workspace_resources: "workspace_resource", agent_schedules: "agent_schedule" }[section]!;
+  row.id = row[field].id = `${row.id.split(":")[0]}:${index.toString(16).padStart(64, "0")}`;
+  if (section === "source_refs") row.source_ref.record_id = "retained-parent-outside-summary";
+  if (section === "bindings") row.binding.source_ref_id = "ref:" + "f".repeat(64);
+  if (section === "workspace_resources") row.workspace_resource.workspace_id = "registered-parent-outside-summary";
+  if (section === "agent_schedules") {
+    row.agent_schedule.agent_id = "registered-parent-outside-summary";
+    row.agent_schedule.schedule.name = `schedule-${index}`;
+  }
+  return row;
+}
+
+for (const section of bundleChildSections) for (const scope of ["origin", "feedback", "installation"]) test(`bundle completely pages ${section}/${scope} beyond nested summary limits without inferred parent joins`, async () => {
+  const { h, sections, fixtures, reply, run } = bundleHarness(scope);
+  const original = fixtures[section].inventory.items[0], snapshot = fixtures[section].inventory.snapshot;
+  const rows = Array.from({ length: 21 }, (_, index) => bundleChildRow(section, original, index));
+  const cursor = Buffer.from(`${snapshot}:20`).toString("base64url");
+  let pageIndex = 0;
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    assert.ok(!args.includes("--parent-id") && !args.includes("--id"));
+    if (data.section === section) {
+      assert.equal(args.includes("--cursor"), pageIndex === 1);
+      if (pageIndex === 1) assert.equal(args[args.indexOf("--cursor") + 1], cursor);
+      Object.assign(data.inventory, { total: 21, items: pageIndex === 0 ? rows.slice(0, 20) : rows.slice(20), pagination_complete: pageIndex === 1,
+        observed_at: `2026-11-18T12:00:0${pageIndex}Z` });
+      if (pageIndex === 0) data.inventory.next_cursor = cursor;
+      pageIndex++;
+    }
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  const result = await run(), captures = result.details.captures.filter((data: any) => data.section === section);
+  assert.equal(pageIndex, 2); assert.equal(h.calls.length, sections.length + 1);
+  assert.deepEqual(captures.flatMap((data: any) => data.inventory.items), rows);
+  assert.notEqual(captures[0].inventory.observed_at, captures[1].inventory.observed_at);
+  for (const data of captures) {
+    assert.equal(data.scope, scope); assert.equal(data.evidence, fixtures[section].evidence);
+    assert.deepEqual(data.inventory.limitations, fixtures[section].inventory.limitations);
+  }
+  assert.deepEqual(h.confirmations, []);
+});
+
+for (const section of bundleChildSections) for (const pages of [8, 9]) test(`bundle retains the shared 16-read budget while paging ${section}: ${pages}`, async () => {
+  const { h, sections, reply, run } = bundleHarness(); let pageIndex = 0;
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    if (data.section === section) {
+      const page = data.inventory;
+      if (pageIndex > 0) assert.equal(args[args.indexOf("--cursor") + 1], Buffer.from(`${page.snapshot}:${pageIndex}`).toString("base64url"));
+      page.items = [bundleChildRow(section, page.items[0], pageIndex++)]; page.total = pages;
+      page.pagination_complete = pageIndex === pages;
+      if (!page.pagination_complete) page.next_cursor = Buffer.from(`${page.snapshot}:${pageIndex}`).toString("base64url");
+    }
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  if (pages === 8) assert.equal((await run()).details.captures.length, 16);
+  else await assert.rejects(run(), /no partial bundle/);
+  assert.equal(h.calls.length, 16);
+  assert.equal(h.calls.at(-1)!.args[h.calls.at(-1)!.args.indexOf("--section") + 1], pages === 8 ? sections.at(-1) : sections.at(-2));
+  assert.deepEqual(h.confirmations, []);
+});
+
+for (const section of bundleChildSections) for (const kind of ["snapshot", "total", "repeated-row", "offset", "empty-page"]) test(`bundle withholds changed ${section} continuation: ${kind}`, async () => {
+  const { h, sections, reply, run } = bundleHarness(); let pageIndex = 0;
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    if (data.section === section) {
+      const page = data.inventory; page.total = 2;
+      page.items = [bundleChildRow(section, page.items[0], kind === "repeated-row" ? 0 : pageIndex)];
+      if (pageIndex++ === 0) { page.pagination_complete = false; page.next_cursor = Buffer.from(`${page.snapshot}:1`).toString("base64url"); }
+      else {
+        if (kind === "snapshot") page.snapshot = "d".repeat(64);
+        if (kind === "total") { page.total = 3; page.pagination_complete = false; page.next_cursor = Buffer.from(`${page.snapshot}:2`).toString("base64url"); }
+        if (kind === "offset") { page.pagination_complete = false; page.next_cursor = Buffer.from(`${page.snapshot}:1`).toString("base64url"); }
+        if (kind === "empty-page") page.items = [];
+      }
+    }
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  await assert.rejects(run(), /no partial bundle/);
+  assert.equal(h.calls.length, sections.indexOf(section) + 2); assert.deepEqual(h.confirmations, []);
+});
+
+for (const section of bundleChildSections) test(`bundle withholds private nested ${section} declarations`, async () => {
+  const { h, sections, reply, run } = bundleHarness(), marker = "synthetic-private-child-sentinel";
+  h.pi.exec = async (binary, args, options) => {
+    h.calls.push({ binary, args, options }); const data = reply(args);
+    if (data.section === section) {
+      const row = data.inventory.items[0];
+      const nested = row.source_ref ?? row.binding ?? row.workspace_resource?.mount ?? row.agent_schedule?.schedule.last_admission;
+      nested.private_payload = marker;
+    }
+    return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
+  };
+  await assert.rejects(run(), error => error instanceof Error && !String(error.stack).includes(marker) && error.cause === undefined && /no partial bundle/.test(error.message));
+  assert.equal(h.calls.length, sections.indexOf(section) + 1); assert.deepEqual(h.confirmations, []);
+});
+
 for (const scope of ["origin", "feedback", "installation"]) test(`bundle composes existing allowlisted ${scope} inventories without private reads or maintenance`, async () => {
   const { h, sections, fixtures, run } = bundleHarness(scope);
   h.ctx.hasUI = false; // These same inventory reads require no private-log/file/probe approval.
@@ -2189,13 +2293,15 @@ for (const scope of ["origin", "feedback", "installation"]) test(`bundle compose
   assert.deepEqual(data.captures, sections.map(section => fixtures[section]));
   assert.deepEqual(h.confirmations, []);
   assert.ok(Buffer.byteLength(result.content[0].text) <= 96 * 1024);
-  assert.equal(h.calls.length, 5);
+  assert.equal(h.calls.length, sections.length);
   for (const [index, call] of h.calls.entries()) {
     assert.deepEqual(call.args, ["feedback-diagnostics", "--workspace", "/work/feedback", "--section", sections[index], "--json", "--scope", scope, "--limit", "20"]);
     assert.equal(call.options.timeout, 15_000);
     assert.ok(call.options.signal instanceof AbortSignal);
   }
   assert.ok(h.session.instructions()!.includes("section=bundle"));
+  assert.ok(h.session.instructions()!.includes("not clipped summary IDs or inferred parent joins"));
+  assert.ok(data.limitations.includes("nine_fixed_inventory_sections_including_retained_relationships_and_schedules"));
   assert.ok(h.tools.get("radar_diagnostics").parameters.properties.section.enum.includes("bundle"));
 });
 
@@ -2204,7 +2310,7 @@ for (const extra of [{ scope: undefined }, { scope: "all" }, { scope: ["origin"]
   await assert.rejects(run()); assert.deepEqual(h.calls, []); assert.deepEqual(h.confirmations, []);
 });
 
-for (const section of ["tasks", "workspaces", "agents", "integrations", "operations"]) {
+for (const section of expectedBundleSections) {
   for (const kind of ["private-envelope", "private-page", "private-row", "duplicate", "malformed", "host-error", "nonzero", "unavailable"]) test(`bundle withholds entire partial composition on ${section}/${kind}`, async () => {
     const { h, sections, reply, run } = bundleHarness(); const marker = "synthetic-private-bundle-sentinel";
     h.pi.exec = async (binary, args, options) => {
@@ -2228,18 +2334,18 @@ for (const section of ["tasks", "workspaces", "agents", "integrations", "operati
   });
 }
 
-for (const changed of ["revision", "pending", "feedback", "origin", "scope"]) test(`bundle refuses cross-section ${changed} drift without restarting`, async () => {
-  const { h, fixtures, run } = bundleHarness(); const data = fixtures.workspaces;
+for (const section of ["workspaces", ...bundleChildSections]) for (const changed of ["revision", "pending", "feedback", "origin", "scope"]) test(`bundle refuses cross-section ${section}/${changed} drift without restarting`, async () => {
+  const { h, fixtures, sections, run } = bundleHarness(); const data = fixtures[section];
   if (changed === "revision") data.inventory.revision++;
   if (changed === "pending") data.inventory.resource_refresh_pending = true;
   if (changed === "feedback") data.feedback_workspace_id = "other";
   if (changed === "origin") data.origin_workspace_id = "other";
   if (changed === "scope") data.scope = "installation";
-  await assert.rejects(run(), /no partial bundle/); assert.equal(h.calls.length, 2);
+  await assert.rejects(run(), /no partial bundle/); assert.equal(h.calls.length, sections.indexOf(section) + 1);
 });
 
-for (const pages of [2, 12, 13]) test(`bundle follows exact native continuations within its total read budget: ${pages}`, async () => {
-  const { h, fixtures, reply, run } = bundleHarness(); let index = 0;
+for (const pages of [2, 8, 9]) test(`bundle follows exact native continuations within its total read budget: ${pages}`, async () => {
+  const { h, sections, fixtures, reply, run } = bundleHarness(); let index = 0;
   h.pi.exec = async (binary, args, options) => {
     h.calls.push({ binary, args, options }); const data = reply(args);
     if (data.section === "operations") {
@@ -2252,17 +2358,17 @@ for (const pages of [2, 12, 13]) test(`bundle follows exact native continuations
     }
     return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
   };
-  if (pages === 13) { await assert.rejects(run(), /exceeds bounds/); assert.equal(h.calls.length, 16); }
+  if (pages === 9) { await assert.rejects(run(), /exceeds bounds/); assert.equal(h.calls.length, 16); }
   else {
-    const result = await run(); assert.equal(h.calls.length, pages + 4);
-    assert.equal(result.details.captures.length, pages + 4);
+    const result = await run(); assert.equal(h.calls.length, pages + sections.length - 1);
+    assert.equal(result.details.captures.length, pages + sections.length - 1);
     assert.equal(result.details.captures.at(-1).inventory.pagination_complete, true);
     assert.equal(result.details.captures.at(-1).inventory.snapshot, fixtures.operations.inventory.snapshot);
   }
 });
 
 for (const kind of ["snapshot", "total", "repeated-row", "offset", "empty-page"]) test(`bundle rejects changed or contradictory cross-page ${kind}`, async () => {
-  const { h, reply, run } = bundleHarness(); let index = 0;
+  const { h, sections, reply, run } = bundleHarness(); let index = 0;
   h.pi.exec = async (binary, args, options) => {
     h.calls.push({ binary, args, options }); const data = reply(args);
     if (data.section === "operations") {
@@ -2278,11 +2384,11 @@ for (const kind of ["snapshot", "total", "repeated-row", "offset", "empty-page"]
     }
     return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
   };
-  await assert.rejects(run(), /no partial bundle/); assert.equal(h.calls.length, 6);
+  await assert.rejects(run(), /no partial bundle/); assert.equal(h.calls.length, sections.length + 1);
 });
 
 test("bundle enforces its UTF-8 output budget even when an individual native page is valid", async () => {
-  const { h, fixtures, run } = bundleHarness(); const page = fixtures.workspaces.inventory;
+  const { h, sections, fixtures, run } = bundleHarness(); const page = fixtures.workspaces.inventory;
   const original = page.items[0]; page.items = [];
   for (let i = 0; i < 8; i++) {
     const row = structuredClone(original); row.id = row.workspace.id = `workspace-${i}`;
@@ -2296,11 +2402,11 @@ test("bundle enforces its UTF-8 output budget even when an individual native pag
   // Establish that refusal belongs to composition, not the existing page allowlist.
   const { parseWorkspaceDiagnostics } = await import("../../extensions/pi-radar/workspace-resource-diagnostics.ts");
   assert.doesNotThrow(() => parseWorkspaceDiagnostics(JSON.stringify(fixtures.workspaces), { scope: "origin", limit: 20 }));
-  await assert.rejects(run(), /exceeds bounds/); assert.equal(h.calls.length, 2);
+  await assert.rejects(run(), /exceeds bounds/); assert.equal(h.calls.length, sections.indexOf("workspaces") + 1);
 });
 
 for (const condition of ["pre-aborted", "mid-aborted", "context-update", "cwd-change", "MCP-loss", "final-MCP-loss", "deadline", "absolute-deadline"]) test(`bundle refuses publication after ${condition}`, async t => {
-  const { h, reply, run } = bundleHarness(); const controller = new AbortController();
+  const { h, sections, reply, run } = bundleHarness(); const controller = new AbortController();
   if (condition === "pre-aborted") controller.abort();
   if (condition === "deadline") t.mock.method(AbortSignal, "timeout", (milliseconds: number) => { assert.equal(milliseconds, 30_000); return controller.signal; });
   let monotonic = 0;
@@ -2311,15 +2417,15 @@ for (const condition of ["pre-aborted", "mid-aborted", "context-update", "cwd-ch
     if (condition === "absolute-deadline") monotonic = 30_001;
     if (condition === "context-update") h.activate();
     if (condition === "cwd-change") h.ctx.cwd = "/work/other";
-    if (condition === "MCP-loss" || (condition === "final-MCP-loss" && h.calls.length === 5)) h.tools.delete("mcp__linear__save_issue");
+    if (condition === "MCP-loss" || (condition === "final-MCP-loss" && h.calls.length === sections.length)) h.tools.delete("mcp__linear__save_issue");
     return { code: 0, stdout: JSON.stringify(data), stderr: "", killed: false };
   };
   await assert.rejects(run(controller.signal), /no partial bundle/);
-  assert.equal(h.calls.length, condition === "pre-aborted" ? 0 : condition === "final-MCP-loss" ? 5 : 1);
+  assert.equal(h.calls.length, condition === "pre-aborted" ? 0 : condition === "final-MCP-loss" ? sections.length : 1);
 });
 
 test("bundle binds an immutable explicit request and preserves empty inventory coverage", async () => {
-  const { h, fixtures, params, reply, run } = bundleHarness();
+  const { h, sections, fixtures, params, reply, run } = bundleHarness();
   for (const data of Object.values(fixtures)) { data.inventory.items = []; data.inventory.total = 0; }
   h.pi.exec = async (binary, args, options) => {
     h.calls.push({ binary, args, options }); params.scope = "installation"; params.action = "apply";
@@ -2327,6 +2433,6 @@ test("bundle binds an immutable explicit request and preserves empty inventory c
   };
   const result = await run(); assert.equal(result.details.scope, "origin");
   assert.ok(result.details.captures.every((data: any) => data.inventory.total === 0 && data.inventory.pagination_complete));
-  assert.equal(h.calls.length, 5);
+  assert.equal(h.calls.length, sections.length);
   assert.ok(h.calls.every(call => call.args[call.args.indexOf("--scope") + 1] === "origin" && !call.args.includes("--action")));
 });

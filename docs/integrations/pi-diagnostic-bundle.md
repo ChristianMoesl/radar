@@ -4,7 +4,8 @@
 
 Explicit `section: "bundle"` requires `scope: "origin"`, `"feedback"` or
 `"installation"`, with no other selectors. This Pi-only composition uses the
-existing native `tasks`, `workspaces`, `agents`, `integrations` and `operations`
+existing native `tasks`, `source_refs`, `bindings`, `workspaces`,
+`workspace_resources`, `agents`, `agent_schedules`, `integrations` and `operations`
 reads and their complete response allowlists. It adds no CLI/daemon section,
 protocol capability, schema change or persisted file. Read every selected inventory
 page in order using its exact native continuation, with at most **16 reads,
@@ -21,9 +22,14 @@ request is a new bounded observation, not an automatic restart of stale pages.
 Context/session updates, workspace changes, lost MCP availability and cancellation
 also prevent publication of the composition.
 
-Coverage is complete only for these five inventories' selected pages. Nested
-summaries keep their existing truncation; source references, bindings, workspace
-resources and schedules are not automatically expanded. Matching daemon revisions
+Coverage is complete only for these nine inventories' selected pages. Child
+inventories use the same explicit scope, without parent/row filters, rather than
+following clipped summary IDs or inferring joins between separately captured
+parents and children. This includes retained source references/authored bindings,
+registered workspace relationships and schedule checkpoints beyond the first
+16 summary entries. It does not recursively read files or expand other nested
+details, such as operation cleanup-target summaries or agent snapshot contents. Nested
+summaries keep their existing truncation and evidence limits. Matching daemon revisions
 are **not an atomic snapshot**, daemon- or registration-lifetime attestation,
 fresh runtime observation, verified resource outcome or complete history. In particular, agent
 checkpoints and current-daemon operation observations keep their original limits.

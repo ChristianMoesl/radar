@@ -822,7 +822,7 @@ func TestDocumentationPrivateInventoryBundleBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, contract := range []string{"# Bounded private inventory bundle", "section: \"bundle\"", "Pi-only composition", "complete response allowlists", "16 reads", "96 KiB", "cooperative 30-second deadline", "15-second timeout", "section\nsnapshot", "resource-refresh-pending", "no partial bundle, fallback or automatic retry", "not an atomic snapshot", "Nested\nsummaries", "No private logs, repository files", "private local inspection only", "publication consent"} {
+	for _, contract := range []string{"# Bounded private inventory bundle", "section: \"bundle\"", "Pi-only composition", "complete response allowlists", "16 reads", "96 KiB", "cooperative 30-second deadline", "15-second timeout", "section\nsnapshot", "resource-refresh-pending", "no partial bundle, fallback or automatic retry", "not an atomic snapshot", "these nine inventories", "`source_refs`", "`bindings`", "`workspace_resources`", "`agent_schedules`", "without parent/row filters", "following clipped summary IDs or inferring joins", "operation cleanup-target summaries", "Nested\nsummaries", "No private logs, repository files", "private local inspection only", "publication consent"} {
 		if !strings.Contains(doc.Content, contract) {
 			t.Errorf("private inventory bundle contract omitted %q", contract)
 		}
