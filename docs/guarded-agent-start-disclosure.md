@@ -158,6 +158,15 @@ timestamps, paths, inode identifiers or provider errors enter the finite result.
 * `unknown`: unavailable, unsafe, replaced, permission-changed or interval-drifting
   log evidence. **Log-only uncertainty does not erase registration/listener facts.**
 
+Each log metadata read now independently brackets its leaf lookup with the
+**original immediate root and instance directory identities and modes**. An absent
+leaf or a hard-linked original log under a replaced/symlinked/permission-changed
+parent is unknown, even when the earlier registration capture still matched.
+Unrelated directory writes remain allowed. A late log-parent failure withholds
+only the log fact; earlier registration/listener captures remain separate,
+non-atomic evidence. These checks cover the immediate native root/instance, not
+all ancestors, aliases or changes restored between reads.
+
 Regular-file growth is allowed; metadata is not contents, append success, byte
 attribution, loaded code or completed startup. External writers/hard-link aliases
 and changes restored between reads are not excluded. These point-in-time facts
