@@ -129,7 +129,7 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 			err = plan.Execute(ctx)
 			got := plan.Observation()
 			if kind == "healthy" {
-				if err != nil || got.Registration != integration.AgentStartRegistrationDesired || got.Runner != integration.AgentStartRunnerPresent || got.RunnerLog != integration.AgentStartRunnerLogCreated || got.ObservedAt.Before(started) || guards != 1 {
+				if err != nil || got.Registration != integration.AgentStartRegistrationDesired || got.Runner != integration.AgentStartRunnerPresent || got.RunnerLog != integration.AgentStartRunnerLogCreated || got.Registry != integration.AgentStartRegistryFinalPresent || got.ObservedAt.Before(started) || guards != 1 {
 					t.Fatal("provider lost native startup/independent observations", err, got)
 				}
 			} else {
@@ -143,7 +143,9 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				if kind == "denied" && (got != (integration.AgentStartObservation{}) || guards != 1) {
 					t.Fatal("denied guard acquired observations", got)
 				}
-				if kind == "intent_drift" && (got.Registration != integration.AgentStartRegistrationOriginal || got.Runner != integration.AgentStartRunnerAbsent || got.RunnerLog != integration.AgentStartRunnerLogAbsent) {
+				// With no member/setup changes the original registry record is
+				// already the planned final record, even though preparation refused.
+				if kind == "intent_drift" && (got.Registration != integration.AgentStartRegistrationOriginal || got.Runner != integration.AgentStartRunnerAbsent || got.RunnerLog != integration.AgentStartRunnerLogAbsent || got.Registry != integration.AgentStartRegistryFinalPresent) {
 					t.Fatal("native refusal lost independent original/absent evidence", got)
 				}
 			}

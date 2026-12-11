@@ -240,6 +240,9 @@ func (s *Server) diagnosticAgentStartInputsLive(ctx context.Context, revision in
 // another read or rewrite handler status. No loaded-definition/startup/work,
 // attribution, OS peer/PID-incarnation, resource absence or safe retry is claimed.
 func projectAgentStartObservation(o integration.AgentStartObservation, started, expires time.Time) integration.AgentStartObservation {
+	// Registry equality remains native-only until the strict staged contract is
+	// coordinated. Never retain or project a private/unsupported provider value.
+	o.Registry = integration.AgentStartRegistryUnknown
 	if o.ObservedAt.IsZero() || o.ObservedAt.Before(started) || o.ObservedAt.After(expires) || o.ObservedAt.After(time.Now()) || o.ObservedAt.Year() < 1 || o.ObservedAt.Year() > 9999 {
 		return integration.AgentStartObservation{}
 	}

@@ -48,6 +48,11 @@ type AgentStartPreview struct {
 // parent/child directories at the captured ensure-private target. It does not
 // attribute creation or prove ownership, contents or mount access. Missing/none
 // policy or unsafe metadata remains unknown, independently of other facts.
+// Registry is native-only equality to the original planned final normalized
+// workspace registry record, not write attribution, completed checkpoints,
+// setup execution or actual worktree/sandbox/note/port outcomes. Unsafe, missing,
+// non-final or drifting registry evidence remains unknown independently. Its
+// decoded native fields are compared; unknown extensions are not attested.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
@@ -56,12 +61,14 @@ type AgentStartObservation struct {
 	Runner          AgentStartRunnerState
 	RunnerLog       AgentStartRunnerLogState
 	SharedDirectory AgentStartSharedDirectoryState
+	Registry        AgentStartRegistryState
 }
 
 type AgentStartRegistrationState string
 type AgentStartRunnerState string
 type AgentStartRunnerLogState string
 type AgentStartSharedDirectoryState string
+type AgentStartRegistryState string
 
 const (
 	AgentStartRegistrationUnknown    AgentStartRegistrationState    = ""
@@ -76,6 +83,8 @@ const (
 	AgentStartRunnerLogAbsent        AgentStartRunnerLogState       = "original_log_absence_preserved"
 	AgentStartSharedDirectoryUnknown AgentStartSharedDirectoryState = ""
 	AgentStartSharedDirectoryPresent AgentStartSharedDirectoryState = "private_directory_pair_present"
+	AgentStartRegistryUnknown        AgentStartRegistryState        = ""
+	AgentStartRegistryFinalPresent   AgentStartRegistryState        = "planned_final_registry_record_present"
 )
 
 // AgentStartPlan retains one bounded native capture and its ORIGINAL guard.
