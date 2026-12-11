@@ -126,6 +126,25 @@ permissions, archive confinement and existing-tree checks remain authoritative;
 old runtime directories are retained. The unique staging basename is chosen only
 at execution, not reserved or claimed as an exact captured path.
 
+### Bounded native completion-marker reuse
+
+Existing-tree reuse reads `.complete` through a nonblocking, no-follow descriptor
+relative to a pinned real private runtime directory. The marker must be a regular
+64-byte leaf matching the original embedded-archive identity; reads are bounded
+to 65 bytes and leaf identity, mode, size and mtime must remain stable through the
+read and final named-leaf check. The runtime directory identity/mode is checked
+again before accepting it. Symlinks, FIFOs, unsafe types, missing/malformed markers
+and detected drift refuse without extraction, repair, unlink or replacement.
+Both ordinary and retained startup share this native check. A regression fixture
+reproduces the former symlink acceptance and writerless-FIFO block in a bounded,
+killed-and-reaped child process, never an abandoned blocking test goroutine.
+
+This is marker validation, not cache-content or OS-ownership attestation, a
+filesystem reservation, all-ancestor protection or an absolute filesystem I/O
+deadline. Restored-between-checks changes and future freshness remain unverified.
+The existing 64-byte marker and persisted layout are unchanged; accepted earlier
+workspace/desired-intent effects are not rolled back and refusal grants no retry.
+
 Retained execution pins materialization to the original disclosed root rather
 than a later ambient `RADAR_AGENT_ROOT`, and requires the actual Node entrypoint
 to equal the original declaration before socket/log preparation. Ordinary startup

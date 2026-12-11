@@ -14,6 +14,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/sys/unix"
 )
 
 //go:embed payload
@@ -76,8 +78,7 @@ func materialize(agentRoot string, data []byte) (string, error) {
 		if err := safeDirectory(final, true); err != nil {
 			return err
 		}
-		marker, err := os.ReadFile(filepath.Join(final, ".complete"))
-		if err != nil || string(marker) != id {
+		if !runtimeCompletionMarker(final, id) {
 			return fmt.Errorf("incomplete supplied agent runtime %s; preserve agent state", final)
 		}
 		info, err := os.Lstat(runner)
@@ -113,6 +114,52 @@ func materialize(agentRoot string, data []byte) (string, error) {
 		}
 	}
 	return runner, ready()
+}
+
+// Read only a fixed-size completion leaf under a pinned real runtime
+// directory. Nonblocking/no-follow descriptors refuse FIFO/device/symlink leaves
+// without waiting for a writer. This validates the marker, not runtime contents,
+// ownership, all ancestors, an atomic snapshot or continuously fresh evidence.
+func runtimeCompletionMarker(dir, id string) bool {
+	const size = sha256.Size * 2
+	if len(id) != size {
+		return false
+	}
+	flags := unix.O_RDONLY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
+	dirFD, err := unix.Open(dir, flags|unix.O_DIRECTORY, 0)
+	if err != nil {
+		return false
+	}
+	directory := os.NewFile(uintptr(dirFD), dir)
+	defer directory.Close()
+	originalDir, err := directory.Stat()
+	if err != nil || !originalDir.IsDir() || originalDir.Mode()&0077 != 0 {
+		return false
+	}
+	fd, err := unix.Openat(dirFD, ".complete", flags, 0)
+	if err != nil {
+		return false
+	}
+	file := os.NewFile(uintptr(fd), filepath.Join(dir, ".complete"))
+	defer file.Close()
+	before, err := file.Stat()
+	if err != nil || !sameRuntimeMarker(before, before) {
+		return false
+	}
+	marker, readErr := io.ReadAll(io.LimitReader(file, size+1))
+	after, statErr := file.Stat()
+	named, namedErr := os.Lstat(filepath.Join(dir, ".complete"))
+	currentDir, dirErr := os.Lstat(dir)
+	return readErr == nil && statErr == nil && namedErr == nil && dirErr == nil &&
+		string(marker) == id && sameRuntimeMarker(before, after) && sameRuntimeMarker(after, named) &&
+		currentDir.IsDir() && os.SameFile(originalDir, currentDir) && originalDir.Mode() == currentDir.Mode()
+}
+
+func sameRuntimeMarker(a, b os.FileInfo) bool {
+	const size = sha256.Size * 2
+	return a != nil && b != nil && a.Mode().IsRegular() && b.Mode().IsRegular() &&
+		a.Size() == size && b.Size() == size && os.SameFile(a, b) && a.Mode() == b.Mode() &&
+		a.ModTime().Equal(b.ModTime())
 }
 
 func safeDirectory(dir string, private bool) error {
