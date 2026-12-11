@@ -110,13 +110,12 @@ loaded code or detection of changes restored between point-in-time checks.
 
 ## Public approval and outcome gap
 
-`protocol.DiagnosticAgentStart` and the pure private daemon projector expose only
-finite identity, capture/dispatch/handler facts, the prospective category/count
-summary below and independently read registration/listener/log/shared-directory
-observations. They do not expose the exact private policy tables above.
-The public dispatcher does not route startup; a strict staged client contract
-is not an enabled control. The private synchronous approval hook is also not
-proof of interactive consent.
+`protocol.DiagnosticAgentStart` and the pure private daemon projector describe
+finite identity, capture/dispatch/handler facts, prospective category/counts and
+the independently read finite observations inventoried below. They do not expose
+the exact private policy tables above. The public dispatcher does not route
+startup; a strict staged client contract is not an enabled control. The private
+synchronous approval hook is also not proof of interactive consent.
 
 The pure daemon projector requires the complete canonical startup request through
 `ValidDiagnosticAgentStartRequest`, as well as a matching finite response. Missing,
@@ -124,6 +123,46 @@ relative or unclean private selectors, feedback-path mismatches and installation
 workspace selectors refuse without echoing paths, I/O or consuming admission.
 Wire-shape validation alone cannot check those withheld request paths. Canonical
 selectors are not registered-path attestation, effect approval or outcome proof.
+
+### Staged observation inventory
+
+This inventory follows `protocol.DiagnosticAgentStartObservation`, the native
+`integration.AgentStartObservation` vocabulary and the original bounded lifecycle
+reads. It is not enabled startup routing, not complete exact-effect disclosure,
+not fresh interactive consent and not proof that all resources succeeded. Every
+state member is required, including explicit unknown; `observed_at` is omitted
+when evidence is unknown. A positive fact never fills another unknown member.
+
+| Field | Public vocabulary | Grounding and limit |
+| --- | --- | --- |
+| `evidence` | `unknown_not_observed`; `bounded_native_start_reads` | No retained observation versus bounded native reads after original effect-sequence entry. Not a complete or durable operation history. |
+| `registration` | `unknown`; `matching_desired_definition`; `original_preserved` | Matching decoded desired definition, or original registration leaf continuity. Not loaded code, completed startup or ownership attestation. |
+| `runner` | `unknown`; `matching_listener_present`; `no_listener_and_no_live_observed_owner` | Original native hello/snapshot and observed owner liveness. Not PID incarnation, process attribution, completed work or absence of other resources. |
+| `runner_log` | `unknown`; `original_regular_log_retained`; `accepted_created_log_present`; `original_log_absence_preserved` | Stable original or natively accepted regular-leaf identity/mode, or original absence preserved. Not contents, append success or byte attribution. |
+| `shared_directory` | `unknown`; `private_directory_pair_present` | Stable real immediate parent/child identities with required 0700 permissions at the original ensure-private target. Not creation attribution, contents or sandbox access. |
+| `registry` | `unknown`; `planned_final_registry_record_present` | Equality to the original planned final normalized record through the native provider's post-attempt acquisition gate. Not writer attribution, intermediate checkpoint completion, setup success or member/resource outcomes. |
+| `listener_directory` | `unknown`; `listener_directory_present` | Stable real socket-parent and its immediate parent identities/modes. Not all ancestors, private permissions, listener creation or readiness. |
+| `note_link` | `unknown`; `planned_note_link_and_regular_target_present` | Stable original exact link bytes, real immediate directories and regular target metadata. Not note contents, linking-key/title identity, authoring, ownership or sandbox access. |
+| `worktree_directories` | `unknown`; `planned_worktree_directories_present` | Stable real anchor and every original EnsureWorktree destination identity/mode, with a nonzero original worktree count. Directory metadata only, not Git checkout, branch/base, registration, repository identity, copied-file contents, setup or sandbox access. |
+| `observed_at` | Omitted with unknown evidence; otherwise canonical UTC `RFC3339Nano` | Retained observation completion time within original admission bounds, not an atomic snapshot, continuously fresh evidence or a reservation. |
+
+No private selectors, paths, commands, records, hashes, filesystem identifiers,
+PIDs, contents or provider error strings enter this inventory's wire values.
+The strict staged client checks the complete finite nested shape and original
+preview binding; supported fact vocabulary is not permission to change captured
+effects, counts, targets or one-use admission. A native handler error can retain
+independently observed facts without becoming success; cancellation/expiry
+withholds the whole observation. Known-empty policy is not positive presence or
+resource absence. Unsupported, unsafe or unavailable evidence remains unknown,
+never rollback, repair authority or permission for automatic retry.
+
+The detailed resource sections below state each acquisition boundary. Registry
+record equality and worktree-directory presence do not establish actual Git,
+setup, runtime, mount or port outcomes. Those remaining independent outcomes,
+exact public effect disclosure/fresh private-effect approval and separate
+restart/shutdown/partial-failure acceptance remain incomplete. This audit leaves
+schema 44, `runtime_controls:false`, persisted formats, ordinary native execution
+and consent authority unchanged.
 
 Before enabling startup, bind a complete finite public effect view, strict
 version-matched validation, fresh exact-target user consent and
