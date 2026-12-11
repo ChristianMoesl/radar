@@ -226,6 +226,48 @@ new inspection endpoint. Public effect disclosure, fresh exact-effect consent
 and other resource outcomes remain unfinished; restart/shutdown and
 partial-failure handling remain separate.
 
+## Native final registry-record observation
+
+After entering the original native effect sequence, `Observation().Registry`
+may report `planned_final_registry_record_present`. Two independently read
+normalized target records must match the original planned final `after_setup`
+checkpoint. This is record equality, not proof that the native writer reached
+that checkpoint, setup ran, or any worktree, note, mount, sandbox or port exists.
+An externally written record, or an already-equal original record, can produce
+this fact even after a native error. Handler status and one-use admission remain
+separate; there is no attribution, rollback or safe-retry permission.
+
+Each read reuses `workspacegroup.DiagnosticLoad`: at most 1 MiB and 1,024 records,
+shared native schema/normalization, no-follow/nonblocking root and registry-file
+acquisition. It does not create roots or coordination files, acquire native
+registry locks, repair data or read the resources described by the record.
+The immediate root and regular file are checked before/after each read and
+across the existing listener probe. Identity/mode changes, or registry-file
+size/mtime changes, withhold this field. Unrelated root-directory writes are
+allowed; a concurrent whole-registry rewrite conservatively withholds the fact,
+even when another record was the only change.
+
+Unknown policy, missing/unsafe/oversized/unsupported registry data, absent or
+different target records, non-final checkpoints and observed drift stay unknown,
+independently of registration/listener/log/shared-directory evidence. The two
+reads share the original/caller deadline and cooperative five-second observation
+budget; cancellation/expiry withholds all observations. Before execution or after
+denied approval, no registry fact is inferred. Inspection is immutable and
+performs no I/O. Only the finite state is retained: no record, path, selector,
+metadata identity, digest or provider error escapes.
+
+This compares known normalized native fields, not unknown JSON extensions,
+raw bytes or formatting. It is not ownership, complete ancestor identity, atomic
+filesystem state, detection of changes restored between reads, future freshness
+or proof that a declared resource is usable. Other records are not disclosed.
+
+This fact is **native-only**. The private staged adapter explicitly strips it,
+including unsupported/private provider values, without erasing other finite
+observations. The wire response, schema 44, public capabilities, persisted formats,
+ordinary executor and consent authority remain unchanged. Public startup-effect
+disclosure/fresh private-effect approval and other resource outcomes remain
+unfinished; restart/shutdown and partial-failure handling remain separate.
+
 ## Staged finite effect summary
 
 `DiagnosticAgentStart.Effects` now summarizes validated original private policy
