@@ -59,6 +59,10 @@ func (c *startCapture) observeStart(ctx context.Context,
 	// Metadata only: never open/read runner.log. A log-only failure must not
 	// erase independently grounded registration/listener evidence.
 	logBefore, logBeforeErr := c.observeLog(ctx)
+	sharedBefore, sharedBeforeErr := c.observeSharedDirectory(ctx)
+	if !live() {
+		return integration.AgentStartObservation{}
+	}
 	status, probeErr := probe(ctx, reg)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -77,6 +81,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 		return integration.AgentStartObservation{}
 	}
 	logAfter, logAfterErr := c.observeLog(ctx)
+	sharedAfter, sharedAfterErr := c.observeSharedDirectory(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
 	}
@@ -93,6 +98,9 @@ func (c *startCapture) observeStart(ctx context.Context,
 				observed.RunnerLog = integration.AgentStartRunnerLogAbsent
 			}
 		}
+	}
+	if sharedBeforeErr == nil && sharedAfterErr == nil && sameStartSharedDirectory(sharedBefore, sharedAfter) {
+		observed.SharedDirectory = integration.AgentStartSharedDirectoryPresent
 	}
 	observed.ObservedAt = time.Now().UTC()
 	return observed

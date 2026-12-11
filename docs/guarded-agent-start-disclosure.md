@@ -112,8 +112,8 @@ loaded code or detection of changes restored between point-in-time checks.
 
 `protocol.DiagnosticAgentStart` and the pure private daemon projector expose only
 finite identity, capture/dispatch/handler facts, the prospective category/count
-summary below and independently read registration/listener/runner-log-target observations. They do
-not expose the exact private policy tables above.
+summary below and independently read registration/listener/log/shared-directory
+observations. They do not expose the exact private policy tables above.
 The public dispatcher does not route startup; a strict staged client contract
 is not an enabled control. The private synchronous approval hook is also not
 proof of interactive consent.
@@ -180,6 +180,51 @@ refuse. Log facts can survive a native error without rewriting handler status.
 This adds no public startup routing, consent authority, schema/capability or
 persisted-format change. Complete exact-effect consent and other independently
 grounded per-resource outcomes remain required; restart remains separate.
+
+## Native shared-directory observation
+
+After entering the original native effect sequence, `Observation().SharedDirectory`
+may report `private_directory_pair_present`. This is independently observed
+metadata at the captured `ensure_private` target, not execution success or
+attribution: an externally created pair can produce the same fact after a native
+error. Prospective shared-directory policy alone never proves this outcome.
+
+Two bounded metadata observations bracket the existing native listener probe.
+Each uses only `Lstat` on the immediate parent, child and parent again: both must
+be real directories with permission bits 0700, and their identities and modes
+must remain stable across the probe. No listing, content read, symlink following
+at either target, creation, chmod or repair occurs. Unrelated parent writes and
+child-content changes do not invalidate this metadata-only fact.
+
+Missing/known-none policy, missing paths, unsafe types, symlinks, permission drift
+or replacement leave this field `unknown`, independently of registration,
+listener and runner-log facts. These reads share the earliest original/caller
+deadline and cooperative five-second observation budget; cancellation/expiry
+withholds the whole observation. Before execution or after denied approval,
+no resource fact is inferred. Inspection remains immutable and performs no I/O;
+native error and consumed one-use admission are not rewritten.
+
+This verifies only the immediate pair, not all ancestors, OS ownership, contents,
+sandbox mounts/access, native creation, restored-between-reads changes or future
+stability. It is not an atomic snapshot, reservation, rollback or safe-retry grant.
+Only the finite state is retained, never paths, identities or native errors.
+
+The private staged response now carries this finite fact as required
+`observation.shared_directory`, including explicit `unknown`. The adapter retains
+only the two native finite states under the existing execution-time checks;
+private or unsupported enum strings withhold provider observations rather than leaking
+payloads or triggering another read. The pure projector performs no I/O.
+`private_directory_pair_present` is valid only with original `ensure_private`
+effect policy. Unknown policy, handler success or captured counts cannot invent it.
+Missing/null/duplicate/escaped-duplicate/folded/private members and inconsistent
+policy claims refuse in the strict client. A native error can coexist with this
+resource fact without becoming successful startup or restoring retry authority.
+
+This extends only the version-matched staged contract, not public startup routing,
+schema 44, capability, persisted-format or consent. No compatibility fallback or
+new inspection endpoint. Public effect disclosure, fresh exact-effect consent
+and other resource outcomes remain unfinished; restart/shutdown and
+partial-failure handling remain separate.
 
 ## Staged finite effect summary
 

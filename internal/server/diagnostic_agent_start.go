@@ -258,5 +258,10 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
+	switch o.SharedDirectory {
+	case integration.AgentStartSharedDirectoryUnknown, integration.AgentStartSharedDirectoryPresent:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	return o
 }

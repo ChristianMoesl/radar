@@ -1,6 +1,6 @@
 import { radarPackageVersion } from "./version.ts";
 
-export const bundleSections = ["tasks", "workspaces", "agents", "integrations", "operations"] as const;
+export const bundleSections = ["tasks", "source_refs", "bindings", "workspaces", "workspace_resources", "agents", "agent_schedules", "integrations", "operations"] as const;
 export type BundleSection = typeof bundleSections[number];
 export type BundleQuery = { section: BundleSection; scope: "origin" | "feedback" | "installation"; limit: 20; cursor?: string };
 
@@ -27,7 +27,7 @@ export async function composeDiagnosticBundle(
       evidence: "serial_allowlisted_inventory_pages_not_atomic_or_resource_verification",
       coverage: "complete_selected_inventory_pages_not_nested_details",
       limitations: [
-        "five_fixed_inventory_sections_only_no_child_detail_expansion",
+        "nine_fixed_inventory_sections_including_retained_relationships_and_schedules",
         "separate_native_capture_times_and_section_snapshots_not_atomic",
         "matching_revision_is_not_daemon_lifetime_registration_or_resource_freshness",
         "nested_summaries_keep_their_original_truncation_and_evidence_limits",

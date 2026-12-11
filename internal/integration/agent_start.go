@@ -44,30 +44,38 @@ type AgentStartPreview struct {
 // RunnerLog independently describes only the original/accepted regular target
 // or preserved original absence, never contents, append success or byte ownership.
 // Unsafe/unavailable/log-only drift leaves that field unknown independently.
+// SharedDirectory independently describes a stable observed pair of private
+// parent/child directories at the captured ensure-private target. It does not
+// attribute creation or prove ownership, contents or mount access. Missing/none
+// policy or unsafe metadata remains unknown, independently of other facts.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
-	ObservedAt   time.Time
-	Registration AgentStartRegistrationState
-	Runner       AgentStartRunnerState
-	RunnerLog    AgentStartRunnerLogState
+	ObservedAt      time.Time
+	Registration    AgentStartRegistrationState
+	Runner          AgentStartRunnerState
+	RunnerLog       AgentStartRunnerLogState
+	SharedDirectory AgentStartSharedDirectoryState
 }
 
 type AgentStartRegistrationState string
 type AgentStartRunnerState string
 type AgentStartRunnerLogState string
+type AgentStartSharedDirectoryState string
 
 const (
-	AgentStartRegistrationUnknown  AgentStartRegistrationState = ""
-	AgentStartRegistrationDesired  AgentStartRegistrationState = "matching_desired_definition"
-	AgentStartRegistrationOriginal AgentStartRegistrationState = "original_preserved"
-	AgentStartRunnerUnknown        AgentStartRunnerState       = ""
-	AgentStartRunnerPresent        AgentStartRunnerState       = "matching_listener_present"
-	AgentStartRunnerAbsent         AgentStartRunnerState       = "no_listener_and_no_live_observed_owner"
-	AgentStartRunnerLogUnknown     AgentStartRunnerLogState    = ""
-	AgentStartRunnerLogOriginal    AgentStartRunnerLogState    = "original_regular_log_retained"
-	AgentStartRunnerLogCreated     AgentStartRunnerLogState    = "accepted_created_log_present"
-	AgentStartRunnerLogAbsent      AgentStartRunnerLogState    = "original_log_absence_preserved"
+	AgentStartRegistrationUnknown    AgentStartRegistrationState    = ""
+	AgentStartRegistrationDesired    AgentStartRegistrationState    = "matching_desired_definition"
+	AgentStartRegistrationOriginal   AgentStartRegistrationState    = "original_preserved"
+	AgentStartRunnerUnknown          AgentStartRunnerState          = ""
+	AgentStartRunnerPresent          AgentStartRunnerState          = "matching_listener_present"
+	AgentStartRunnerAbsent           AgentStartRunnerState          = "no_listener_and_no_live_observed_owner"
+	AgentStartRunnerLogUnknown       AgentStartRunnerLogState       = ""
+	AgentStartRunnerLogOriginal      AgentStartRunnerLogState       = "original_regular_log_retained"
+	AgentStartRunnerLogCreated       AgentStartRunnerLogState       = "accepted_created_log_present"
+	AgentStartRunnerLogAbsent        AgentStartRunnerLogState       = "original_log_absence_preserved"
+	AgentStartSharedDirectoryUnknown AgentStartSharedDirectoryState = ""
+	AgentStartSharedDirectoryPresent AgentStartSharedDirectoryState = "private_directory_pair_present"
 )
 
 // AgentStartPlan retains one bounded native capture and its ORIGINAL guard.

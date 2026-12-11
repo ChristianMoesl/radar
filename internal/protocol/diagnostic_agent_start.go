@@ -44,15 +44,16 @@ type DiagnosticAgentStart struct {
 // Independently read point-in-time evidence, never inferred from handler return.
 // No private paths, PIDs, hashes, checkpoints or provider strings cross the wire.
 type DiagnosticAgentStartObservation struct {
-	Evidence     string `json:"evidence"`
-	Registration string `json:"registration"`
-	Runner       string `json:"runner"`
-	RunnerLog    string `json:"runner_log"`
-	ObservedAt   string `json:"observed_at,omitempty"`
+	Evidence        string `json:"evidence"`
+	Registration    string `json:"registration"`
+	Runner          string `json:"runner"`
+	RunnerLog       string `json:"runner_log"`
+	SharedDirectory string `json:"shared_directory"`
+	ObservedAt      string `json:"observed_at,omitempty"`
 }
 
 func UnknownDiagnosticAgentStartObservation() DiagnosticAgentStartObservation {
-	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown"}
+	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown"}
 }
 
 func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
@@ -73,6 +74,15 @@ func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
 		}
 	case "accepted_created_log_present", "original_log_absence_preserved":
 		if v.Effects.RunnerLog != "exclusive_create" {
+			return false
+		}
+	default:
+		return false
+	}
+	switch o.SharedDirectory {
+	case "unknown":
+	case "private_directory_pair_present":
+		if v.Effects.SharedDirectory != "ensure_private" {
 			return false
 		}
 	default:
@@ -102,6 +112,8 @@ func DiagnosticAgentStartLimitations() []string {
 		"observation_independently_reads_matching_native_registration_listener_observed_owner_liveness_and_runner_log_target",
 		"runner_log_metadata_not_contents_append_success_byte_attribution_or_completed_startup",
 		"runner_log_only_drift_or_unavailable_metadata_does_not_erase_other_independent_observations",
+		"shared_directory_immediate_pair_identity_and_0700_permission_metadata_not_creation_ownership_contents_mount_access_or_future_stability",
+		"shared_directory_unknown_is_independent_not_absence_handler_failure_or_safe_retry",
 		"original_directory_and_leaf_identity_checks_point_in_time_not_atomic_or_later_freshness",
 		"unknown_observations_never_inferred_from_handler_success_or_capture_facts",
 		"observed_no_listener_and_no_live_owner_not_pid_incarnation_completed_work_lease_release_or_resource_absence",

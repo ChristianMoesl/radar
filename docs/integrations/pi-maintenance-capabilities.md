@@ -83,15 +83,17 @@ Each page still repeats the bounded native probe with fresh exact-target approva
 a cursor is neither cached approval nor runtime ownership or lease evidence.
 
 Pi now supports an explicitly scoped private inventory bundle through
-`section=bundle`, composing complete pages of the existing tasks, workspaces,
-agents, integrations and operations allowlists. It adds no native CLI/daemon
+`section=bundle`, composing complete pages of the existing tasks, source_refs,
+bindings, workspaces, workspace_resources, agents, agent_schedules, integrations
+and operations allowlists. It adds no native CLI/daemon
 section or capability: at most 16 reads, 96 KiB of UTF-8 output and a cooperative
 30-second deadline. Scope/registration/revision/pending drift, changed section
 snapshots, unavailable evidence or incomplete/oversized coverage refuse the whole
 composition without partial output, fallback or automatic retry. Every native
 capture time and evidence limit is retained; matching revisions are not atomicity,
-registration freshness or verified resource outcomes. Nested detail summaries keep
-their existing truncation, not complete child coverage. See the
+registration freshness or verified resource outcomes. The four child inventories
+use the same explicit scope without inferred parent joins or clipped summary IDs;
+other nested detail summaries keep their existing truncation. See the
 [private bundle contract](pi-diagnostic-bundle.md).
 
 There is still no automatic diagnostic-bundle export or publication. Private logs
