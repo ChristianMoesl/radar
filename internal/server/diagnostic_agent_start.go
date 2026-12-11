@@ -278,5 +278,10 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
+	switch o.WorktreeDirectories {
+	case integration.AgentStartWorktreeDirectoriesUnknown, integration.AgentStartWorktreeDirectoriesPresent:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	return o
 }

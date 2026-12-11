@@ -128,6 +128,9 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 			started := time.Now()
 			err = plan.Execute(ctx)
 			got := plan.Observation()
+			if got.WorktreeDirectories != integration.AgentStartWorktreeDirectoriesUnknown {
+				t.Fatal("known-empty native worktree plan fabricated directory presence")
+			}
 			if kind == "healthy" {
 				if err != nil || got.Registration != integration.AgentStartRegistrationDesired || got.Runner != integration.AgentStartRunnerPresent || got.RunnerLog != integration.AgentStartRunnerLogCreated || got.Registry != integration.AgentStartRegistryFinalPresent || got.NoteLink != integration.AgentStartNoteLinkPresent || got.ObservedAt.Before(started) || guards != 1 {
 					t.Fatal("provider lost native startup/independent observations", err, got)

@@ -18,7 +18,7 @@ func TestDiagnosticAgentStartLogObservationPolicyAndHandlerIndependent(t *testin
 						v.Outcome = "unverified_may_be_partial"
 					}
 					v.Effects.RunnerLog = policy
-					v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: "unknown", RunnerLog: log, SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+					v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: "unknown", RunnerLog: log, SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 					valid := problem != "cancelled_or_timed_out" && (log == "unknown" || policy == "append_original" && log == "original_regular_log_retained" || policy == "exclusive_create" && (log == "accepted_created_log_present" || log == "original_log_absence_preserved"))
 					if ValidDiagnosticAgentStart(v, q) != valid {
 						t.Fatal("log observation inferred handler success, contradicted original policy or admitted private/empty evidence")

@@ -49,6 +49,9 @@ func projectDiagnosticAgentStart(v diagnosticAgentStartView, q protocol.Diagnost
 			if o.NoteLink != "" {
 				view.Observation.NoteLink = string(o.NoteLink)
 			}
+			if o.WorktreeDirectories != "" {
+				view.Observation.WorktreeDirectories = string(o.WorktreeDirectories)
+			}
 			if !o.ObservedAt.IsZero() {
 				view.Observation.ObservedAt = o.ObservedAt.UTC().Format(time.RFC3339Nano)
 			}

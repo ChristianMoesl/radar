@@ -439,3 +439,54 @@ cannot advertise sandbox setup/readiness/shared-directory/mount/port effects;
 sandbox policy requires the original writable primary mount. Unknown enum values
 never become free-form public strings. All outcomes remain independently grounded
 or unknown; no native, persisted-format, admission, replay or rollback changes.
+
+## Independent planned worktree-directory observation
+
+The staged lifecycle observation can retain `planned_worktree_directories_present`
+for the real anchor and **every original EnsureWorktree destination** in its
+immutable worktree preview. This is only directory metadata, not Git checkout,
+registration, branch/base, repository identity, copied-file contents, setup,
+ownership, creation attribution, sandbox access or completed startup. Even plain
+empty directories with nonexistent repositories can satisfy this deliberately
+weaker fact. Existing checkout and desired branch capture facts are not outcomes.
+
+Two complete observations bracket the existing listener probe. Each uses `Lstat`
+on the original anchor, every direct-child destination, then the anchor again.
+The anchor and all destinations must be real directories, with matching identities
+and modes across both reads. No special permission mode is inferred or required;
+preexisting modes are retained. The immutable validated preview bounds the count
+and requires canonical direct-child paths. No Git commands, directory listing,
+file opening, content reads, fallback selectors, creation or repair are performed.
+A FIFO is never opened, including an unrelated FIFO inside a directory. Metadata
+reads check the existing bounded observation context; this is not a guarantee of
+interrupting a blocked kernel filesystem call.
+
+Unknown/invalid policy, known empty, any missing/non-directory/symlink target or
+identity/mode drift leaves only this fact unknown, never absence, failed startup,
+rollback, skipped effects or safe retry. An externally created directory can
+satisfy the fact if already stable before observation; handler success cannot.
+Contents and directory size/mtime changes do not erase metadata evidence. The
+observations do not pin ancestors above the anchor, detect changes restored
+between reads or provide an atomic snapshot, future freshness or reservation.
+Other independently grounded registration/runner/log/resource facts survive a
+worktree-directory-only failure. Runner uncertainty does not erase directory
+metadata. Native handler failure can retain complete independently observed
+directory evidence; one missing target cannot be hidden by another present target.
+Denied approval and cancellation/expiry retain no observation. Inspection of the
+retained observation is immutable and performs no I/O or replay.
+
+The finite staged `observation.worktree_directories` field is mandatory:
+`unknown`, or `planned_worktree_directories_present` only with a nonzero original
+worktree effect count. Unsupported/private values are rejected without echoing
+selectors or filesystem metadata. Missing/null/duplicate/escaped-duplicate/folded/
+type-invalid keys are refused by the strict nested client decoder. Original-preview
+binding accepts this independently read fact after success or native error without
+changing the captured count, target, effects or one-use authority. All three scopes
+retain the same privacy boundary.
+
+This version-matched schema 44 extension changes the staged response only: no
+public startup routing, `runtime_controls:false`, persisted format, execution or
+consent authority changes. Public exact-effect disclosure/fresh private-effect
+approval, remaining independent resource outcomes and separate restart/shutdown/
+partial-failure acceptance remain incomplete. Native EnsureWorktree semantics and
+its Git/copy/setup safeguards are unchanged.

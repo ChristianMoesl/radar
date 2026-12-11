@@ -60,17 +60,22 @@ type AgentStartPreview struct {
 // NoteLink describes only the original declared link to a regular target, with
 // stable immediate directories/link/file metadata. It does not read note contents
 // or attest linking-key identity, title, authoring, ownership or sandbox access.
+// WorktreeDirectories independently describes a real anchor and every original
+// EnsureWorktree destination directory. It does not attest Git registration,
+// branches, repository identity, copied files, setup, ownership or sandbox access.
+// Known empty, unsafe or drifting metadata remains unknown, never absence.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
-	ObservedAt        time.Time
-	Registration      AgentStartRegistrationState
-	Runner            AgentStartRunnerState
-	RunnerLog         AgentStartRunnerLogState
-	SharedDirectory   AgentStartSharedDirectoryState
-	Registry          AgentStartRegistryState
-	ListenerDirectory AgentStartListenerDirectoryState
-	NoteLink          AgentStartNoteLinkState
+	ObservedAt          time.Time
+	Registration        AgentStartRegistrationState
+	Runner              AgentStartRunnerState
+	RunnerLog           AgentStartRunnerLogState
+	SharedDirectory     AgentStartSharedDirectoryState
+	Registry            AgentStartRegistryState
+	ListenerDirectory   AgentStartListenerDirectoryState
+	NoteLink            AgentStartNoteLinkState
+	WorktreeDirectories AgentStartWorktreeDirectoriesState
 }
 
 type AgentStartRegistrationState string
@@ -80,8 +85,12 @@ type AgentStartSharedDirectoryState string
 type AgentStartRegistryState string
 type AgentStartListenerDirectoryState string
 type AgentStartNoteLinkState string
+type AgentStartWorktreeDirectoriesState string
 
 const (
+	AgentStartWorktreeDirectoriesUnknown AgentStartWorktreeDirectoriesState = ""
+	AgentStartWorktreeDirectoriesPresent AgentStartWorktreeDirectoriesState = "planned_worktree_directories_present"
+
 	AgentStartNoteLinkUnknown AgentStartNoteLinkState = ""
 	AgentStartNoteLinkPresent AgentStartNoteLinkState = "planned_note_link_and_regular_target_present"
 

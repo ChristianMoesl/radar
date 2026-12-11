@@ -62,6 +62,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	sharedBefore, sharedBeforeErr := c.observeSharedDirectory(ctx)
 	listenerDirectoryBefore, listenerDirectoryBeforeErr := c.observeListenerDirectory(ctx)
 	noteBefore, noteBeforeErr := c.observeNoteLink(ctx)
+	worktreesBefore, worktreesBeforeErr := c.observeWorktreeDirectories(ctx)
 	registryBefore := c.workspace.ObserveRegistry(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -87,6 +88,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	sharedAfter, sharedAfterErr := c.observeSharedDirectory(ctx)
 	listenerDirectoryAfter, listenerDirectoryAfterErr := c.observeListenerDirectory(ctx)
 	noteAfter, noteAfterErr := c.observeNoteLink(ctx)
+	worktreesAfter, worktreesAfterErr := c.observeWorktreeDirectories(ctx)
 	registryAfter := c.workspace.ObserveRegistry(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -116,6 +118,9 @@ func (c *startCapture) observeStart(ctx context.Context,
 	}
 	if noteBeforeErr == nil && noteAfterErr == nil && sameStartNoteLink(noteBefore, noteAfter) {
 		observed.NoteLink = integration.AgentStartNoteLinkPresent
+	}
+	if worktreesBeforeErr == nil && worktreesAfterErr == nil && sameStartWorktreeDirectories(worktreesBefore, worktreesAfter) {
+		observed.WorktreeDirectories = integration.AgentStartWorktreeDirectoriesPresent
 	}
 	observed.ObservedAt = time.Now().UTC()
 	return observed
