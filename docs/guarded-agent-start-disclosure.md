@@ -550,6 +550,23 @@ approval, remaining independent resource outcomes and separate restart/shutdown/
 partial-failure acceptance remain incomplete. Native EnsureWorktree semantics and
 its Git/copy/setup safeguards are unchanged.
 
+## Unambiguous native SBX listing rows
+
+The shared native SBX array decoder now refuses repeated row-level object
+members before typed decoding or Windows path normalization can discard them.
+This includes JSON-escaped equivalents and case-insensitive Unicode aliases
+recognized by Go's struct decoder. A row cannot hide a different name, lifetime,
+status, mount/workspace list or port exposure behind a later member. Ambiguity
+in an unrelated row also makes the complete listing unavailable, not proof of
+presence or absence. Duplicate-member errors contain no private keys or values.
+
+Unique unknown extension members remain supported; opaque nested extension
+contents are not new evidence. This narrows accepted provider responses, not
+startup authority: capture/admission refuse unavailable evidence and a post-attempt
+runtime observation stays unknown. No mutation, provider fallback, fresh admission,
+public field, schema or persisted-format change is introduced. Existing limits on
+point-in-time identity, ownership, readiness and all other outcomes still apply.
+
 ## Original retained/resumed sandbox runtime observation
 
 After the original native effect sequence returns, two independent complete
