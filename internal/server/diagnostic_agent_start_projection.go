@@ -26,7 +26,7 @@ func projectDiagnosticAgentStart(v diagnosticAgentStartView, q protocol.Diagnost
 		view.DispatchEvidence, view.Outcome = "native_start_callback_entered_not_process_outcome", v.outcome
 		o := v.observation
 		if o != (integration.AgentStartObservation{}) {
-			view.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown"}
+			view.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown"}
 			if o.Registration != "" {
 				view.Observation.Registration = string(o.Registration)
 			}
@@ -38,6 +38,9 @@ func projectDiagnosticAgentStart(v diagnosticAgentStartView, q protocol.Diagnost
 			}
 			if o.SharedDirectory != "" {
 				view.Observation.SharedDirectory = string(o.SharedDirectory)
+			}
+			if o.Registry != "" {
+				view.Observation.Registry = string(o.Registry)
 			}
 			if !o.ObservedAt.IsZero() {
 				view.Observation.ObservedAt = o.ObservedAt.UTC().Format(time.RFC3339Nano)

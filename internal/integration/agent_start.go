@@ -48,7 +48,7 @@ type AgentStartPreview struct {
 // parent/child directories at the captured ensure-private target. It does not
 // attribute creation or prove ownership, contents or mount access. Missing/none
 // policy or unsafe metadata remains unknown, independently of other facts.
-// Registry is native-only equality to the original planned final normalized
+// Registry is independently observed equality to the original planned final normalized
 // workspace registry record, not write attribution, completed checkpoints,
 // setup execution or actual worktree/sandbox/note/port outcomes. Unsafe, missing,
 // non-final or drifting registry evidence remains unknown independently. Its
