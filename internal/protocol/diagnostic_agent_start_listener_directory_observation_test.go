@@ -21,7 +21,7 @@ func TestDiagnosticAgentStartListenerDirectoryObservationFinitePolicyAndHandlerI
 						if mode == "sbx" {
 							v.Effects.WorkspaceMode, v.Effects.Sandbox, v.Effects.WritableMounts = "sbx", "retain", 1
 						}
-						v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: fact, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+						v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: fact, NoteLink: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 						valid := problem != "cancelled_or_timed_out" && (fact == "unknown" || fact == "listener_directory_present")
 						if ValidDiagnosticAgentStart(v, q) != valid {
 							t.Fatal("listener-directory metadata inferred policy/outcome, erased independent uncertainty or accepted private evidence")

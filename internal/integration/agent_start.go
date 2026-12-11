@@ -57,6 +57,9 @@ type AgentStartPreview struct {
 // immediate parent directory and its parent. It is not creation attribution,
 // private permissions, listener readiness, ancestor identity or future stability.
 // Unavailable or drifting directory evidence leaves only this fact unknown.
+// NoteLink describes only the original declared link to a regular target, with
+// stable immediate directories/link/file metadata. It does not read note contents
+// or attest linking-key identity, title, authoring, ownership or sandbox access.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
@@ -67,6 +70,7 @@ type AgentStartObservation struct {
 	SharedDirectory   AgentStartSharedDirectoryState
 	Registry          AgentStartRegistryState
 	ListenerDirectory AgentStartListenerDirectoryState
+	NoteLink          AgentStartNoteLinkState
 }
 
 type AgentStartRegistrationState string
@@ -75,8 +79,12 @@ type AgentStartRunnerLogState string
 type AgentStartSharedDirectoryState string
 type AgentStartRegistryState string
 type AgentStartListenerDirectoryState string
+type AgentStartNoteLinkState string
 
 const (
+	AgentStartNoteLinkUnknown AgentStartNoteLinkState = ""
+	AgentStartNoteLinkPresent AgentStartNoteLinkState = "planned_note_link_and_regular_target_present"
+
 	AgentStartRegistrationUnknown      AgentStartRegistrationState      = ""
 	AgentStartRegistrationDesired      AgentStartRegistrationState      = "matching_desired_definition"
 	AgentStartRegistrationOriginal     AgentStartRegistrationState      = "original_preserved"

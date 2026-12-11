@@ -22,7 +22,7 @@ func TestDiagnosticAgentStartSharedDirectoryObservationFinitePolicyAndHandlerInd
 						if policy == "ensure_private" {
 							v.Effects.WorkspaceMode, v.Effects.Sandbox, v.Effects.WritableMounts = "sbx", "retain", 1
 						}
-						v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: fact, Registry: "unknown", ListenerDirectory: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+						v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: fact, Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 						valid := problem != "cancelled_or_timed_out" && (fact == "unknown" || policy == "ensure_private" && fact == "private_directory_pair_present")
 						if ValidDiagnosticAgentStart(v, q) != valid {
 							t.Fatal("shared-directory metadata inferred policy/outcome, erased independent uncertainty or accepted private evidence")

@@ -51,11 +51,12 @@ type DiagnosticAgentStartObservation struct {
 	SharedDirectory   string `json:"shared_directory"`
 	Registry          string `json:"registry"`
 	ListenerDirectory string `json:"listener_directory"`
+	NoteLink          string `json:"note_link"`
 	ObservedAt        string `json:"observed_at,omitempty"`
 }
 
 func UnknownDiagnosticAgentStartObservation() DiagnosticAgentStartObservation {
-	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown"}
+	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown"}
 }
 
 func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
@@ -100,6 +101,15 @@ func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
 	default:
 		return false
 	}
+	switch o.NoteLink {
+	case "unknown":
+	case "planned_note_link_and_regular_target_present":
+		if v.Effects.Note == "none" {
+			return false
+		}
+	default:
+		return false
+	}
 	at, err := time.Parse(time.RFC3339Nano, o.ObservedAt)
 	expires, expiryErr := time.Parse(time.RFC3339Nano, v.ExpiresAt)
 	return err == nil && expiryErr == nil && at.Year() >= 1 && len(o.ObservedAt) <= 35 && at.UTC().Format(time.RFC3339Nano) == o.ObservedAt &&
@@ -130,6 +140,8 @@ func DiagnosticAgentStartLimitations() []string {
 		"registry_unknown_is_independent_not_absence_handler_failure_or_safe_retry_no_private_records_selectors_or_metadata",
 		"listener_directory_stable_immediate_pair_metadata_not_creation_private_permissions_all_ancestors_listener_readiness_or_future_stability",
 		"listener_directory_unknown_is_independent_not_absence_handler_failure_or_safe_retry",
+		"note_link_and_regular_target_stable_immediate_metadata_not_contents_linking_key_title_authoring_ownership_or_sandbox_access",
+		"note_link_unknown_is_independent_not_absence_handler_failure_repair_or_safe_retry",
 		"original_directory_and_leaf_identity_checks_point_in_time_not_atomic_or_later_freshness",
 		"unknown_observations_never_inferred_from_handler_success_or_capture_facts",
 		"observed_no_listener_and_no_live_owner_not_pid_incarnation_completed_work_lease_release_or_resource_absence",

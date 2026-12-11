@@ -329,6 +329,51 @@ automatic retry or rollback is added. Exact public effect disclosure, fresh priv
 effect approval and remaining independent resource outcomes stay unfinished;
 restart/shutdown and partial-failure acceptance remain separate.
 
+## Independent note-link graph observation
+
+After entering the original native effect sequence, `Observation().NoteLink` may
+report `planned_note_link_and_regular_target_present`. This independently checks
+the original declared `notes.md` symlink and its regular canonical target using
+only `Lstat` and `Readlink`, never note contents, a note-author call or link repair.
+The normalized absolute link target must equal the original declared note path,
+matching native `ensureNoteLink` semantics. A relative link is not that relation.
+
+Each observation brackets the link relation and leaf metadata with real immediate
+workspace-anchor and canonical-note-parent directory snapshots. Leaves are checked
+again before the final directory checks. Two complete observations must retain
+all four identities and modes across the existing listener probe. Missing,
+occupied, wrong-target, symlinked canonical-file/immediate-directory or drifting
+evidence leaves only the note-link fact unknown. A FIFO is never opened. Known
+none/missing policy supplies no resource fact. Retain does not repair a missing
+link, and an externally created matching link can supply the same metadata fact.
+
+This is **link-graph presence, not note identity**: no linking-key/title/content,
+authorship, native creation attribution, ownership, readability or sandbox access
+is attested. In-place body/size/mtime changes are allowed; contents are never read.
+Aliases, ancestors above the two immediate directories and changes restored
+between reads are not excluded. These point-in-time observations are not an
+atomic snapshot, reservation, rollback or safe-retry permission.
+
+Independent note-link evidence can survive native handler failure or runner/log
+uncertainty without changing handler status. Preview, denied approval and
+pre-native refusal gain no observations; cancellation/expiry withholds them.
+Completed-plan inspection is immutable and performs no I/O or replay.
+
+The private staged adapter, pure projector and strict original-preview-bound
+client retain required `observation.note_link`: explicit `unknown` or
+`planned_note_link_and_regular_target_present`. A non-unknown fact requires
+original retain/attach/create-attach policy, not known none. Unsupported/private
+provider values withhold provider observations. Missing/null/duplicate/
+escaped-duplicate/folded/type-invalid members refuse without echoing private data.
+Paths, link bytes, linking keys, titles, identities and provider errors stay
+private. All three scopes preserve handler status and original-preview binding.
+
+No ordinary native authoring/link/retention behavior, public startup routing,
+schema 44, `runtime_controls:false`, persisted format or consent authority changes.
+No compatibility fallback or new endpoint is introduced. Public exact-effect
+disclosure/fresh private-effect approval, remaining independent resource outcomes
+and separate restart/shutdown/partial-failure acceptance remain incomplete.
+
 ## Staged finite effect summary
 
 `DiagnosticAgentStart.Effects` now summarizes validated original private policy

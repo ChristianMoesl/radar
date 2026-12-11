@@ -273,5 +273,10 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
+	switch o.NoteLink {
+	case integration.AgentStartNoteLinkUnknown, integration.AgentStartNoteLinkPresent:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	return o
 }
