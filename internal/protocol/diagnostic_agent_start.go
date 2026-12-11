@@ -49,11 +49,12 @@ type DiagnosticAgentStartObservation struct {
 	Runner          string `json:"runner"`
 	RunnerLog       string `json:"runner_log"`
 	SharedDirectory string `json:"shared_directory"`
+	Registry        string `json:"registry"`
 	ObservedAt      string `json:"observed_at,omitempty"`
 }
 
 func UnknownDiagnosticAgentStartObservation() DiagnosticAgentStartObservation {
-	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown"}
+	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown"}
 }
 
 func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
@@ -88,6 +89,11 @@ func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
 	default:
 		return false
 	}
+	switch o.Registry {
+	case "unknown", "planned_final_registry_record_present":
+	default:
+		return false
+	}
 	at, err := time.Parse(time.RFC3339Nano, o.ObservedAt)
 	expires, expiryErr := time.Parse(time.RFC3339Nano, v.ExpiresAt)
 	return err == nil && expiryErr == nil && at.Year() >= 1 && len(o.ObservedAt) <= 35 && at.UTC().Format(time.RFC3339Nano) == o.ObservedAt &&
@@ -114,6 +120,8 @@ func DiagnosticAgentStartLimitations() []string {
 		"runner_log_only_drift_or_unavailable_metadata_does_not_erase_other_independent_observations",
 		"shared_directory_immediate_pair_identity_and_0700_permission_metadata_not_creation_ownership_contents_mount_access_or_future_stability",
 		"shared_directory_unknown_is_independent_not_absence_handler_failure_or_safe_retry",
+		"registry_final_normalized_record_equality_not_native_write_attribution_completed_checkpoints_setup_or_declared_resource_outcomes",
+		"registry_unknown_is_independent_not_absence_handler_failure_or_safe_retry_no_private_records_selectors_or_metadata",
 		"original_directory_and_leaf_identity_checks_point_in_time_not_atomic_or_later_freshness",
 		"unknown_observations_never_inferred_from_handler_success_or_capture_facts",
 		"observed_no_listener_and_no_live_owner_not_pid_incarnation_completed_work_lease_release_or_resource_absence",

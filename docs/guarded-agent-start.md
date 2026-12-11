@@ -665,7 +665,7 @@ schema 44/`runtime_controls:false` remains unchanged.
 ## Finite startup response contract and strict client boundary
 
 `DiagnosticAgentStart` defines only bounded public identity, capture/dispatch/
-handler facts and finite independently read registration/listener/log/shared-directory observations.
+handler facts and finite independently read registration/listener/log/shared-directory/registry facts.
 It is not the private effect-policy approval view. A pure private daemon projector
 checks this contract without I/O, native execution or retained admission changes;
 no public daemon dispatcher calls it. Startup/restart remain unsupported and

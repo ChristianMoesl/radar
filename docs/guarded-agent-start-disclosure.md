@@ -237,6 +237,14 @@ An externally written record, or an already-equal original record, can produce
 this fact even after a native error. Handler status and one-use admission remain
 separate; there is no attribution, rollback or safe-retry permission.
 
+The required `AgentWorkspaceStartPlan.ObserveRegistry` capability keeps concrete
+registry acquisition and schema validation inside the native workspace provider.
+Core lifecycle code receives only opaque transient metadata snapshots, compares
+them without I/O across its existing probe, then discards them. These snapshots
+serialize as `{}`; they retain no paths, records, callbacks or errors and cannot
+be restored by decoding. Unattempted, busy or expired native plans return unknown.
+There is no optional legacy provider fallback.
+
 Each read reuses `workspacegroup.DiagnosticLoad`: at most 1 MiB and 1,024 records,
 shared native schema/normalization, no-follow/nonblocking root and registry-file
 acquisition. It does not create roots or coordination files, acquire native
@@ -261,12 +269,28 @@ raw bytes or formatting. It is not ownership, complete ancestor identity, atomic
 filesystem state, detection of changes restored between reads, future freshness
 or proof that a declared resource is usable. Other records are not disclosed.
 
-This fact is **native-only**. The private staged adapter explicitly strips it,
-including unsupported/private provider values, without erasing other finite
-observations. The wire response, schema 44, public capabilities, persisted formats,
-ordinary executor and consent authority remain unchanged. Public startup-effect
-disclosure/fresh private-effect approval and other resource outcomes remain
-unfinished; restart/shutdown and partial-failure handling remain separate.
+The private staged response carries this finite fact as required
+`observation.registry`, either `unknown` or `planned_final_registry_record_present`.
+The adapter retains only the two native finite states under the existing
+execution-time checks. Unsupported/private provider values withhold provider
+observations, never leak payloads or trigger another read. The pure projector
+performs no I/O. Handler failure and runner/log/shared-directory uncertainty do
+not erase matching final-record evidence; equality never rewrites handler failure
+as successful startup or restores consumed admission.
+
+Missing/null/duplicate/escaped-duplicate/folded/private registry members and
+unsupported/type-invalid values refuse in the strict client. Preview and
+cancellation cannot claim observed equality; a validated prospective write count
+cannot invent a registry outcome. Paths, records, hashes, identities and provider
+errors remain private. The staged fact does not prove that the declared resources
+exist, that setup completed or that the native writer caused the match.
+
+This extends only the version-matched staged contract, not public startup routing,
+schema 44, public capabilities, persisted formats, ordinary executor or consent
+authority. No compatibility fallback or new inspection endpoint. Public
+startup-effect disclosure/fresh private-effect approval and other resource
+outcomes remain unfinished; restart/shutdown and partial-failure handling remain
+separate.
 
 ## Staged finite effect summary
 

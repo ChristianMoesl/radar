@@ -69,6 +69,9 @@ func (p startAdapterWorkspacePlan) SandboxPreview() integration.AgentStartSandbo
 func (p startAdapterWorkspacePlan) ReadinessPreview() integration.AgentStartReadinessPreview {
 	return p.readiness
 }
+func (p startAdapterWorkspacePlan) ObserveRegistry(context.Context) integration.AgentStartRegistryEvidence {
+	return integration.AgentStartRegistryEvidence{}
+}
 func (p startAdapterWorkspacePlan) RegistryPreview() integration.AgentStartRegistryPreview {
 	return p.registry
 }

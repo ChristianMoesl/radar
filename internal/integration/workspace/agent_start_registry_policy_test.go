@@ -93,6 +93,10 @@ func TestAgentWorkspaceStartRegistryPolicyMatchesNativeSuccessAndPartial(t *test
 			if !reflect.DeepEqual(reg.Workspaces[0], registryPolicyRecord(t, want)) {
 				t.Fatal("actual native record differs from conditional policy")
 			}
+			observed := p.ObserveRegistry(context.Background())
+			if observed.Same(observed) != (kind != "partial_after_setup") {
+				t.Fatal("provider observation confused final and earlier native checkpoints")
+			}
 			if p.RegistryPreview() != view {
 				t.Fatal("execution refreshed original")
 			}
