@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,7 +60,13 @@ func mutateStartNoteLink(t *testing.T, note integration.AgentStartNote, target, 
 	var err error
 	switch change {
 	case "mode":
-		err = os.Chmod(path, 0755)
+		var info os.FileInfo
+		info, err = os.Lstat(path)
+		if err == nil {
+			// Change one permission bit relative to the actual fixture mode,
+			// independent of testing.TempDir's inherited host umask.
+			err = os.Chmod(path, info.Mode().Perm()^0010)
+		}
 	case "contents":
 		err = os.WriteFile(path, []byte("PRIVATE changed body without a task identity"), 0600)
 	case "replacement", "symlink":
@@ -265,6 +272,39 @@ func TestNativeStartNoteLinkObservationAfterPartialFailureIsImmutable(t *testing
 				calls := w.plan.calls.Load()
 				if copy.Execute(context.Background()) == nil || p.Observation() != frozen || copy.Observation() != frozen || w.plan.calls.Load() != calls {
 					t.Fatal("inspection reread filesystem or renewed authority")
+				}
+			})
+		}
+	}
+}
+
+// testing.TempDir creates its numbered directory with 0777 before umask. A
+// fixed chmod target can therefore already be the current mode on another host.
+func TestNativeStartNoteLinkModeMutationActuallyChangesPermissions(t *testing.T) {
+	for _, mode := range []os.FileMode{0700, 0755, 0777} {
+		for _, target := range []string{"parent", "anchor", "note"} {
+			t.Run(fmt.Sprintf("%04o/%s", mode, target), func(t *testing.T) {
+				_, _, _, note := noteLinkStartFixture(t)
+				path := note.Path
+				if target == "parent" {
+					path = filepath.Dir(note.Path)
+				} else if target == "anchor" {
+					path = filepath.Dir(note.LinkPath)
+				}
+				if err := os.Chmod(path, mode); err != nil {
+					t.Fatal(err)
+				}
+				before, err := os.Lstat(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				mutateStartNoteLink(t, note, target, "mode")
+				after, err := os.Lstat(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if before.Mode() == after.Mode() || sameStopFile(before, after) {
+					t.Fatal("permission-drift fixture did not change the existing mode")
 				}
 			})
 		}
