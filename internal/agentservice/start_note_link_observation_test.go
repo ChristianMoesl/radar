@@ -183,7 +183,7 @@ func TestNativeStartNoteLinkObservationRejectsUnsafeAndIntervalDrift(t *testing.
 			} else {
 				want := integration.AgentStartNoteLinkUnknown
 				switch kind {
-				case "present", "note_contents", "note_contents_during_probe", "link_unclean", "external_created", "runner_unknown", "log_drift":
+				case "present", "note_contents", "note_contents_during_probe", "external_created", "runner_unknown", "log_drift":
 					want = integration.AgentStartNoteLinkPresent
 				}
 				if got.NoteLink != want || got.Registration != integration.AgentStartRegistrationOriginal || got.ObservedAt.IsZero() {
@@ -308,5 +308,46 @@ func TestNativeStartNoteLinkModeMutationActuallyChangesPermissions(t *testing.T)
 				}
 			})
 		}
+	}
+}
+
+func TestNativeStartNoteLinkObservationRejectsCleanedTargetWithDifferentResolution(t *testing.T) {
+	reg, manager, _, note := noteLinkStartFixture(t)
+	other := t.TempDir()
+	if err := os.Mkdir(filepath.Join(other, "inner"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const unrelated = "PRIVATE unrelated note, not the declared canonical target"
+	if err := os.WriteFile(filepath.Join(other, "note.md"), []byte(unrelated), 0600); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(filepath.Dir(note.Path), "alias")
+	if err := os.Symlink(filepath.Join(other, "inner"), alias); err != nil {
+		t.Fatal(err)
+	}
+	target := alias + "/../" + filepath.Base(note.Path)
+	if filepath.Clean(target) != note.Path {
+		t.Fatal("fixture did not have equal lexical normalization")
+	}
+	if err := os.Remove(note.LinkPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, note.LinkPath); err != nil {
+		t.Fatal(err)
+	}
+	// The fixture proves lexical equality is not kernel pathname resolution.
+	// Production observation must not open either note to check this relation.
+	body, err := os.ReadFile(note.LinkPath)
+	if err != nil || string(body) != unrelated {
+		t.Fatal("fixture did not resolve to the unrelated target", err)
+	}
+	p := prepareNativeStart(t, manager, reg, allowStartGuard)
+	got := p.capture.observeStart(context.Background(), captureStopFiles, observeRunner)
+	if got.NoteLink != integration.AgentStartNoteLinkUnknown || got.Registration != integration.AgentStartRegistrationOriginal || got.ObservedAt.IsZero() {
+		t.Fatal("lexically equal link to another file fabricated canonical graph evidence", got)
+	}
+	retained, err := os.Readlink(note.LinkPath)
+	if err != nil || retained != target {
+		t.Fatal("observation repaired or rewrote native link", err)
 	}
 }

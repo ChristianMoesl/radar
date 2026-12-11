@@ -50,9 +50,11 @@ func (c *startCapture) observeNoteLink(ctx context.Context) (startNoteLinkFiles,
 		return fail()
 	}
 	link, err := os.Readlink(note.LinkPath)
-	// This matches native ensureNoteLink's normalized absolute target relation,
-	// not another link resolver or a fallback to reading the canonical note.
-	if err != nil || filepath.Clean(link) != note.Path || removalContextError(ctx) != nil {
+	// Exact absolute bytes only: filepath.Clean can erase a symlink component
+	// before ".." and falsely equate a link resolving to a different file.
+	// Observation is stricter than native ensureNoteLink's lexical retention;
+	// never resolve a fallback target, read contents or repair the native link.
+	if err != nil || link != note.Path || removalContextError(ctx) != nil {
 		return fail()
 	}
 	// Recheck leaves before directories so each immediate-parent lookup

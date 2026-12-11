@@ -335,8 +335,12 @@ After entering the original native effect sequence, `Observation().NoteLink` may
 report `planned_note_link_and_regular_target_present`. This independently checks
 the original declared `notes.md` symlink and its regular canonical target using
 only `Lstat` and `Readlink`, never note contents, a note-author call or link repair.
-The normalized absolute link target must equal the original declared note path,
-matching native `ensureNoteLink` semantics. A relative link is not that relation.
+Link bytes must exactly equal the original absolute canonical note path. Unlike
+native `ensureNoteLink`'s lexical-clean comparison, observation refuses even
+normalized-equivalent link spellings: an intermediate symlink followed by `..`
+can resolve to a different file despite lexical equality. A relative link is not
+that relation. Native retention/repair semantics remain unchanged; unknown is
+conservative, not proof that the link is broken.
 
 Each observation brackets the link relation and leaf metadata with real immediate
 workspace-anchor and canonical-note-parent directory snapshots. Leaves are checked
