@@ -60,6 +60,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	// erase independently grounded registration/listener evidence.
 	logBefore, logBeforeErr := c.observeLog(ctx)
 	sharedBefore, sharedBeforeErr := c.observeSharedDirectory(ctx)
+	listenerDirectoryBefore, listenerDirectoryBeforeErr := c.observeListenerDirectory(ctx)
 	registryBefore := c.workspace.ObserveRegistry(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -83,6 +84,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	}
 	logAfter, logAfterErr := c.observeLog(ctx)
 	sharedAfter, sharedAfterErr := c.observeSharedDirectory(ctx)
+	listenerDirectoryAfter, listenerDirectoryAfterErr := c.observeListenerDirectory(ctx)
 	registryAfter := c.workspace.ObserveRegistry(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
@@ -106,6 +108,9 @@ func (c *startCapture) observeStart(ctx context.Context,
 	}
 	if registryBefore.Same(registryAfter) {
 		observed.Registry = integration.AgentStartRegistryFinalPresent
+	}
+	if listenerDirectoryBeforeErr == nil && listenerDirectoryAfterErr == nil && sameStartListenerDirectory(listenerDirectoryBefore, listenerDirectoryAfter) {
+		observed.ListenerDirectory = integration.AgentStartListenerDirectoryPresent
 	}
 	observed.ObservedAt = time.Now().UTC()
 	return observed

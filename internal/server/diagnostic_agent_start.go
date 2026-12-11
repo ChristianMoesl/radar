@@ -268,5 +268,10 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
+	switch o.ListenerDirectory {
+	case integration.AgentStartListenerDirectoryUnknown, integration.AgentStartListenerDirectoryPresent:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	return o
 }

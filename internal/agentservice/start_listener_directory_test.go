@@ -157,6 +157,13 @@ func TestNativeStartListenerDirectoryEffectsSurviveLaterRunnerFailure(t *testing
 					t.Fatal("later failure restored cleared retry")
 				}
 				if mode == "retained" {
+					want := integration.AgentStartListenerDirectoryPresent
+					if kind == "symlink" {
+						want = integration.AgentStartListenerDirectoryUnknown
+					}
+					if plan.Observation().ListenerDirectory != want {
+						t.Fatal("later native error erased directory evidence or followed a symlink", plan.Observation())
+					}
 					calls := workspace.plan.calls.Load()
 					requireStartRefusal(t, plan.Execute(context.Background()))
 					if calls != 1 || workspace.plan.calls.Load() != calls {

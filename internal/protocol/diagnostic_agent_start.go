@@ -44,17 +44,18 @@ type DiagnosticAgentStart struct {
 // Independently read point-in-time evidence, never inferred from handler return.
 // No private paths, PIDs, hashes, checkpoints or provider strings cross the wire.
 type DiagnosticAgentStartObservation struct {
-	Evidence        string `json:"evidence"`
-	Registration    string `json:"registration"`
-	Runner          string `json:"runner"`
-	RunnerLog       string `json:"runner_log"`
-	SharedDirectory string `json:"shared_directory"`
-	Registry        string `json:"registry"`
-	ObservedAt      string `json:"observed_at,omitempty"`
+	Evidence          string `json:"evidence"`
+	Registration      string `json:"registration"`
+	Runner            string `json:"runner"`
+	RunnerLog         string `json:"runner_log"`
+	SharedDirectory   string `json:"shared_directory"`
+	Registry          string `json:"registry"`
+	ListenerDirectory string `json:"listener_directory"`
+	ObservedAt        string `json:"observed_at,omitempty"`
 }
 
 func UnknownDiagnosticAgentStartObservation() DiagnosticAgentStartObservation {
-	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown"}
+	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown"}
 }
 
 func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
@@ -94,6 +95,11 @@ func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
 	default:
 		return false
 	}
+	switch o.ListenerDirectory {
+	case "unknown", "listener_directory_present":
+	default:
+		return false
+	}
 	at, err := time.Parse(time.RFC3339Nano, o.ObservedAt)
 	expires, expiryErr := time.Parse(time.RFC3339Nano, v.ExpiresAt)
 	return err == nil && expiryErr == nil && at.Year() >= 1 && len(o.ObservedAt) <= 35 && at.UTC().Format(time.RFC3339Nano) == o.ObservedAt &&
@@ -122,6 +128,8 @@ func DiagnosticAgentStartLimitations() []string {
 		"shared_directory_unknown_is_independent_not_absence_handler_failure_or_safe_retry",
 		"registry_final_normalized_record_equality_not_native_write_attribution_completed_checkpoints_setup_or_declared_resource_outcomes",
 		"registry_unknown_is_independent_not_absence_handler_failure_or_safe_retry_no_private_records_selectors_or_metadata",
+		"listener_directory_stable_immediate_pair_metadata_not_creation_private_permissions_all_ancestors_listener_readiness_or_future_stability",
+		"listener_directory_unknown_is_independent_not_absence_handler_failure_or_safe_retry",
 		"original_directory_and_leaf_identity_checks_point_in_time_not_atomic_or_later_freshness",
 		"unknown_observations_never_inferred_from_handler_success_or_capture_facts",
 		"observed_no_listener_and_no_live_owner_not_pid_incarnation_completed_work_lease_release_or_resource_absence",
