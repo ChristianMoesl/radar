@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ import (
 // Actual explicit provider -> retained native full workspace plan -> original
 // startup continuation -> real Node hello/snapshot, in disposable local state.
 func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *testing.T) {
-	for _, kind := range []string{"healthy", "denied", "nil_guard", "intent_drift"} {
+	for _, kind := range []string{"healthy", "denied", "nil_guard", "intent_drift", "runner_exit_zero", "runner_exit_error"} {
 		t.Run(kind, func(t *testing.T) {
 			short, err := os.MkdirTemp("", "rast-")
 			if err != nil {
@@ -49,7 +50,24 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 			source := agent.NewSource(workspace.NewSource(obsidian.NewSourceAt(t.TempDir())))
 			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 			defer cancel()
-			value, err := source.ManageAgent(ctx, protocol.AgentRequest{ID: "counter", Operation: "add", Entrypoint: filepath.Join(repo, "agent-host/examples/counter.ts")})
+			entrypoint := filepath.Join(repo, "agent-host/examples/counter.ts")
+			childExit := kind == "runner_exit_zero" || kind == "runner_exit_error"
+			const childMarker = "PRIVATE-retained-child-before-ready"
+			if childExit {
+				// Use the real native host and an actual imported entrypoint, not
+				// a failed provider stub or a replacement launcher. Even exit zero
+				// is not readiness, and the marker proves the child reached here.
+				entrypoint = filepath.Join(t.TempDir(), "exit-before-ready.ts")
+				code := 0
+				if kind == "runner_exit_error" {
+					code = 17
+				}
+				body := fmt.Sprintf("process.stderr.write(%q); process.exit(%d);\n", childMarker, code)
+				if err := os.WriteFile(entrypoint, []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			value, err := source.ManageAgent(ctx, protocol.AgentRequest{ID: "counter", Operation: "add", Entrypoint: entrypoint})
 			var added protocol.AgentStatus
 			if err != nil || json.Unmarshal(value, &added) != nil {
 				t.Fatal("fixture registration failed", err)
@@ -135,6 +153,38 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				if err != nil || got.Registration != integration.AgentStartRegistrationDesired || got.Runner != integration.AgentStartRunnerPresent || got.RunnerLog != integration.AgentStartRunnerLogCreated || got.Registry != integration.AgentStartRegistryFinalPresent || got.NoteLink != integration.AgentStartNoteLinkPresent || got.ObservedAt.Before(started) || guards != 1 {
 					t.Fatal("provider lost native startup/independent observations", err, got)
 				}
+			} else if childExit {
+				if err == nil || guards != 1 || got.Registration != integration.AgentStartRegistrationDesired || got.Runner != integration.AgentStartRunnerAbsent || got.RunnerLog != integration.AgentStartRunnerLogCreated || got.Registry != integration.AgentStartRegistryFinalPresent || got.NoteLink != integration.AgentStartNoteLinkPresent || got.SharedDirectory != integration.AgentStartSharedDirectoryUnknown || got.ObservedAt.Before(started) {
+					t.Fatal("pre-ready child exit lost independently retained partial effects", err, got)
+				}
+				// Inspect the disposable native artifacts independently. Accepted
+				// desired intent and a created log survive failure without rollback.
+				after, readErr := os.ReadFile(regPath)
+				var persisted agentservice.Registration
+				if readErr != nil || json.Unmarshal(after, &persisted) != nil || bytes.Equal(before, after) || !persisted.Desired || persisted.Workspace != added.Workspace || persisted.Entrypoint != entrypoint {
+					t.Fatal("child failure rolled back or rebound desired registration", readErr)
+				}
+				log, readErr := os.ReadFile(runner.LogPath)
+				if readErr != nil || !bytes.Contains(log, []byte(childMarker)) {
+					t.Fatal("fixture child never reached the deliberate exit", readErr)
+				}
+				if _, statErr := os.Lstat(runner.ListenerSocket); !os.IsNotExist(statErr) {
+					t.Fatal("pre-ready fixture unexpectedly left a listener", statErr)
+				}
+				for _, private := range []string{childMarker, entrypoint, runner.LogPath, added.Workspace.Path} {
+					if strings.Contains(err.Error(), private) {
+						t.Fatal("returned native error exposed private child evidence")
+					}
+				}
+				// Cached inspection/replay must not reopen an observed resource.
+				// Replace the log after observation: the retained fact and failed
+				// one-use admission stay frozen, without repair or another child.
+				if err := os.Rename(runner.LogPath, runner.LogPath+".retained"); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(runner.LogPath, 0700); err != nil {
+					t.Fatal(err)
+				}
 			} else {
 				if err == nil {
 					t.Fatal("refusal became success")
@@ -154,8 +204,14 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 					t.Fatal("native refusal lost independent original/absent evidence", got)
 				}
 			}
-			if plan.Execute(ctx) == nil || plan.Observation() != got {
+			if plan.Execute(ctx) == nil || plan.Observation() != got || guards != 1 {
 				t.Fatal("provider replayed or changed frozen observation")
+			}
+			if childExit {
+				info, statErr := os.Lstat(runner.LogPath)
+				if statErr != nil || !info.IsDir() {
+					t.Fatal("inspection/replay repaired the replaced log", statErr)
+				}
 			}
 		})
 	}

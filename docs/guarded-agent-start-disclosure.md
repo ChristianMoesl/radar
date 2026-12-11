@@ -179,6 +179,25 @@ silent replan, alternate executor, capability/schema or persisted-format change 
 introduced by this audit. Partial effects may survive failure, cancellation or a
 lost reply without rollback or renewed admission.
 
+## Real-provider pre-readiness failure qualification
+
+The actual explicit provider/native workspace/Node-host integration fixture now
+imports an entrypoint that deliberately exits before listener readiness, both
+with status zero and with a nonzero status. Neither exit is successful startup.
+The failed one-use attempt still retains independently read desired-registration,
+created-log, final-registry-record and original note-link facts, with no listener
+or live observed owner. The disposable fixture separately reads the persisted
+registration and a private child marker in the log to prove that native launch
+was reached; production observation never reads log contents or returns that
+marker, entrypoint, log path or raw child error.
+
+Replacing the log after return cannot refresh the frozen observation, restore
+admission, invoke the original guard again, repair the log or launch another child. This is
+qualification of existing partial effects, not a new resource state, rollback,
+complete resource outcome or restart/shutdown acceptance. The other resource and
+public exact-effect/consent gaps remain in the
+[staged observation inventory](#staged-observation-inventory).
+
 ## Independent runner-log target observation
 
 After the original native effect sequence is entered, `Observation().RunnerLog`
