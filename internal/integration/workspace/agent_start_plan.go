@@ -45,6 +45,8 @@ type agentWorkspaceStartCapture struct {
 	intent            [32]byte
 	runner            Runner
 	loadOptions       func() (CreateOptions, error)
+
+	registryObservationReady bool // Protected by mu; not one-use admission.
 }
 
 const agentWorkspaceStartLimit = 1024 * 1024
@@ -346,11 +348,18 @@ func (p agentWorkspaceStartPlan) Execute(ctx context.Context, complete func(cont
 	}
 	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
+	nativeReturned := false
 	defer func() {
-		if result != nil || workspaceStartExpired(ctx) || !time.Now().Before(c.expires) {
+		live := !workspaceStartExpired(ctx) && time.Now().Before(c.expires)
+		if result != nil || !live {
 			binding = protocol.AgentWorkspaceBinding{}
 			result = agentWorkspaceStartUnavailable()
 		}
+		// Consumption alone is not an attempt. In-flight, pre-effect refusal,
+		// panic, cancellation and expiry stay unknown; errors can retain effects.
+		c.mu.Lock()
+		c.registryObservationReady = nativeReturned && c.native.effectsEntered && live
+		c.mu.Unlock()
 	}()
 	if !c.current(ctx) {
 		return binding, agentWorkspaceStartUnavailable()
@@ -372,6 +381,7 @@ func (p agentWorkspaceStartPlan) Execute(ctx context.Context, complete func(cont
 	if result == nil && binding != c.binding {
 		result = agentWorkspaceStartUnavailable()
 	}
+	nativeReturned = true
 	return binding, result
 }
 

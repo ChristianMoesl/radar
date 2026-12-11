@@ -1,8 +1,10 @@
 package workspace
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"radar/internal/integration"
 	workspacegroup "radar/internal/integration/workspace/group"
 	"radar/internal/protocol"
+	"radar/internal/workspacelease"
 )
 
 func registryStartObservationFixture(t *testing.T) (agentWorkspaceStartPlan, string, workspacegroup.Workspace, workspacegroup.Workspace) {
@@ -42,7 +45,7 @@ func registryStartObservationFixture(t *testing.T) (agentWorkspaceStartPlan, str
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := agentWorkspaceStartPlan{capture: &agentWorkspaceStartCapture{binding: binding, registry: preview, consumed: true, expires: time.Now().Add(30 * time.Second)}}
+	p := agentWorkspaceStartPlan{capture: &agentWorkspaceStartCapture{binding: binding, registry: preview, consumed: true, registryObservationReady: true, expires: time.Now().Add(30 * time.Second)}}
 	return p, root, original, final
 }
 
@@ -231,5 +234,161 @@ func TestAgentWorkspaceStartRegistryObservationZero(t *testing.T) {
 	p.capture.mu.Unlock()
 	if busy.Same(busy) {
 		t.Fatal("busy plan acquired registry evidence")
+	}
+}
+
+func TestAgentWorkspaceStartRegistryObservationRefusesConsumedUnattemptedPlan(t *testing.T) {
+	for _, kind := range []string{"nil_complete", "cancelled", "absolute_expired", "expired", "intent_drift", "options_drift", "options_error", "private_plan_drift", "private_request_drift", "busy_anchor", "busy_sandbox"} {
+		t.Run(kind, func(t *testing.T) {
+			options, req, runner := workspaceStartPlanFixture(t)
+			p := mustWorkspaceStartPlan(t, options, req, runner)
+			// Already-equal final records cannot turn consumption into an attempt.
+			equal := observeWorkspaceStartRegistry(context.Background(), p.capture.binding, p.capture.registry, p.capture.expires)
+			if !equal.Same(equal) {
+				t.Fatal("fixture did not have independently matching final record")
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var applyCtx context.Context = ctx
+			calls := 0
+			complete := func(context.Context, protocol.AgentWorkspaceBinding) error { calls++; return nil }
+			switch kind {
+			case "nil_complete":
+				complete = nil
+			case "cancelled":
+				cancel()
+			case "absolute_expired":
+				applyCtx = delayedRepositoryPolicyDeadline{Context: ctx, deadline: time.Now().Add(-time.Second)}
+			case "expired":
+				p.capture.expires = time.Now().Add(-time.Second)
+			case "intent_drift":
+				file := filepath.Join(req.DataDir, "workspace.json")
+				raw, err := os.ReadFile(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(file, append(raw, '\n'), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "options_drift":
+				options.Model = "PRIVATE changed model"
+			case "options_error":
+				p.capture.loadOptions = func() (CreateOptions, error) { return CreateOptions{}, errors.New("PRIVATE loader error") }
+			case "private_plan_drift":
+				p.capture.native.plan.forkSession = "PRIVATE changed flag"
+			case "private_request_drift":
+				p.capture.native.request.creating = !p.capture.native.request.creating
+			case "busy_anchor", "busy_sandbox":
+				var release func()
+				var err error
+				if kind == "busy_anchor" {
+					release, err = workspacelease.AcquireMutation(req.Path)
+				} else {
+					release, err = workspacelease.AcquireSandboxMutation(req.Expected.Sandbox)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer release()
+			}
+			before, err := os.ReadFile(workspacegroup.Path(options.WorkspaceRoot))
+			if err != nil {
+				t.Fatal(err)
+			}
+			effects := workspaceStartEffects(runner)
+			requireWorkspaceStartRefusal(t, p, applyCtx, complete)
+			if !p.capture.consumed || p.capture.native.effectsEntered || p.capture.registryObservationReady || calls != 0 {
+				t.Fatal("pre-effect refusal gained observation eligibility or restored admission")
+			}
+			// Use a fresh live context after the refused attempt, not its cancelled one.
+			got := p.ObserveRegistry(context.Background())
+			if got.Same(got) {
+				t.Fatal("consumed but unattempted plan fabricated post-attempt registry evidence")
+			}
+			requireWorkspaceStartRefusal(t, p, context.Background(), func(context.Context, protocol.AgentWorkspaceBinding) error {
+				t.Fatal("refused plan replayed")
+				return nil
+			})
+			assertWorkspaceStartNoEffects(t, runner, effects)
+			after, err := os.ReadFile(workspacegroup.Path(options.WorkspaceRoot))
+			if err != nil || !bytes.Equal(before, after) {
+				t.Fatal("refusal or observation rewrote registry", err)
+			}
+		})
+	}
+}
+
+func TestAgentWorkspaceStartRegistryObservationRequiresReturnedNativeAttempt(t *testing.T) {
+	for _, kind := range []string{"success", "native_error", "completion_error", "cancelled_completion", "expired_completion", "panic"} {
+		t.Run(kind, func(t *testing.T) {
+			options, req, runner := workspaceStartPlanFixture(t)
+			p := mustWorkspaceStartPlan(t, options, req, runner)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			inFlightReads, completions := 0, 0
+			checkInFlight := func() {
+				t.Helper()
+				inFlightReads++
+				evidence := p.ObserveRegistry(context.Background())
+				if evidence.Same(evidence) {
+					t.Fatal("in-flight native execution fabricated post-attempt evidence")
+				}
+			}
+			runner.beforeRun = func([]string) { checkInFlight() }
+			if kind == "native_error" {
+				runner.failReady = req.Expected.Sandbox
+			}
+			complete := func(context.Context, protocol.AgentWorkspaceBinding) error {
+				completions++
+				checkInFlight()
+				switch kind {
+				case "completion_error":
+					return errors.New("PRIVATE continuation error")
+				case "cancelled_completion":
+					cancel()
+				case "expired_completion":
+					p.capture.expires = time.Now().Add(-time.Second)
+				case "panic":
+					panic("PRIVATE interrupted continuation")
+				}
+				return nil
+			}
+			if kind == "panic" {
+				func() {
+					defer func() {
+						if recover() == nil {
+							t.Fatal("native panic disappeared")
+						}
+					}()
+					_, _ = p.Execute(ctx, complete)
+				}()
+			} else {
+				binding, err := p.Execute(ctx, complete)
+				if kind == "success" {
+					if err != nil || binding != *req.Expected {
+						t.Fatal("successful preparation changed", binding, err)
+					}
+				} else if err == nil || binding != (protocol.AgentWorkspaceBinding{}) {
+					t.Fatal("native failure became success")
+				}
+			}
+			wantReady := kind == "success" || kind == "native_error" || kind == "completion_error"
+			if !p.capture.consumed || !p.capture.native.effectsEntered || p.capture.registryObservationReady != wantReady || inFlightReads == 0 || (completions != 1 && kind != "native_error") || (kind == "native_error" && completions != 0) {
+				t.Fatal("native attempt/return boundary changed", kind, inFlightReads, completions)
+			}
+			got := p.ObserveRegistry(context.Background())
+			if got.Same(got) != wantReady {
+				t.Fatal("post-attempt evidence lost or gained on panic/cancellation/expiry", kind)
+			}
+			raw, _ := json.Marshal(got)
+			if string(raw) != "{}" {
+				t.Fatal("observation eligibility exposed private metadata")
+			}
+			requireWorkspaceStartRefusal(t, p, context.Background(), complete)
+			retained := p.ObserveRegistry(context.Background())
+			if got.Same(retained) != wantReady {
+				t.Fatal("replay refusal changed retained observation eligibility")
+			}
+		})
 	}
 }

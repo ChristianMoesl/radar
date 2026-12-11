@@ -243,6 +243,12 @@ Core lifecycle code receives only opaque transient metadata snapshots, compares
 them without I/O across its existing probe, then discards them. These snapshots
 serialize as `{}`; they retain no paths, records, callbacks or errors and cannot
 be restored by decoding. Unattempted, busy or expired native plans return unknown.
+Consumed admission alone is insufficient: the original native effect sequence
+must have been entered after its pre-effect refusal checks and returned before
+registry reads become eligible. In-flight execution, pre-effect refusals, panic,
+cancellation and expiry withhold eligibility even with a fresh observation context.
+This observation-only marker changes no native admission or execution behavior;
+a returned native error can still leave independently matching final-record evidence.
 There is no optional legacy provider fallback.
 
 Each read reuses `workspacegroup.DiagnosticLoad`: at most 1 MiB and 1,024 records,

@@ -240,6 +240,9 @@ func createWithAdmission(ctx context.Context, runner Runner, options CreateOptio
 type creationPlanCapture struct {
 	plan    ReconcileWorkspacePlan
 	request ReconcileWorkspaceRequest
+	// Observation-only marker, never admission or success. Set immediately
+	// before the retained native effect sequence, after its refusal checks.
+	effectsEntered bool
 }
 
 func createWithRetainedAdmission(ctx context.Context, runner Runner, options CreateOptions, expected *creationPlanCapture, admit func(ReconcileWorkspacePlan) error, complete func(context.Context, ReconcileWorkspacePlan) error) (Workspace, error) {
@@ -324,6 +327,9 @@ func createWorkspace(ctx context.Context, runner Runner, options CreateOptions, 
 	// The single native effect sequence returns before completion, while the
 	// original bundle and outer creation/note locks are still held. Never run
 	// completion on a native error or during panic unwinding.
+	if expected != nil {
+		expected.effectsEntered = true
+	}
 	created, err := applyCreationPlan(ctx, runner, options, logger, plan, request)
 	if err == nil && plan.retainedAgentStartup {
 		// Resource preparation may have run callbacks or repository commands.

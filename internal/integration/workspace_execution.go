@@ -61,7 +61,10 @@ type AgentWorkspaceStartPlan interface {
 	RegistryPreview() AgentStartRegistryPreview   // Original complete native target records and ordered persistence checkpoints; no I/O.
 	// ObserveRegistry performs a bounded post-attempt read of the provider's
 	// original planned final normalized target. Unattempted/busy/expired native
-	// plans return unknown, never absence or retry authority.
+	// plans return unknown, never absence or retry authority. Consumed admission
+	// alone is insufficient: the native effect sequence must have returned;
+	// pre-effect refusals, in-flight execution, panic and cancelled attempts
+	// cannot gain evidence by supplying a fresh observation context.
 	// Callers compare two opaque snapshots across their existing listener probe;
 	// no concrete registry schema/reader belongs in core lifecycle code.
 	ObserveRegistry(context.Context) AgentStartRegistryEvidence

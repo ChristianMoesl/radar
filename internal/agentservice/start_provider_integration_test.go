@@ -143,9 +143,11 @@ func TestAgentStartSourceRetainsNativeGuardPlanAndIndependentObservations(t *tes
 				if kind == "denied" && (got != (integration.AgentStartObservation{}) || guards != 1) {
 					t.Fatal("denied guard acquired observations", got)
 				}
-				// With no member/setup changes the original registry record is
-				// already the planned final record, even though preparation refused.
-				if kind == "intent_drift" && (got.Registration != integration.AgentStartRegistrationOriginal || got.Runner != integration.AgentStartRunnerAbsent || got.RunnerLog != integration.AgentStartRunnerLogAbsent || got.Registry != integration.AgentStartRegistryFinalPresent || got.NoteLink != integration.AgentStartNoteLinkPresent) {
+				// The registry already equals the planned final record, but native
+				// workspace preparation refused before its effect sequence. That
+				// provider cannot acquire post-attempt registry evidence; retain the
+				// independently acquired registration/runner/log/note-link facts.
+				if kind == "intent_drift" && (got.Registration != integration.AgentStartRegistrationOriginal || got.Runner != integration.AgentStartRunnerAbsent || got.RunnerLog != integration.AgentStartRunnerLogAbsent || got.Registry != integration.AgentStartRegistryUnknown || got.NoteLink != integration.AgentStartNoteLinkPresent) {
 					t.Fatal("native refusal lost independent original/absent evidence", got)
 				}
 			}

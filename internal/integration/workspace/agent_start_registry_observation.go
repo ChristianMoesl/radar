@@ -25,9 +25,9 @@ func (p agentWorkspaceStartPlan) ObserveRegistry(ctx context.Context) integratio
 	if !c.mu.TryLock() {
 		return integration.AgentStartRegistryEvidence{}
 	}
-	consumed := c.consumed
+	ready := c.consumed && c.registryObservationReady
 	c.mu.Unlock()
-	if !consumed {
+	if !ready {
 		return integration.AgentStartRegistryEvidence{}
 	}
 	return observeWorkspaceStartRegistry(ctx, c.binding, c.registry, c.expires)
