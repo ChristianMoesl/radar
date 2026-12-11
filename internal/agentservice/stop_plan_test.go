@@ -404,13 +404,20 @@ func TestNativeStopPlanPartialFailureNeverRestoresOrReplays(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if kind == "live_owner_after_ack" {
-				var timeout context.CancelFunc
-				ctx, timeout = context.WithTimeout(ctx, 150*time.Millisecond)
-				defer timeout()
-			}
+			// Use the native stop watchdog for the acknowledged live-owner case.
+			// A short caller deadline started before admission can expire during
+			// persistence, before shutdown is dispatched, and test the wrong case.
+			// Cancellation before/after dispatch has separate coverage.
 			if err := plan.Execute(ctx); err == nil {
 				t.Fatal("partial/unknown outcome certified")
+			}
+			if kind == "live_owner_after_ack" {
+				if ctx.Err() != nil {
+					t.Fatal("caller cancellation substituted for acknowledged-live-owner refusal")
+				}
+				if alive, err := ownerAlive(reg); err != nil || !alive {
+					t.Fatal("fixture did not retain an observed live owner", err)
+				}
 			}
 			if err := plan.Execute(context.Background()); err == nil {
 				t.Fatal("uncertain stop replayed")
