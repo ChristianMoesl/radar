@@ -52,6 +52,7 @@ type nativeStartWorkspacePlan struct {
 	sandbox         integration.AgentStartSandboxPreview
 	readiness       integration.AgentStartReadinessPreview
 	registry        integration.AgentStartRegistryPreview
+	observeRegistry func(context.Context) integration.AgentStartRegistryEvidence
 	registryReads   atomic.Int32
 	onRegistry      func()
 	sharedDirectory integration.AgentStartSharedDirectoryPreview
@@ -111,6 +112,12 @@ func (p *nativeStartWorkspacePlan) NotePreview() integration.AgentStartNotePrevi
 		p.onNote()
 	}
 	return p.note
+}
+func (p *nativeStartWorkspacePlan) ObserveRegistry(ctx context.Context) integration.AgentStartRegistryEvidence {
+	if p.observeRegistry == nil {
+		return integration.AgentStartRegistryEvidence{}
+	}
+	return p.observeRegistry(ctx)
 }
 func (p *nativeStartWorkspacePlan) RegistryPreview() integration.AgentStartRegistryPreview {
 	p.registryReads.Add(1)

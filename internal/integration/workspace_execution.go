@@ -54,11 +54,17 @@ type AgentWorkspaceManager interface {
 // The trusted completion must run synchronously inside native bundle admission.
 type AgentWorkspaceStartPlan interface {
 	Binding() protocol.AgentWorkspaceBinding
-	SetupPreview() AgentStartSetupPreview                     // Immutable original facts; no I/O.
-	SandboxPreview() AgentStartSandboxPreview                 // Original target/effect; no I/O.
-	ReadinessPreview() AgentStartReadinessPreview             // Original optional sandbox argv/directory/timeout; no I/O.
-	NotePreview() AgentStartNotePreview                       // Original canonical-note target/identity and retain/attach/create policy; no I/O.
-	RegistryPreview() AgentStartRegistryPreview               // Original complete native target records and ordered persistence checkpoints; no I/O.
+	SetupPreview() AgentStartSetupPreview         // Immutable original facts; no I/O.
+	SandboxPreview() AgentStartSandboxPreview     // Original target/effect; no I/O.
+	ReadinessPreview() AgentStartReadinessPreview // Original optional sandbox argv/directory/timeout; no I/O.
+	NotePreview() AgentStartNotePreview           // Original canonical-note target/identity and retain/attach/create policy; no I/O.
+	RegistryPreview() AgentStartRegistryPreview   // Original complete native target records and ordered persistence checkpoints; no I/O.
+	// ObserveRegistry performs a bounded post-attempt read of the provider's
+	// original planned final normalized target. Unattempted/busy/expired native
+	// plans return unknown, never absence or retry authority.
+	// Callers compare two opaque snapshots across their existing listener probe;
+	// no concrete registry schema/reader belongs in core lifecycle code.
+	ObserveRegistry(context.Context) AgentStartRegistryEvidence
 	SharedDirectoryPreview() AgentStartSharedDirectoryPreview // Original recorded parent/child and native ensure-private permission policy; no I/O.
 	WorktreePreview() AgentStartWorktreePreview               // Original ordered addition requests and branch/copy policy; no I/O.
 	MountPreview() AgentStartMountPreview                     // Immutable original ordered targets/access; no I/O.

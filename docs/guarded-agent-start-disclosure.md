@@ -237,6 +237,14 @@ An externally written record, or an already-equal original record, can produce
 this fact even after a native error. Handler status and one-use admission remain
 separate; there is no attribution, rollback or safe-retry permission.
 
+The required `AgentWorkspaceStartPlan.ObserveRegistry` capability keeps concrete
+registry acquisition and schema validation inside the native workspace provider.
+Core lifecycle code receives only opaque transient metadata snapshots, compares
+them without I/O across its existing probe, then discards them. These snapshots
+serialize as `{}`; they retain no paths, records, callbacks or errors and cannot
+be restored by decoding. Unattempted, busy or expired native plans return unknown.
+There is no optional legacy provider fallback.
+
 Each read reuses `workspacegroup.DiagnosticLoad`: at most 1 MiB and 1,024 records,
 shared native schema/normalization, no-follow/nonblocking root and registry-file
 acquisition. It does not create roots or coordination files, acquire native
