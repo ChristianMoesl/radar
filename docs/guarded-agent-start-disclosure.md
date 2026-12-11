@@ -292,6 +292,43 @@ startup-effect disclosure/fresh private-effect approval and other resource
 outcomes remain unfinished; restart/shutdown and partial-failure handling remain
 separate.
 
+## Independent listener-directory observation
+
+After entering the original native effect sequence, `Observation().ListenerDirectory`
+may report `listener_directory_present`. Two metadata-only observations bracket
+the existing listener probe. Each uses `Lstat` on the declared `ListenerSocket`'s
+immediate directory and its parent, with a second parent check around the child
+lookup. Both complete observations must retain identity and mode. No directory
+contents, paths, permissions, identities or provider errors enter the finite result.
+
+This independently verifies a real directory pair at that declared target, **not
+native creation attribution**, private permissions, listener creation/readiness,
+all-ancestor identity or future stability. Existing non-private permissions are
+allowed: native `socket.EnsureDir` retains them. An externally created directory
+can match. Symlinks at either immediate target, missing/non-directory targets,
+replacement or mode drift leave only this fact unknown. Unrelated directory writes
+remain allowed. This cannot detect aliases, symlinks above the checked pair or
+changes restored between reads. No listing, content reads, mkdir, chmod or repair
+is introduced; unsafe/unknown never becomes absence or safe-retry permission.
+
+Directory evidence can survive native handler failure or independent runner/log
+uncertainty without changing handler status. Preview, denied approval and
+pre-native refusal gain no observations; cancellation/expiry withholds them.
+Inspection of a completed plan is immutable and performs no I/O or replay.
+
+The version-matched private staged adapter, pure projector and strict client retain
+required `observation.listener_directory`, either explicit `unknown` or
+`listener_directory_present`. Unsupported/private provider values withhold all
+provider observations; malformed wire evidence refuses without echoing private
+values. Missing/null/duplicate/escaped-duplicate/folded/type-invalid members refuse.
+The original preview still binds the apply response across all three scopes.
+Prospective preparation is not observed directory presence. The staged contract
+is not public routing or consent: schema 44, `runtime_controls:false`, persisted
+formats and ordinary execution remain unchanged. No compatibility fallback,
+automatic retry or rollback is added. Exact public effect disclosure, fresh private
+effect approval and remaining independent resource outcomes stay unfinished;
+restart/shutdown and partial-failure acceptance remain separate.
+
 ## Staged finite effect summary
 
 `DiagnosticAgentStart.Effects` now summarizes validated original private policy

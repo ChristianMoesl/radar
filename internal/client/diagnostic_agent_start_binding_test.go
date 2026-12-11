@@ -154,7 +154,7 @@ func TestDiagnosticAgentStartApplyRejectsInvalidOriginalBeforeSocketIO(t *testin
 
 func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testing.T) {
 	for _, scope := range []string{"origin", "feedback", "installation"} {
-		for _, kind := range []string{"valid", "record", "task", "feedback", "workspace", "expiry_shortened", "expiry_extended", "revision", "desired", "handler_error", "cancelled", "observed_desired", "observed_original", "no_listener", "registry_observed", "registry_after_error", "refusal", "effects"} {
+		for _, kind := range []string{"valid", "record", "task", "feedback", "workspace", "expiry_shortened", "expiry_extended", "revision", "desired", "handler_error", "cancelled", "observed_desired", "observed_original", "no_listener", "registry_observed", "registry_after_error", "listener_directory_observed", "listener_directory_after_error", "refusal", "effects"} {
 			t.Run(scope+"/"+kind, func(t *testing.T) {
 				q, original := agentStartBindingFixture(t)
 				q.Scope, original.Scope = scope, scope
@@ -214,8 +214,8 @@ func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testi
 					applied.Problem, applied.Outcome = "native_error", "unverified_may_be_partial"
 				case "cancelled":
 					applied.Problem, applied.Outcome = "cancelled_or_timed_out", "unverified_may_be_partial"
-				case "observed_desired", "observed_original", "no_listener", "registry_observed", "registry_after_error":
-					applied.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "matching_listener_present", RunnerLog: "accepted_created_log_present", SharedDirectory: "unknown", Registry: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+				case "observed_desired", "observed_original", "no_listener", "registry_observed", "registry_after_error", "listener_directory_observed", "listener_directory_after_error":
+					applied.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "matching_listener_present", RunnerLog: "accepted_created_log_present", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 					if kind == "observed_original" {
 						applied.Problem, applied.Outcome, applied.Observation.Registration = "native_error", "unverified_may_be_partial", "original_preserved"
 					}
@@ -223,6 +223,13 @@ func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testi
 						applied.Observation.Registry = "planned_final_registry_record_present"
 						applied.Observation.Runner = "unknown"
 						if kind == "registry_after_error" {
+							applied.Problem, applied.Outcome = "native_error", "unverified_may_be_partial"
+						}
+					}
+					if kind == "listener_directory_observed" || kind == "listener_directory_after_error" {
+						applied.Observation.ListenerDirectory = "listener_directory_present"
+						applied.Observation.Runner = "unknown"
+						if kind == "listener_directory_after_error" {
 							applied.Problem, applied.Outcome = "native_error", "unverified_may_be_partial"
 						}
 					}

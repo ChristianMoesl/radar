@@ -10,7 +10,7 @@ func TestDiagnosticAgentStartObservationsAreFiniteAndIndependent(t *testing.T) {
 		v, q := agentStartContractFixture()
 		q.Mode, v.Mode, q.PlanID = "apply", "apply", v.PlanID
 		v.OperationID, v.DispatchEvidence, v.ResourceRefreshPending, v.Outcome = "operation", "native_start_callback_entered_not_process_outcome", true, "native_handler_returned_unverified"
-		v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "no_listener_and_no_live_observed_owner", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+		v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "no_listener_and_no_live_observed_owner", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 		return v, q
 	}
 	for _, registration := range []string{"unknown", "matching_desired_definition", "original_preserved"} {

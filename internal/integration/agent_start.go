@@ -53,15 +53,20 @@ type AgentStartPreview struct {
 // setup execution or actual worktree/sandbox/note/port outcomes. Unsafe, missing,
 // non-final or drifting registry evidence remains unknown independently. Its
 // decoded native fields are compared; unknown extensions are not attested.
+// ListenerDirectory describes stable no-follow metadata for the declared socket's
+// immediate parent directory and its parent. It is not creation attribution,
+// private permissions, listener readiness, ancestor identity or future stability.
+// Unavailable or drifting directory evidence leaves only this fact unknown.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
-	ObservedAt      time.Time
-	Registration    AgentStartRegistrationState
-	Runner          AgentStartRunnerState
-	RunnerLog       AgentStartRunnerLogState
-	SharedDirectory AgentStartSharedDirectoryState
-	Registry        AgentStartRegistryState
+	ObservedAt        time.Time
+	Registration      AgentStartRegistrationState
+	Runner            AgentStartRunnerState
+	RunnerLog         AgentStartRunnerLogState
+	SharedDirectory   AgentStartSharedDirectoryState
+	Registry          AgentStartRegistryState
+	ListenerDirectory AgentStartListenerDirectoryState
 }
 
 type AgentStartRegistrationState string
@@ -69,22 +74,25 @@ type AgentStartRunnerState string
 type AgentStartRunnerLogState string
 type AgentStartSharedDirectoryState string
 type AgentStartRegistryState string
+type AgentStartListenerDirectoryState string
 
 const (
-	AgentStartRegistrationUnknown    AgentStartRegistrationState    = ""
-	AgentStartRegistrationDesired    AgentStartRegistrationState    = "matching_desired_definition"
-	AgentStartRegistrationOriginal   AgentStartRegistrationState    = "original_preserved"
-	AgentStartRunnerUnknown          AgentStartRunnerState          = ""
-	AgentStartRunnerPresent          AgentStartRunnerState          = "matching_listener_present"
-	AgentStartRunnerAbsent           AgentStartRunnerState          = "no_listener_and_no_live_observed_owner"
-	AgentStartRunnerLogUnknown       AgentStartRunnerLogState       = ""
-	AgentStartRunnerLogOriginal      AgentStartRunnerLogState       = "original_regular_log_retained"
-	AgentStartRunnerLogCreated       AgentStartRunnerLogState       = "accepted_created_log_present"
-	AgentStartRunnerLogAbsent        AgentStartRunnerLogState       = "original_log_absence_preserved"
-	AgentStartSharedDirectoryUnknown AgentStartSharedDirectoryState = ""
-	AgentStartSharedDirectoryPresent AgentStartSharedDirectoryState = "private_directory_pair_present"
-	AgentStartRegistryUnknown        AgentStartRegistryState        = ""
-	AgentStartRegistryFinalPresent   AgentStartRegistryState        = "planned_final_registry_record_present"
+	AgentStartRegistrationUnknown      AgentStartRegistrationState      = ""
+	AgentStartRegistrationDesired      AgentStartRegistrationState      = "matching_desired_definition"
+	AgentStartRegistrationOriginal     AgentStartRegistrationState      = "original_preserved"
+	AgentStartRunnerUnknown            AgentStartRunnerState            = ""
+	AgentStartRunnerPresent            AgentStartRunnerState            = "matching_listener_present"
+	AgentStartRunnerAbsent             AgentStartRunnerState            = "no_listener_and_no_live_observed_owner"
+	AgentStartRunnerLogUnknown         AgentStartRunnerLogState         = ""
+	AgentStartRunnerLogOriginal        AgentStartRunnerLogState         = "original_regular_log_retained"
+	AgentStartRunnerLogCreated         AgentStartRunnerLogState         = "accepted_created_log_present"
+	AgentStartRunnerLogAbsent          AgentStartRunnerLogState         = "original_log_absence_preserved"
+	AgentStartSharedDirectoryUnknown   AgentStartSharedDirectoryState   = ""
+	AgentStartSharedDirectoryPresent   AgentStartSharedDirectoryState   = "private_directory_pair_present"
+	AgentStartRegistryUnknown          AgentStartRegistryState          = ""
+	AgentStartRegistryFinalPresent     AgentStartRegistryState          = "planned_final_registry_record_present"
+	AgentStartListenerDirectoryUnknown AgentStartListenerDirectoryState = ""
+	AgentStartListenerDirectoryPresent AgentStartListenerDirectoryState = "listener_directory_present"
 )
 
 // AgentStartPlan retains one bounded native capture and its ORIGINAL guard.
