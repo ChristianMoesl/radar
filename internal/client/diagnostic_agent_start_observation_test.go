@@ -12,12 +12,12 @@ func TestDiagnosticAgentStartClientNestedObservationsFailClosed(t *testing.T) {
 	_ = json.Unmarshal(agentStartWireFixture(), &base)
 	v := base["diagnostic_agent_start"].(map[string]any)
 	v["mode"], v["outcome"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "native_handler_returned_unverified", "operation", "native_start_callback_entered_not_process_outcome", true
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "matching_desired_definition", "runner": "no_listener_and_no_live_observed_owner", "runner_log": "original_log_absence_preserved", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "matching_desired_definition", "runner": "no_listener_and_no_live_observed_owner", "runner_log": "original_log_absence_preserved", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "unknown", "sandbox_runtime": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(base)
 	if _, err := decodeDiagnosticAgentStart(raw); err != nil {
 		t.Fatal("finite independently observed result rejected", err)
 	}
-	for _, key := range []string{"evidence", "registration", "runner", "runner_log", "shared_directory", "registry", "listener_directory", "note_link", "worktree_directories", "observed_at"} {
+	for _, key := range []string{"evidence", "registration", "runner", "runner_log", "shared_directory", "registry", "listener_directory", "note_link", "worktree_directories", "sandbox_runtime", "observed_at"} {
 		for _, mutation := range []string{"missing", "null", "private", "duplicate", "folded"} {
 			t.Run(key+"/"+mutation, func(t *testing.T) {
 				var changed map[string]any
@@ -73,7 +73,7 @@ func TestDiagnosticAgentStartClientSharedDirectoryFactRequiresExactFiniteShape(t
 	v["mode"], v["outcome"], v["problem"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "unverified_may_be_partial", "native_error", "operation", "native_start_callback_entered_not_process_outcome", true
 	effects := v["effects"].(map[string]any)
 	effects["workspace_mode"], effects["sandbox"], effects["writable_mounts"], effects["shared_directory"] = "sbx", "retain", 1, "ensure_private"
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "private_directory_pair_present", "registry": "unknown", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "private_directory_pair_present", "registry": "unknown", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "unknown", "sandbox_runtime": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(frame)
 	got, err := decodeDiagnosticAgentStart(raw)
 	if err != nil || got.DiagnosticAgentStart == nil || got.DiagnosticAgentStart.Observation.SharedDirectory != "private_directory_pair_present" || got.DiagnosticAgentStart.Problem != "native_error" {
@@ -96,7 +96,7 @@ func TestDiagnosticAgentStartClientRegistryFactRequiresExactFiniteShape(t *testi
 	_ = json.Unmarshal(agentStartWireFixture(), &frame)
 	v := frame["diagnostic_agent_start"].(map[string]any)
 	v["mode"], v["outcome"], v["problem"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "unverified_may_be_partial", "native_error", "operation", "native_start_callback_entered_not_process_outcome", true
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "planned_final_registry_record_present", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "planned_final_registry_record_present", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "unknown", "sandbox_runtime": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(frame)
 	got, err := decodeDiagnosticAgentStart(raw)
 	if err != nil || got.DiagnosticAgentStart == nil || got.DiagnosticAgentStart.Observation.Registry != "planned_final_registry_record_present" || got.DiagnosticAgentStart.Problem != "native_error" {
@@ -119,7 +119,7 @@ func TestDiagnosticAgentStartClientListenerDirectoryFactRequiresExactFiniteShape
 	_ = json.Unmarshal(agentStartWireFixture(), &frame)
 	v := frame["diagnostic_agent_start"].(map[string]any)
 	v["mode"], v["outcome"], v["problem"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "unverified_may_be_partial", "native_error", "operation", "native_start_callback_entered_not_process_outcome", true
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "listener_directory_present", "note_link": "unknown", "worktree_directories": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "listener_directory_present", "note_link": "unknown", "worktree_directories": "unknown", "sandbox_runtime": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(frame)
 	got, err := decodeDiagnosticAgentStart(raw)
 	if err != nil || got.DiagnosticAgentStart == nil || got.DiagnosticAgentStart.Observation.ListenerDirectory != "listener_directory_present" || got.DiagnosticAgentStart.Problem != "native_error" {
@@ -143,7 +143,7 @@ func TestDiagnosticAgentStartClientNoteLinkFactRequiresExactFiniteShape(t *testi
 	v := frame["diagnostic_agent_start"].(map[string]any)
 	v["mode"], v["outcome"], v["problem"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "unverified_may_be_partial", "native_error", "operation", "native_start_callback_entered_not_process_outcome", true
 	v["effects"].(map[string]any)["note"] = "retain"
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "unknown", "note_link": "planned_note_link_and_regular_target_present", "worktree_directories": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "unknown", "note_link": "planned_note_link_and_regular_target_present", "worktree_directories": "unknown", "sandbox_runtime": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(frame)
 	got, err := decodeDiagnosticAgentStart(raw)
 	if err != nil || got.DiagnosticAgentStart == nil || got.DiagnosticAgentStart.Observation.NoteLink != "planned_note_link_and_regular_target_present" || got.DiagnosticAgentStart.Problem != "native_error" {
@@ -167,7 +167,7 @@ func TestDiagnosticAgentStartClientWorktreeDirectoriesFactRequiresExactFiniteSha
 	v := frame["diagnostic_agent_start"].(map[string]any)
 	v["mode"], v["outcome"], v["problem"], v["operation_id"], v["dispatch_evidence"], v["resource_refresh_pending"] = "apply", "unverified_may_be_partial", "native_error", "operation", "native_start_callback_entered_not_process_outcome", true
 	v["effects"].(map[string]any)["worktrees"] = 2
-	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "planned_worktree_directories_present", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
+	v["observation"] = map[string]any{"evidence": "bounded_native_start_reads", "registration": "original_preserved", "runner": "unknown", "runner_log": "unknown", "shared_directory": "unknown", "registry": "unknown", "listener_directory": "unknown", "note_link": "unknown", "worktree_directories": "planned_worktree_directories_present", "sandbox_runtime": "unknown", "observed_at": time.Now().UTC().Format(time.RFC3339Nano)}
 	raw, _ := json.Marshal(frame)
 	got, err := decodeDiagnosticAgentStart(raw)
 	if err != nil || got.DiagnosticAgentStart == nil || got.DiagnosticAgentStart.Observation.WorktreeDirectories != "planned_worktree_directories_present" || got.DiagnosticAgentStart.Problem != "native_error" {

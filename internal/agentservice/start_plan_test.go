@@ -47,39 +47,40 @@ func (w *nativeStartWorkspaceFixture) PrepareAgentWorkspaceStart(ctx context.Con
 }
 
 type nativeStartWorkspacePlan struct {
-	binding         protocol.AgentWorkspaceBinding
-	setup           integration.AgentStartSetupPreview
-	sandbox         integration.AgentStartSandboxPreview
-	readiness       integration.AgentStartReadinessPreview
-	registry        integration.AgentStartRegistryPreview
-	observeRegistry func(context.Context) integration.AgentStartRegistryEvidence
-	registryReads   atomic.Int32
-	onRegistry      func()
-	sharedDirectory integration.AgentStartSharedDirectoryPreview
-	sharedReads     atomic.Int32
-	onShared        func()
-	note            integration.AgentStartNotePreview
-	noteReads       atomic.Int32
-	onNote          func()
-	worktrees       integration.AgentStartWorktreePreview
-	worktreeReads   atomic.Int32
-	onWorktree      func()
-	readinessReads  atomic.Int32
-	onReadiness     func()
-	sandboxReads    atomic.Int32
-	mounts          integration.AgentStartMountPreview
-	mountReads      atomic.Int32
-	ports           integration.AgentStartPortPreview
-	portReads       atomic.Int32
-	onPort          func()
-	onSetup         func()
-	onMount         func()
-	onSandbox       func()
-	reads           atomic.Int32
-	expiry          time.Time
-	size            int
-	calls           atomic.Int32
-	execute         func(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)
+	binding               protocol.AgentWorkspaceBinding
+	setup                 integration.AgentStartSetupPreview
+	sandbox               integration.AgentStartSandboxPreview
+	readiness             integration.AgentStartReadinessPreview
+	registry              integration.AgentStartRegistryPreview
+	observeRegistry       func(context.Context) integration.AgentStartRegistryEvidence
+	observeSandboxRuntime func(context.Context) integration.AgentStartSandboxRuntimeEvidence
+	registryReads         atomic.Int32
+	onRegistry            func()
+	sharedDirectory       integration.AgentStartSharedDirectoryPreview
+	sharedReads           atomic.Int32
+	onShared              func()
+	note                  integration.AgentStartNotePreview
+	noteReads             atomic.Int32
+	onNote                func()
+	worktrees             integration.AgentStartWorktreePreview
+	worktreeReads         atomic.Int32
+	onWorktree            func()
+	readinessReads        atomic.Int32
+	onReadiness           func()
+	sandboxReads          atomic.Int32
+	mounts                integration.AgentStartMountPreview
+	mountReads            atomic.Int32
+	ports                 integration.AgentStartPortPreview
+	portReads             atomic.Int32
+	onPort                func()
+	onSetup               func()
+	onMount               func()
+	onSandbox             func()
+	reads                 atomic.Int32
+	expiry                time.Time
+	size                  int
+	calls                 atomic.Int32
+	execute               func(context.Context, func(context.Context, protocol.AgentWorkspaceBinding) error) (protocol.AgentWorkspaceBinding, error)
 }
 
 func (p *nativeStartWorkspacePlan) Binding() protocol.AgentWorkspaceBinding { return p.binding }
@@ -118,6 +119,12 @@ func (p *nativeStartWorkspacePlan) ObserveRegistry(ctx context.Context) integrat
 		return integration.AgentStartRegistryEvidence{}
 	}
 	return p.observeRegistry(ctx)
+}
+func (p *nativeStartWorkspacePlan) ObserveSandboxRuntime(ctx context.Context) integration.AgentStartSandboxRuntimeEvidence {
+	if p.observeSandboxRuntime != nil {
+		return p.observeSandboxRuntime(ctx)
+	}
+	return integration.AgentStartSandboxRuntimeEvidence{}
 }
 func (p *nativeStartWorkspacePlan) RegistryPreview() integration.AgentStartRegistryPreview {
 	p.registryReads.Add(1)

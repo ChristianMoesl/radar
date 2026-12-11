@@ -68,6 +68,10 @@ type AgentWorkspaceStartPlan interface {
 	// Callers compare two opaque snapshots across their existing listener probe;
 	// no concrete registry schema/reader belongs in core lifecycle code.
 	ObserveRegistry(context.Context) AgentStartRegistryEvidence
+	// ObserveSandboxRuntime independently reads only an original retain/resume
+	// lifetime after the same native-return acquisition gate. Creation/recreation,
+	// pre-effect, in-flight, cancelled and expired attempts remain unknown.
+	ObserveSandboxRuntime(context.Context) AgentStartSandboxRuntimeEvidence
 	SharedDirectoryPreview() AgentStartSharedDirectoryPreview // Original recorded parent/child and native ensure-private permission policy; no I/O.
 	WorktreePreview() AgentStartWorktreePreview               // Original ordered addition requests and branch/copy policy; no I/O.
 	MountPreview() AgentStartMountPreview                     // Immutable original ordered targets/access; no I/O.

@@ -46,7 +46,7 @@ type agentWorkspaceStartCapture struct {
 	runner            Runner
 	loadOptions       func() (CreateOptions, error)
 
-	registryObservationReady bool // Protected by mu; not one-use admission.
+	registryObservationReady bool // Shared post-attempt registry/runtime read gate; protected by mu, not admission.
 }
 
 const agentWorkspaceStartLimit = 1024 * 1024

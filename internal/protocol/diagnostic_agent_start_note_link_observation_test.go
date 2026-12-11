@@ -19,7 +19,7 @@ func TestDiagnosticAgentStartNoteLinkObservationFinitePolicyAndHandlerIndependen
 							v.Outcome = "unverified_may_be_partial"
 						}
 						v.Effects.Note = policy
-						v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: fact, WorktreeDirectories: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+						v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: fact, WorktreeDirectories: "unknown", SandboxRuntime: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 						valid := problem != "cancelled_or_timed_out" && (fact == "unknown" || policy != "none" && fact == "planned_note_link_and_regular_target_present")
 						if ValidDiagnosticAgentStart(v, q) != valid {
 							t.Fatal("note-link metadata inferred policy/outcome, erased independent uncertainty or accepted private evidence")

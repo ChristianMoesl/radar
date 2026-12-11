@@ -53,11 +53,12 @@ type DiagnosticAgentStartObservation struct {
 	ListenerDirectory   string `json:"listener_directory"`
 	NoteLink            string `json:"note_link"`
 	WorktreeDirectories string `json:"worktree_directories"`
+	SandboxRuntime      string `json:"sandbox_runtime"`
 	ObservedAt          string `json:"observed_at,omitempty"`
 }
 
 func UnknownDiagnosticAgentStartObservation() DiagnosticAgentStartObservation {
-	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: "unknown"}
+	return DiagnosticAgentStartObservation{Evidence: "unknown_not_observed", Registration: "unknown", Runner: "unknown", RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: "unknown", SandboxRuntime: "unknown"}
 }
 
 func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
@@ -111,6 +112,15 @@ func validDiagnosticAgentStartObservation(v DiagnosticAgentStart) bool {
 	default:
 		return false
 	}
+	switch o.SandboxRuntime {
+	case "unknown":
+	case "original_sandbox_lifetime_running":
+		if v.Effects.WorkspaceMode != "sbx" || (v.Effects.Sandbox != "retain" && v.Effects.Sandbox != "resume") {
+			return false
+		}
+	default:
+		return false
+	}
 	switch o.WorktreeDirectories {
 	case "unknown":
 	case "planned_worktree_directories_present":
@@ -154,6 +164,8 @@ func DiagnosticAgentStartLimitations() []string {
 		"note_link_unknown_is_independent_not_absence_handler_failure_repair_or_safe_retry",
 		"worktree_directory_metadata_for_all_original_ensure_targets_not_git_checkout_branch_repository_copy_setup_ownership_or_sandbox_access",
 		"worktree_directories_unknown_is_independent_not_known_empty_absence_handler_failure_or_safe_retry",
+		"original_retained_or_resumed_sandbox_lifetime_running_not_creation_resume_attribution_ownership_mounts_ports_readiness_or_work",
+		"sandbox_runtime_unknown_is_independent_not_absence_handler_failure_or_safe_retry_create_recreate_outcomes_unverified",
 		"original_directory_and_leaf_identity_checks_point_in_time_not_atomic_or_later_freshness",
 		"unknown_observations_never_inferred_from_handler_success_or_capture_facts",
 		"observed_no_listener_and_no_live_owner_not_pid_incarnation_completed_work_lease_release_or_resource_absence",

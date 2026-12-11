@@ -278,6 +278,11 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
+	switch o.SandboxRuntime {
+	case integration.AgentStartSandboxRuntimeUnknown, integration.AgentStartSandboxRuntimeOriginalRunning:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	switch o.WorktreeDirectories {
 	case integration.AgentStartWorktreeDirectoriesUnknown, integration.AgentStartWorktreeDirectoriesPresent:
 	default:

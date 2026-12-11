@@ -64,6 +64,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	noteBefore, noteBeforeErr := c.observeNoteLink(ctx)
 	worktreesBefore, worktreesBeforeErr := c.observeWorktreeDirectories(ctx)
 	registryBefore := c.workspace.ObserveRegistry(ctx)
+	runtimeBefore := c.workspace.ObserveSandboxRuntime(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
 	}
@@ -90,6 +91,7 @@ func (c *startCapture) observeStart(ctx context.Context,
 	noteAfter, noteAfterErr := c.observeNoteLink(ctx)
 	worktreesAfter, worktreesAfterErr := c.observeWorktreeDirectories(ctx)
 	registryAfter := c.workspace.ObserveRegistry(ctx)
+	runtimeAfter := c.workspace.ObserveSandboxRuntime(ctx)
 	if !live() {
 		return integration.AgentStartObservation{}
 	}
@@ -121,6 +123,9 @@ func (c *startCapture) observeStart(ctx context.Context,
 	}
 	if worktreesBeforeErr == nil && worktreesAfterErr == nil && sameStartWorktreeDirectories(worktreesBefore, worktreesAfter) {
 		observed.WorktreeDirectories = integration.AgentStartWorktreeDirectoriesPresent
+	}
+	if c.sandbox.ValidFor(c.reg.Workspace) && (c.sandbox.Effect == integration.AgentStartSandboxRetain || c.sandbox.Effect == integration.AgentStartSandboxResume) && runtimeBefore.SameFor(c.sandbox.Name, runtimeAfter) {
+		observed.SandboxRuntime = integration.AgentStartSandboxRuntimeOriginalRunning
 	}
 	observed.ObservedAt = time.Now().UTC()
 	return observed

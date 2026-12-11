@@ -24,7 +24,7 @@ func TestDiagnosticAgentStartWorktreeDirectoriesObservationFinitePolicyAndHandle
 							if mode == "sbx" {
 								v.Effects.WorkspaceMode, v.Effects.Sandbox, v.Effects.WritableMounts = "sbx", "retain", 1
 							}
-							v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: fact, ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+							v.Observation = DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "original_preserved", Runner: runner, RunnerLog: "unknown", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: fact, SandboxRuntime: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 							valid := problem != "cancelled_or_timed_out" && (fact == "unknown" || count > 0 && fact == "planned_worktree_directories_present")
 							if ValidDiagnosticAgentStart(v, q) != valid {
 								t.Fatal("worktree-directory metadata inferred policy/outcome, erased independent uncertainty or accepted private evidence")

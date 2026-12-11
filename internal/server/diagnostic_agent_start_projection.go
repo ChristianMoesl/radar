@@ -49,6 +49,9 @@ func projectDiagnosticAgentStart(v diagnosticAgentStartView, q protocol.Diagnost
 			if o.NoteLink != "" {
 				view.Observation.NoteLink = string(o.NoteLink)
 			}
+			if o.SandboxRuntime != "" {
+				view.Observation.SandboxRuntime = string(o.SandboxRuntime)
+			}
 			if o.WorktreeDirectories != "" {
 				view.Observation.WorktreeDirectories = string(o.WorktreeDirectories)
 			}

@@ -221,7 +221,7 @@ func TestDiagnosticAgentStartApplyBindsOriginalCaptureNotHandlerOutcome(t *testi
 				case "cancelled":
 					applied.Problem, applied.Outcome = "cancelled_or_timed_out", "unverified_may_be_partial"
 				case "observed_desired", "observed_original", "no_listener", "registry_observed", "registry_after_error", "listener_directory_observed", "listener_directory_after_error", "note_link_observed", "note_link_after_error", "worktree_directories_observed", "worktree_directories_after_error":
-					applied.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "matching_listener_present", RunnerLog: "accepted_created_log_present", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+					applied.Observation = protocol.DiagnosticAgentStartObservation{Evidence: "bounded_native_start_reads", Registration: "matching_desired_definition", Runner: "matching_listener_present", RunnerLog: "accepted_created_log_present", SharedDirectory: "unknown", Registry: "unknown", ListenerDirectory: "unknown", NoteLink: "unknown", WorktreeDirectories: "unknown", SandboxRuntime: "unknown", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 					if kind == "observed_original" {
 						applied.Problem, applied.Outcome, applied.Observation.Registration = "native_error", "unverified_may_be_partial", "original_preserved"
 					}

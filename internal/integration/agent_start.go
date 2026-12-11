@@ -64,6 +64,10 @@ type AgentStartPreview struct {
 // EnsureWorktree destination directory. It does not attest Git registration,
 // branches, repository identity, copied files, setup, ownership or sandbox access.
 // Known empty, unsafe or drifting metadata remains unknown, never absence.
+// SandboxRuntime describes the same original retain/resume lifetime observed
+// running through two independent complete native listings. It is not creation,
+// resume attribution, ownership, mounts, ports, readiness or completed work.
+// Create/recreate and unavailable/replaced lifetimes remain unknown.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {
@@ -76,6 +80,7 @@ type AgentStartObservation struct {
 	ListenerDirectory   AgentStartListenerDirectoryState
 	NoteLink            AgentStartNoteLinkState
 	WorktreeDirectories AgentStartWorktreeDirectoriesState
+	SandboxRuntime      AgentStartSandboxRuntimeState
 }
 
 type AgentStartRegistrationState string
@@ -86,10 +91,13 @@ type AgentStartRegistryState string
 type AgentStartListenerDirectoryState string
 type AgentStartNoteLinkState string
 type AgentStartWorktreeDirectoriesState string
+type AgentStartSandboxRuntimeState string
 
 const (
-	AgentStartWorktreeDirectoriesUnknown AgentStartWorktreeDirectoriesState = ""
-	AgentStartWorktreeDirectoriesPresent AgentStartWorktreeDirectoriesState = "planned_worktree_directories_present"
+	AgentStartSandboxRuntimeUnknown         AgentStartSandboxRuntimeState      = ""
+	AgentStartSandboxRuntimeOriginalRunning AgentStartSandboxRuntimeState      = "original_sandbox_lifetime_running"
+	AgentStartWorktreeDirectoriesUnknown    AgentStartWorktreeDirectoriesState = ""
+	AgentStartWorktreeDirectoriesPresent    AgentStartWorktreeDirectoriesState = "planned_worktree_directories_present"
 
 	AgentStartNoteLinkUnknown AgentStartNoteLinkState = ""
 	AgentStartNoteLinkPresent AgentStartNoteLinkState = "planned_note_link_and_regular_target_present"

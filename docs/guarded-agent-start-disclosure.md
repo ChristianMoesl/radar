@@ -144,6 +144,7 @@ when evidence is unknown. A positive fact never fills another unknown member.
 | `listener_directory` | `unknown`; `listener_directory_present` | Stable real socket-parent and its immediate parent identities/modes. Not all ancestors, private permissions, listener creation or readiness. |
 | `note_link` | `unknown`; `planned_note_link_and_regular_target_present` | Stable original exact link bytes, real immediate directories and regular target metadata. Not note contents, linking-key/title identity, authoring, ownership or sandbox access. |
 | `worktree_directories` | `unknown`; `planned_worktree_directories_present` | Stable real anchor and every original EnsureWorktree destination identity/mode, with a nonzero original worktree count. Directory metadata only, not Git checkout, branch/base, registration, repository identity, copied-file contents, setup or sandbox access. |
+| `sandbox_runtime` | `unknown`; `original_sandbox_lifetime_running` | Same original retain/resume lifetime independently listed running across the listener probe. Not creation/resume attribution, ownership, mounts, ports, readiness or work. Create/recreate outcomes remain unknown. |
 | `observed_at` | Omitted with unknown evidence; otherwise canonical UTC `RFC3339Nano` | Retained observation completion time within original admission bounds, not an atomic snapshot, continuously fresh evidence or a reservation. |
 
 No private selectors, paths, commands, records, hashes, filesystem identifiers,
@@ -548,3 +549,38 @@ consent authority changes. Public exact-effect disclosure/fresh private-effect
 approval, remaining independent resource outcomes and separate restart/shutdown/
 partial-failure acceptance remain incomplete. Native EnsureWorktree semantics and
 its Git/copy/setup safeguards are unchanged.
+
+## Original retained/resumed sandbox runtime observation
+
+After the original native effect sequence returns, two independent complete
+identity-bound native listings bracket the existing listener probe. Only the
+original captured retain/resume lifetime may produce
+`observation.sandbox_runtime = original_sandbox_lifetime_running`; a reusable name
+or newly observed replacement ID is not a baseline. Each provider read shares the
+earliest original/caller deadline and a cooperative two-second cap, within the
+existing five-second observation budget. No start, resume, stop, removal, repair,
+setup, secret or policy command is dispatched by observation.
+
+Pre-effect, in-flight, panic, cancelled/expired, busy and missing native evidence
+remain unknown. The native-return gate, not consumed admission alone, is required.
+Missing, stopped, renamed, duplicate, malformed or replaced lifetimes cannot prove
+this fact. Create/recreate, local/no-sandbox and invalid policies remain unknown,
+not absence. Uncertainty leaves other independently grounded fields intact;
+cancellation/expiry withholds the whole observation. Native handler failure can
+retain a fact without becoming success or permitting replay. Inspection of the
+retained observation is immutable and performs no I/O.
+
+The observed running original lifetime is not creation or resume attribution,
+runtime ownership, unchanged contents, mounts, ports, application readiness or
+completed work. Provider output is untrusted point-in-time evidence, not an atomic
+snapshot, continuously fresh reservation or detection of changes restored between
+reads. Private runtime names, IDs, provider payloads and errors never enter the
+finite field. Strict staged validation requires the member, including `unknown`,
+and binds positive vocabulary to original sbx retain/resume policy. Unsupported,
+missing/null/duplicate/escaped-duplicate/folded/type-invalid values refuse.
+
+This extends only the staged response vocabulary, not public startup routing,
+fresh private-effect approval or consent authority. Schema 44, `runtime_controls:false`,
+persisted formats and ordinary native preparation remain unchanged. Remaining
+independent Git/setup/create/recreate/mount/port outcomes, exact public effects,
+and separate restart/shutdown/partial-failure acceptance are still incomplete.

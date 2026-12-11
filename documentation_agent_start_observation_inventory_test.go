@@ -51,6 +51,7 @@ func TestDocumentationAgentStartupStagedObservationInventory(t *testing.T) {
 		"listener_directory":   {string(integration.AgentStartListenerDirectoryPresent)},
 		"note_link":            {string(integration.AgentStartNoteLinkPresent)},
 		"worktree_directories": {string(integration.AgentStartWorktreeDirectoriesPresent)},
+		"sandbox_runtime":      {string(integration.AgentStartSandboxRuntimeOriginalRunning)},
 		"observed_at":          {"RFC3339Nano"},
 	}
 	if len(rows) != typ.NumField() || len(vocabulary) != typ.NumField() {
