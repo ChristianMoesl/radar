@@ -75,8 +75,12 @@ func materialize(agentRoot string, data []byte) (string, error) {
 		return "", err
 	}
 	ready := func() error {
-		if err := safeDirectory(final, true); err != nil {
-			return err
+		// A regular runner leaf alone does not exclude symlinked parents.
+		// These are point-in-time checks, not a reservation or content attestation.
+		for _, directory := range []string{final, filepath.Join(final, "dist"), filepath.Join(final, "dist", "src")} {
+			if err := safeDirectory(directory, true); err != nil {
+				return err
+			}
 		}
 		if !runtimeCompletionMarker(final, id) {
 			return fmt.Errorf("incomplete supplied agent runtime %s; preserve agent state", final)

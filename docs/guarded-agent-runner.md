@@ -145,6 +145,23 @@ deadline. Restored-between-checks changes and future freshness remain unverified
 The existing 64-byte marker and persisted layout are unchanged; accepted earlier
 workspace/desired-intent effects are not rolled back and refusal grants no retry.
 
+### Supplied runner parent-directory reuse checks
+
+Reuse also requires real private `dist` and `dist/src` directories beneath the
+selected runtime, not just a regular `runner.js` leaf. A leaf-only `Lstat` follows
+intermediate symlinks and formerly admitted a runner through a redirected parent,
+even with the correct completion marker. Missing, symlinked, non-directory or
+group/other-accessible runner parents now refuse without repair, extraction,
+unlink or replacement. Private read-only directories remain acceptable; supported
+relative dependency symlinks elsewhere in the runtime are unchanged.
+
+These are point-in-time named-metadata checks, not descriptor-pinned execution,
+all-ancestor protection, ownership/content attestation or continuous identity.
+Changes after or restored between checks remain unverified. Ordinary and retained
+startup use the same materializer; accepted earlier effects are not rolled back
+and refusal grants no retry. Capture, persisted formats, public startup capability
+and consent authority are unchanged.
+
 Retained execution pins materialization to the original disclosed root rather
 than a later ambient `RADAR_AGENT_ROOT`, and requires the actual Node entrypoint
 to equal the original declaration before socket/log preparation. Ordinary startup
