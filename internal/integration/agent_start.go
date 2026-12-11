@@ -44,10 +44,10 @@ type AgentStartPreview struct {
 // RunnerLog independently describes only the original/accepted regular target
 // or preserved original absence, never contents, append success or byte ownership.
 // Unsafe/unavailable/log-only drift leaves that field unknown independently.
-// SharedDirectory is trusted in-process metadata only: a stable observed pair
-// of private parent/child directories at the captured ensure-private target.
-// It does not attribute creation, prove contents/access or extend the staged
-// wire response. Missing/none policy or unsafe metadata remains unknown.
+// SharedDirectory independently describes a stable observed pair of private
+// parent/child directories at the captured ensure-private target. It does not
+// attribute creation or prove ownership, contents or mount access. Missing/none
+// policy or unsafe metadata remains unknown, independently of other facts.
 // Original directories and observed leaves must remain stable across both reads
 // and the live probe; this is not an atomic snapshot or a filesystem reservation.
 type AgentStartObservation struct {

@@ -112,8 +112,8 @@ loaded code or detection of changes restored between point-in-time checks.
 
 `protocol.DiagnosticAgentStart` and the pure private daemon projector expose only
 finite identity, capture/dispatch/handler facts, the prospective category/count
-summary below and independently read registration/listener/runner-log-target observations. They do
-not expose the exact private policy tables above.
+summary below and independently read registration/listener/log/shared-directory
+observations. They do not expose the exact private policy tables above.
 The public dispatcher does not route startup; a strict staged client contract
 is not an enabled control. The private synchronous approval hook is also not
 proof of interactive consent.
@@ -209,11 +209,22 @@ sandbox mounts/access, native creation, restored-between-reads changes or future
 stability. It is not an atomic snapshot, reservation, rollback or safe-retry grant.
 Only the finite state is retained, never paths, identities or native errors.
 
-The fact remains **native-only**: staged daemon retention explicitly strips it,
-and the strict wire response does not gain a field. No public startup routing,
-schema, capability, persisted-format or consent change. Public effect disclosure,
-fresh exact-effect consent and other resource outcomes remain unfinished;
-restart/shutdown and partial-failure handling remain separate.
+The private staged response now carries this finite fact as required
+`observation.shared_directory`, including explicit `unknown`. The adapter retains
+only the two native finite states under the existing execution-time checks;
+private or unsupported enum strings withhold provider observations rather than leaking
+payloads or triggering another read. The pure projector performs no I/O.
+`private_directory_pair_present` is valid only with original `ensure_private`
+effect policy. Unknown policy, handler success or captured counts cannot invent it.
+Missing/null/duplicate/escaped-duplicate/folded/private members and inconsistent
+policy claims refuse in the strict client. A native error can coexist with this
+resource fact without becoming successful startup or restoring retry authority.
+
+This extends only the version-matched staged contract, not public startup routing,
+schema 44, capability, persisted-format or consent. No compatibility fallback or
+new inspection endpoint. Public effect disclosure, fresh exact-effect consent
+and other resource outcomes remain unfinished; restart/shutdown and
+partial-failure handling remain separate.
 
 ## Staged finite effect summary
 

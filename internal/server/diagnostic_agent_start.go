@@ -258,8 +258,10 @@ func projectAgentStartObservation(o integration.AgentStartObservation, started, 
 	default:
 		return integration.AgentStartObservation{}
 	}
-	// The independently read shared-directory fact is native-only. Do not retain
-	// it in the staged adapter or silently expand its version-matched contract.
-	o.SharedDirectory = integration.AgentStartSharedDirectoryUnknown
+	switch o.SharedDirectory {
+	case integration.AgentStartSharedDirectoryUnknown, integration.AgentStartSharedDirectoryPresent:
+	default:
+		return integration.AgentStartObservation{}
+	}
 	return o
 }

@@ -17,7 +17,7 @@ func TestDocumentationNativeAgentStartupSharedDirectoryObservation(t *testing.T)
 		t.Fatal("missing independently grounded native shared-directory boundary")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
-	for _, want := range []string{"private_directory_pair_present", "externally created", "native\nerror", "Two bounded metadata observations", "parent, child and parent again", "permission bits 0700", "No listing, content read", "Unrelated parent writes", "`unknown`", "independently of registration", "cancellation/expiry", "immutable and performs no I/O", "not all ancestors, OS ownership", "safe-retry", "native-only", "retention explicitly strips it", "wire response does not gain a field", "persisted-format", "consent", "restart/shutdown"} {
+	for _, want := range []string{"private_directory_pair_present", "externally created", "native\nerror", "Two bounded metadata observations", "parent, child and parent again", "permission bits 0700", "No listing, content read", "Unrelated parent writes", "`unknown`", "independently of registration", "cancellation/expiry", "immutable and performs no I/O", "not all ancestors, OS ownership", "safe-retry", "observation.shared_directory", "two native finite states", "pure projector performs no I/O", "only with original `ensure_private`", "Missing/null/duplicate/escaped-duplicate/folded/private", "strict client", "version-matched staged contract", "schema 44", "persisted-format", "consent", "restart/shutdown"} {
 		if !strings.Contains(section, want) {
 			t.Errorf("missing shared-directory observation boundary %q", want)
 		}
