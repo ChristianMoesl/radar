@@ -72,3 +72,10 @@ type AgentWorkspaceStartPlan interface {
 type AgentWorkspaceStartPlanner interface {
 	PrepareAgentWorkspaceStart(context.Context, AgentWorkspaceRequest) (AgentWorkspaceStartPlan, error)
 }
+
+// AgentWorkspaceStartRegistryObserver performs one bounded, lock-free,
+// no-follow read of the concrete workspace registry record for startup
+// observation without exposing concrete workspace packages to core.
+type AgentWorkspaceStartRegistryObserver interface {
+	ObserveAgentStartRegistryRecord(ctx context.Context, registryPath, workspaceID, workspacePath string) (string, error)
+}

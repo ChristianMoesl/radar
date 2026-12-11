@@ -16,6 +16,25 @@ import (
 	"radar/internal/protocol"
 )
 
+func (*nativeStartWorkspaceFixture) ObserveAgentStartRegistryRecord(ctx context.Context, registryPath, workspaceID, workspacePath string) (string, error) {
+	if ctx.Err() != nil || registryPath != workspacegroup.Path(filepath.Dir(registryPath)) {
+		return "", startPlanUnavailable()
+	}
+	registry, err := workspacegroup.DiagnosticLoad(filepath.Dir(registryPath))
+	if err != nil || ctx.Err() != nil {
+		return "", startPlanUnavailable()
+	}
+	actual, found := workspacegroup.FindByID(registry, workspaceID)
+	if !found || actual.Path != workspacePath {
+		return "", startPlanUnavailable()
+	}
+	raw, err := json.Marshal(actual)
+	if err != nil {
+		return "", startPlanUnavailable()
+	}
+	return string(raw), nil
+}
+
 func registryStartObservationFixture(t *testing.T) (Registration, *Manager, *nativeStartWorkspaceFixture, string, workspacegroup.Workspace, workspacegroup.Workspace) {
 	t.Helper()
 	reg, manager, w := nativeStartPlanFixture(t)

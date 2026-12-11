@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 
@@ -91,4 +92,25 @@ func workspaceStartRegistryPreview(plan ReconcileWorkspacePlan) integration.Agen
 		return fail()
 	}
 	return preview
+}
+
+// ObserveAgentStartRegistryRecord performs one bounded, lock-free, no-follow
+// read of the normalized target record using the native workspace schema.
+func (Source) ObserveAgentStartRegistryRecord(ctx context.Context, registryPath, workspaceID, workspacePath string) (string, error) {
+	if ctx.Err() != nil || registryPath != workspacegroup.Path(filepath.Dir(registryPath)) {
+		return "", agentWorkspaceStartUnavailable()
+	}
+	registry, err := workspacegroup.DiagnosticLoad(filepath.Dir(registryPath))
+	if err != nil || ctx.Err() != nil {
+		return "", agentWorkspaceStartUnavailable()
+	}
+	actual, found := workspacegroup.FindByID(registry, workspaceID)
+	if !found || actual.Path != workspacePath {
+		return "", agentWorkspaceStartUnavailable()
+	}
+	raw, err := json.Marshal(actual)
+	if err != nil {
+		return "", agentWorkspaceStartUnavailable()
+	}
+	return string(raw), nil
 }

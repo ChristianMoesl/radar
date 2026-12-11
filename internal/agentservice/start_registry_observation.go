@@ -2,12 +2,10 @@ package agentservice
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 
 	"radar/internal/integration"
-	workspacegroup "radar/internal/integration/workspace/group"
 )
 
 // Only observed equality to the original planned final normalized target record,
@@ -21,10 +19,11 @@ type startRegistryFiles struct {
 
 func (c *startCapture) observeRegistry(ctx context.Context) (startRegistryFiles, error) {
 	fail := func() (startRegistryFiles, error) { return startRegistryFiles{}, startPlanUnavailable() }
+	observer, observerOK := c.manager.workspace.(integration.AgentWorkspaceStartRegistryObserver)
 	target, ok := c.registry.Target()
 	final, finalOK := c.registry.Write(c.registry.Count() - 1)
-	if !ok || !finalOK || final.Phase != integration.AgentStartRegistryAfterSetup || !c.registry.ValidFor(c.reg.Workspace) ||
-		target.Path != workspacegroup.Path(filepath.Dir(target.Path)) || removalContextError(ctx) != nil {
+	if !observerOK || !ok || !finalOK || final.Phase != integration.AgentStartRegistryAfterSetup || !c.registry.ValidFor(c.reg.Workspace) ||
+		removalContextError(ctx) != nil {
 		return fail()
 	}
 	root := filepath.Dir(target.Path)
@@ -40,18 +39,8 @@ func (c *startCapture) observeRegistry(ctx context.Context) (startRegistryFiles,
 	if err != nil {
 		return fail()
 	}
-	registry, err := workspacegroup.DiagnosticLoad(root)
-	if err != nil || removalContextError(ctx) != nil {
-		return fail()
-	}
-	actual, found := workspacegroup.FindByID(registry, target.WorkspaceID)
-	if !found || actual.Path != c.reg.Workspace.Path {
-		return fail()
-	}
-	// DiagnosticLoad already applies the shared native schema/normalization.
-	// The retained native final record uses this same persisted representation.
-	raw, err := json.Marshal(actual)
-	if err != nil || string(raw) != final.Record {
+	raw, err := observer.ObserveAgentStartRegistryRecord(ctx, target.Path, target.WorkspaceID, c.reg.Workspace.Path)
+	if err != nil || raw != final.Record || removalContextError(ctx) != nil {
 		return fail()
 	}
 	after, err := capture()
