@@ -43,15 +43,17 @@ func TestMacOSCIRunsFullSuppliedRuntimePackage(t *testing.T) {
 		}
 		found = true
 		args := strings.Fields(step.Run)
-		if len(args) < 3 || !slices.Equal(args[:2], []string{"go", "test"}) {
-			t.Fatal("native package qualification must execute go test directly")
+		// Match make test's process-launch bounds and real-Git suite budget.
+		prefix := []string{"go", "test", "-p", "2", "-timeout", "25m"}
+		if len(args) <= len(prefix) || !slices.Equal(args[:len(prefix)], prefix) {
+			t.Fatal("native package qualification must execute bounded go test directly")
 		}
-		for _, arg := range args[2:] {
+		for _, arg := range args[len(prefix):] {
 			if !strings.HasPrefix(arg, "./") {
 				t.Fatal("native package qualification must remain unfiltered, without ignored failures")
 			}
 		}
-		if !slices.Contains(args[2:], "./internal/agentruntime") {
+		if !slices.Contains(args[len(prefix):], "./internal/agentruntime") {
 			t.Fatal("native macOS qualification omits standalone supplied-runtime safety regressions")
 		}
 	}

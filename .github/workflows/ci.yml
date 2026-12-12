@@ -264,8 +264,9 @@ jobs:
       - name: Require supplied agent runtime on native macOS
         run: RADAR_TEST_SUPPLIED_RUNTIME=1 go test -v ./internal/agentservice ./scripts -run '^TestSuppliedRuntime' -count=1
 
+      # Match make test's subprocess capacity bounds and real-Git suite budget.
       - name: Test installation and integration defaults on macOS
-        run: go test ./scripts ./scripts/homebrew ./internal/app ./internal/config ./internal/collector ./internal/pi ./internal/notification ./internal/agentservice ./internal/agentruntime ./internal/workspacelease ./internal/onboarding ./internal/hostsetup ./internal/setup/... ./internal/integration/...
+        run: go test -p 2 -timeout 25m ./scripts ./scripts/homebrew ./internal/app ./internal/config ./internal/collector ./internal/pi ./internal/notification ./internal/agentservice ./internal/agentruntime ./internal/workspacelease ./internal/onboarding ./internal/hostsetup ./internal/setup/... ./internal/integration/...
 
       - name: Check Homebrew formula style
         run: brew style scripts/homebrew/testdata/Formula/radar.rb
