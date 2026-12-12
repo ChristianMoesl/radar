@@ -601,3 +601,26 @@ fresh private-effect approval or consent authority. Schema 44, `runtime_controls
 persisted formats and ordinary native preparation remain unchanged. Remaining
 independent Git/setup/create/recreate/mount/port outcomes, exact public effects,
 and separate restart/shutdown/partial-failure acceptance are still incomplete.
+
+## Real-Git partial-copy failure qualification
+
+The retained native workspace fixture now independently exercises an ordered
+second-file copy failure after a first copy has actually succeeded. Real Git
+planning, branch/worktree creation and successful cleanup run through the native
+executor. A separate case injects only cleanup-command failure; another reuses an
+existing checkout. The fixture independently reads Git refs/registrations, copied
+files, ownership intent and registry bytes rather than treating a returned error,
+prospective count or directory presence as the resource outcome.
+
+New-checkout cleanup success removes that worktree but leaves its accepted branch;
+cleanup failure can retain the checkout and first copied file. An existing checkout
+is not removed: its first previously absent file can already have been copied
+when the second copy fails, while unrelated existing local contents are retained. These failures publish no successful member checkpoint,
+run no setup and never reach the startup continuation. The consumed capture cannot
+repeat creation/copy/cleanup or overwrite later external contents on replay.
+
+This qualifies existing partial effects, not a transaction, new rollback guarantee,
+public Git/copy outcome, or permission to retry. Production worktree observation
+remains directory metadata only. No native copy/cleanup semantics, consent,
+startup routing, schema 44 or persisted format changes; complete independent
+resource outcomes and restart/shutdown acceptance remain unfinished.
