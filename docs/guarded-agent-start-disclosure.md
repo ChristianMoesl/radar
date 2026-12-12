@@ -624,3 +624,31 @@ public Git/copy outcome, or permission to retry. Production worktree observation
 remains directory metadata only. No native copy/cleanup semantics, consent,
 startup routing, schema 44 or persisted format changes; complete independent
 resource outcomes and restart/shutdown acceptance remain unfinished.
+
+## Real-shell setup partial-failure qualification
+
+The retained native workspace fixture now runs actual ordered local shell setup,
+not an intercepted successful-command result. A later command writes its own
+marker before exiting nonzero, after an earlier command has completed. Another
+case reaches that failure in a later member after the first member's setup has
+succeeded. A third completes all setup, then refuses in the trusted continuation
+while original native bundle admission is still held. Only that continuation
+error is injected; shell, Git, worktree and registry execution are native.
+
+Independent file and registry reads distinguish dispatch from actual partial
+effects. A failing command can leave its own writes as well as earlier writes;
+subsequent commands and startup continuation are withheld. The final registry
+checkpoint follows the whole setup loop: a later member failure leaves even an
+earlier successful member's `SetupScheduled` flag false in the persisted record.
+A continuation failure instead retains the final scheduled record, without
+becoming successful startup. Neither state rolls back shell effects or rewrites
+the original workspace ownership intent. A consumed capture cannot rerun setup,
+restore continuation or overwrite later external contents.
+
+This qualifies existing nontransactional behavior, not independent production
+setup-outcome evidence, per-command history, rollback or safe-retry permission.
+Registry equality is still only registry evidence; arbitrary shell commands can
+have effects outside these disposable fixture markers. Exact public effect
+approval and remaining resource/restart/shutdown acceptance stay incomplete.
+Production execution, deadlines, schema 44, `runtime_controls:false`, consent and
+persisted formats are unchanged.
