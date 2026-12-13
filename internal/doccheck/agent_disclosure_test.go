@@ -1,4 +1,4 @@
-package radar_test
+package doccheck
 
 import (
 	"reflect"
@@ -54,26 +54,17 @@ func TestDocumentationAgentStartDisclosureInventory(t *testing.T) {
 			}
 		})
 	}
-	for _, want := range []string{
-		"schema " + strconv.Itoa(protocol.DiagnosticsVersion), "`runtime_controls:false`",
-		"not proof that every native effect is disclosed", "not public fields",
-		"known empty", "unknown", "complete finite public effect view",
-		"fresh exact-target user consent", "independently grounded resource outcomes",
-		"separate shutdown/partial-failure design", "No automatic replay or retry",
-		"commands, paths, note titles and registry records may be sensitive",
+	requireContains(t, doc.Source, doc.Content,
+		"schema "+strconv.Itoa(protocol.DiagnosticsVersion), "`runtime_controls:false`",
+		"not proof that every native effect is disclosed", "not public fields", "known empty", "unknown",
+		"complete finite public effect view", "fresh exact-target user consent",
+		"independently grounded resource outcomes", "separate shutdown/partial-failure design",
+		"No automatic replay or retry", "commands, paths, note titles and registry records may be sensitive",
 		"complete canonical startup request", "ValidDiagnosticAgentStartRequest",
-		"without echoing paths, I/O or consuming admission",
-		"Wire-shape validation alone", "not registered-path attestation",
-		"(guarded-agent-start.md)", "(guarded-agent-runner.md)",
-	} {
-		if !strings.Contains(doc.Content, want) {
-			t.Errorf("disclosure audit omits boundary %q", want)
-		}
-	}
-	guide, err := radar.Read("docs/guarded-agent-start.md")
-	if err != nil || !strings.Contains(guide.Content, "(guarded-agent-start-disclosure.md)") {
-		t.Fatal("startup guide must link the current coverage audit", err)
-	}
+		"without echoing paths, I/O or consuming admission", "Wire-shape validation alone",
+		"not registered-path attestation", "(guarded-agent-start.md)", "(guarded-agent-runner.md)",
+	)
+	guide := requireDocumentContains(t, "docs/guarded-agent-start.md", "(guarded-agent-start-disclosure.md)")
 	for _, stale := range []string{
 		"Remaining note/worktree/branch/registry effects",
 		"remaining\nnote/worktree/branch/registry effects still require complete disclosure",
@@ -91,56 +82,30 @@ func TestDocumentationAgentStartDisclosureInventory(t *testing.T) {
 
 func TestDocumentationNativeStartupListenerDirectoryPolicy(t *testing.T) {
 	for _, path := range []string{"docs/guarded-agent-runner.md", "docs/guarded-agent-start-disclosure.md"} {
-		doc, err := radar.Read(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range []string{
-			"`ListenerSocket`", "`socket.EnsureDir`", "`os.MkdirAll`", "0700",
-			"missing ancestors", "existing permissions", "symlinks",
-			"not directory identity", "not listener creation", "no rollback",
-		} {
-			if !strings.Contains(doc.Content, want) {
-				t.Errorf("%s omits native listener directory effect boundary %q", path, want)
-			}
-		}
+		requireDocumentContains(t, path,
+			"`ListenerSocket`", "`socket.EnsureDir`", "`os.MkdirAll`", "0700", "missing ancestors",
+			"existing permissions", "symlinks", "not directory identity", "not listener creation", "no rollback",
+		)
 	}
 }
 
 func TestDocumentationNativeStartupRegistrationRewritePolicy(t *testing.T) {
 	for _, path := range []string{"docs/guarded-agent-runner.md", "docs/guarded-agent-start-disclosure.md"} {
-		doc, err := radar.Read(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range []string{
-			"`DataDirectory`", "`registration.json`", "`Desired`", "Desired=true",
-			"already true", "unknown private extensions", "0600", "`.agent-*`",
-			"rename", "retry", "no rollback", "not a new stored selector",
-		} {
-			if !strings.Contains(doc.Content, want) {
-				t.Errorf("%s omits native registration rewrite boundary %q", path, want)
-			}
-		}
+		requireDocumentContains(t, path,
+			"`DataDirectory`", "`registration.json`", "`Desired`", "Desired=true", "already true",
+			"unknown private extensions", "0600", "`.agent-*`", "rename", "retry", "no rollback",
+			"not a new stored selector",
+		)
 	}
 }
 
 func TestDocumentationRetainedNodeBootstrapBoundary(t *testing.T) {
-	doc, err := radar.Read("docs/guarded-agent-runner.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		"Retained Node bootstrap boundary", "`NODE_OPTIONS`", "`NODE_PATH`",
-		"nonempty value", "Empty or unset", "ordinary lifecycle still inherits",
-		"pins both values empty", "not a complete environment", "no override values",
-		"provider\ncredential files", "no rollback, replay or automatic retry",
+	requireDocumentContains(t, "docs/guarded-agent-runner.md",
+		"Retained Node bootstrap boundary", "`NODE_OPTIONS`", "`NODE_PATH`", "nonempty value", "Empty or unset",
+		"ordinary lifecycle still inherits", "pins both values empty", "not a complete environment",
+		"no override values", "provider\ncredential files", "no rollback, replay or automatic retry",
 		"fresh exact-target consent/outcomes", "runtime_controls:false",
-	} {
-		if !strings.Contains(doc.Content, want) {
-			t.Errorf("missing retained Node bootstrap boundary %q", want)
-		}
-	}
+	)
 }
 
 func TestDocumentationStagedAgentStartEffectSummary(t *testing.T) {
@@ -173,9 +138,10 @@ func TestDocumentationStagedAgentStartEffectSummary(t *testing.T) {
 			t.Errorf("missing staged effect summary field %s", shape.Field(i).Name)
 		}
 	}
-	for _, want := range []string{"not complete effect disclosure or consent", "same-count command replacements", "without I/O, native execution", "consuming/replacing retained admission", "schema 44 transport remain unchanged", "missing/null", "exact original summary", "PortUnpublications", "No digest or summary"} {
-		if !strings.Contains(section, want) {
-			t.Errorf("missing finite-summary boundary %q", want)
-		}
-	}
+	requireContains(t, doc.Source, section,
+		"not complete effect disclosure or consent", "same-count command replacements",
+		"without I/O, native execution", "consuming/replacing retained admission",
+		"schema 44 transport remain unchanged", "missing/null", "exact original summary", "PortUnpublications",
+		"No digest or summary",
+	)
 }
