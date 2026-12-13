@@ -242,7 +242,7 @@ export function createRadarTools(instanceId: string) {
   const reconcile = defineTool({
     name: "radar_reconcile_workspace",
     description:
-      "Reconcile a workspace using automatic confirmation policy, or return a full plan for a definition-owned human decision",
+      "Reconcile a workspace. New host directory mounts and write upgrades always return a full plan for a human decision. Pure removals and read-only downgrades need no approval; other changes follow workspace.auto_confirm.",
     parameters: Type.Object({
       workspace: Type.String(),
       request: Type.Unknown(),
@@ -261,7 +261,7 @@ export function createRadarTools(instanceId: string) {
         [...command, "--preview"],
         ctx.abortSignal,
       );
-      if (!plan.auto_confirm)
+      if (plan.auto_confirm !== true)
         return {
           output: [
             {

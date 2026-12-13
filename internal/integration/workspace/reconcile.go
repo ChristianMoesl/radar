@@ -22,10 +22,12 @@ import (
 	"radar/internal/integration/workspace/group"
 	"radar/internal/operationlock"
 	"radar/internal/phasetiming"
+	"radar/internal/workspacelease"
 )
 
 type ReconcileWorkspaceRequest struct {
 	creating                bool
+	autoConfirm             bool
 	prepareOnly             bool
 	SandboxConfig           *sbxsettings.Config             `json:"-"`
 	NoteAuthor              integration.WorkspaceNoteAuthor `json:"-"`
@@ -101,6 +103,9 @@ type ReconcileWorkspacePlan struct {
 	startSession bool
 	forkSession  string
 	switchClient bool
+
+	grantsMountAccess bool
+
 	// Effective setup is part of the private native plan, not the public digest.
 	// Only retained agent startup executes these captured commands; ordinary
 	// reconciliation keeps its existing configuration-loading behavior.
@@ -422,7 +427,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 	}
 
 	recreateSandbox := false
-	writableMountAdded := false
+	var mountDelta additionalMountDelta
 	effectiveMountCount := 0
 	if candidate.Sandbox != nil {
 		if candidate.Sandbox.SharedDirectory == "" {
@@ -462,20 +467,8 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 			return ReconcileWorkspacePlan{}, observation.err
 		}
 		recreateSandbox = !observation.found || !sameMountSet(mounts, sandboxWorkspaceMounts(observation.actual))
-		for _, mount := range mountDifference(desiredAdditionalMounts, currentAdditionalMounts) {
-			readOnly := mount.ReadOnly
-			mode := "writable"
-			if mount.ReadOnly {
-				mode = "read-only"
-			} else {
-				writableMountAdded = true
-			}
-			changes = append(changes, WorkspaceChange{Action: "add", Resource: "sandbox_mount", Path: mount.Path, ReadOnly: &readOnly, Summary: fmt.Sprintf("mount %s in the sandbox as %s", mount.Path, mode)})
-		}
-		for _, mount := range mountDifference(currentAdditionalMounts, desiredAdditionalMounts) {
-			readOnly := mount.ReadOnly
-			changes = append(changes, WorkspaceChange{Action: "remove", Resource: "sandbox_mount", Path: mount.Path, ReadOnly: &readOnly, Summary: fmt.Sprintf("remove sandbox mount %s", mount.Path)})
-		}
+		mountDelta = diffAdditionalMounts(currentAdditionalMounts, desiredAdditionalMounts, mounts)
+		changes = append(changes, mountDelta.changes...)
 		if recreateSandbox && !attaching {
 			changes = append(changes, WorkspaceChange{Action: "recreate", Resource: "sandbox", Summary: fmt.Sprintf("recreate SBX sandbox %s with %d effective mounts", candidate.Sandbox.Name, effectiveMountCount)})
 		}
@@ -546,15 +539,17 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 		warnings = append(warnings, "The canonical note is retained on workspace cleanup and cannot be detached through workspace controls.")
 	}
 	if recreateSandbox && !attaching {
-		warnings = append(warnings, "recreating the sandbox interrupts processes running inside it")
+		warnings = append(warnings, "recreating the sandbox interrupts processes running inside it and discards private VM state")
 		if effectiveMountCount >= largeEffectiveMountCount {
 			warnings = append(warnings, fmt.Sprintf("the sandbox will use %d effective mounts; unusually large mount sets may make SBX recreation less reliable", effectiveMountCount))
 		}
 	}
-	if writableMountAdded {
+	if mountDelta.grantsWrite {
 		warnings = append(warnings, "a writable sandbox mount grants the sandbox write access to that host directory")
 	}
-	planID, err := workspacePlanID(revision+"\x00"+nextRevision+"\x00"+plannedSandboxMounts(candidate), changes, warnings)
+	autoConfirm := mountDelta.autoConfirm(request.autoConfirm, changes)
+	identity := fmt.Sprintf("%s\x00%s\x00%s\x00auto_confirm=%t", revision, nextRevision, plannedSandboxMounts(candidate), autoConfirm)
+	planID, err := workspacePlanID(identity, changes, warnings)
 	if err != nil {
 		return ReconcileWorkspacePlan{}, err
 	}
@@ -562,7 +557,7 @@ func planWorkspaceObserved(ctx context.Context, runner Runner, root string, grou
 	return ReconcileWorkspacePlan{
 		WorkspaceID: group.ID, WorkspaceName: group.Name, Revision: revision,
 		NextRevision: nextRevision, PlanID: planID, EffectiveMountCount: effectiveMountCount,
-		Changes: changes, Warnings: warnings,
+		Changes: changes, Warnings: warnings, AutoConfirm: autoConfirm, grantsMountAccess: mountDelta.grantsAccess,
 		root: root, group: candidate, current: group, registered: registered, additions: additions, removals: removals, noteAdded: noteAdded, startSession: startSession, prepareOnly: request.prepareOnly, setup: setup,
 		startupSandbox:       workspaceStartSandboxEvidence{Present: observation.found, ID: observation.actual.ID, Status: observation.actual.Status},
 		startupSandboxEffect: sandboxEffect,
@@ -603,6 +598,9 @@ func applyReconcileWorkspace(ctx context.Context, runner Runner, logger *slog.Lo
 	if err != nil {
 		logReconciliationFailure(logger, request.Workspace, "plan", ReconcileWorkspaceResult{}, err)
 		return ReconcileWorkspaceResult{}, err
+	}
+	if plan.grantsMountAccess && request.ExpectedPlanID == "" {
+		return ReconcileWorkspaceResult{}, fmt.Errorf("granting sandbox access to a host directory requires explicit approval: preview the request and pass the approved plan ID with --plan")
 	}
 	if request.ExpectedPlanID != "" && request.ExpectedPlanID != plan.PlanID {
 		result := ReconcileWorkspaceResult{
@@ -769,9 +767,10 @@ func applyWorkspacePlan(ctx context.Context, runner Runner, logger *slog.Logger,
 			if change.Resource != "sandbox_mount" {
 				continue
 			}
-			if change.Action == "add" {
+			if change.Action == "add" || change.Action == "replace" {
 				result.MountsAdded++
-			} else if change.Action == "remove" {
+			}
+			if change.Action == "remove" || change.Action == "replace" {
 				result.MountsRemoved++
 			}
 		}
@@ -1164,7 +1163,25 @@ func normalizeDesiredSandboxMounts(mounts []DesiredSandboxMount) ([]workspacegro
 		if mount.ReadOnly != nil {
 			readOnly = *mount.ReadOnly
 		}
-		result = append(result, workspacegroup.SandboxMount{Path: mount.Path, ReadOnly: readOnly})
+		// Resolve the requested directory before diffing, displaying and hashing
+		// it. Never re-resolve the stored grant: a retargeted symlink must not
+		// inherit approval, and a missing directory must remain removable.
+		path := ExpandPath(strings.TrimSpace(mount.Path))
+		if !filepath.IsAbs(path) {
+			return nil, fmt.Errorf("sandbox additional mount %q must be absolute or start with ~/", mount.Path)
+		}
+		canonical, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, fmt.Errorf("resolve sandbox additional mount %q: %w", path, err)
+		}
+		if info, err := os.Stat(canonical); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("sandbox additional mount %q must be an accessible host directory", canonical)
+		}
+		// SBX parses colons as bind separators and trims whitespace.
+		if strings.Contains(canonical, ":") || strings.TrimSpace(canonical) != canonical {
+			return nil, fmt.Errorf("sandbox additional mount %q cannot be represented as a same-path bind", canonical)
+		}
+		result = append(result, workspacegroup.SandboxMount{Path: canonical, ReadOnly: readOnly})
 	}
 	return normalizeSandboxMounts(result)
 }
@@ -1192,24 +1209,6 @@ func normalizeSandboxMounts(mounts []workspacegroup.SandboxMount) ([]workspacegr
 		result = []workspacegroup.SandboxMount{}
 	}
 	return result, nil
-}
-
-func mountDifference(left, right []workspacegroup.SandboxMount) []workspacegroup.SandboxMount {
-	rightSet := map[string]bool{}
-	for _, mount := range right {
-		rightSet[mountKey(mount)] = true
-	}
-	result := []workspacegroup.SandboxMount{}
-	for _, mount := range left {
-		if !rightSet[mountKey(mount)] {
-			result = append(result, mount)
-		}
-	}
-	return result
-}
-
-func mountKey(mount workspacegroup.SandboxMount) string {
-	return fmt.Sprintf("%s:%t", pathKey(mount.Path), mount.ReadOnly)
 }
 
 func sandboxMountArgument(mount workspacegroup.SandboxMount) string {
@@ -1544,7 +1543,18 @@ func desiredReconciledSandboxMounts(ctx context.Context, runner Runner, group wo
 	}
 	managedPaths := make([]string, 0, len(managed))
 	for _, mount := range managed {
-		managedPaths = append(managedPaths, filepath.Clean(strings.TrimSuffix(mount, ":ro")))
+		path := filepath.Clean(strings.TrimSuffix(mount, ":ro"))
+		managedPaths = append(managedPaths, path)
+		if len(additional) != 0 {
+			// A managed path may itself be an alias or not yet provisioned.
+			physical, err := workspacelease.CanonicalPath(path)
+			if err != nil {
+				return nil, err
+			}
+			if physical != path {
+				managedPaths = append(managedPaths, physical)
+			}
+		}
 	}
 	for _, mount := range additional {
 		for _, managedPath := range managedPaths {
@@ -1558,7 +1568,7 @@ func desiredReconciledSandboxMounts(ctx context.Context, runner Runner, group wo
 	if err != nil {
 		return nil, err
 	}
-	if group.Sandbox != nil && group.Sandbox.SharedDirectory != "" && !sharedDirectoryWritable(group.Sandbox.SharedDirectory, result) {
+	if group.Sandbox != nil && group.Sandbox.SharedDirectory != "" && !sandboxPathWritable(group.Sandbox.SharedDirectory, result) {
 		return nil, fmt.Errorf("configured mounts make shared directory %s read-only", group.Sandbox.SharedDirectory)
 	}
 	return result, nil

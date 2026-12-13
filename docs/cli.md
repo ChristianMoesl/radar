@@ -33,7 +33,7 @@ radar state-backup <destination.db>
 radar state-export
 radar status
 radar tasks
-radar reconcile-workspace --request <json> [--workspace <path>] [--preview]
+radar reconcile-workspace --request <json> [--workspace <path>] [--preview | --plan <id>]
 radar recreate-sandboxes [--workspace <path>] [--preview] [--yes]
 radar workspace-context [--workspace <path>] [--registration-only | --resources-only]
 radar repository-refs --repo <repo>
@@ -104,6 +104,11 @@ can be read; arbitrary host paths are rejected. Relative Markdown links resolve
 against the source path; omit the `#anchor` when retrieving a document. Without
 `--json`, the command prints the index or Markdown directly. It never starts a
 daemon, prompts for setup, reads credentials or accesses the network.
+
+For [workspace reconciliation](workspace-reconciliation.md#requested-mount-approval),
+preview the complete request with `--preview`. New host directory mounts and
+write upgrades require `--plan <id>` from the approved preview. Resubmit the
+same request. If the plan changes, review the new plan before applying it.
 
 ## Approval-gated host resources
 

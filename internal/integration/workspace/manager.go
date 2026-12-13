@@ -117,6 +117,7 @@ func (s Source) PreviewReconcile(ctx context.Context, req integration.WorkspaceR
 	if err != nil {
 		return integration.WorkspaceReconcilePlan{}, err
 	}
+	request.autoConfirm = cfg.Workspace.AutoConfirm
 	request.SandboxConfig = &cfg.SBX
 	request.AdditionalSandboxMounts = cfg.SBX.AdditionalMounts
 	request.NoteAuthor = s.noteAuthor
@@ -130,6 +131,7 @@ func (s Source) ApplyReconcile(ctx context.Context, logger *slog.Logger, req int
 	if err != nil {
 		return integration.WorkspaceReconcileResult{}, err
 	}
+	request.autoConfirm = cfg.Workspace.AutoConfirm
 	request.SandboxConfig = &cfg.SBX
 	request.AdditionalSandboxMounts = cfg.SBX.AdditionalMounts
 	request.NoteAuthor = s.noteAuthor

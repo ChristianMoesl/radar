@@ -18,7 +18,7 @@ var configComments = map[string]string{
 	"terraform.workspaces":                 "Exact remote workspace names to collect; an empty list disables automatic collection.",
 	"repository_dirs":                      "Directories searched for existing repository checkouts, not Radar workspaces.",
 	"workspace.root_dir":                   "Radar-managed workspaces live here, separately from your original checkouts.",
-	"workspace.auto_confirm":               "Apply validated workspace changes without prompting. Set false to require confirmation.",
+	"workspace.auto_confirm":               "Auto-apply ordinary workspace changes. Requested mount grants always ask; pure access reductions never ask.",
 	"workspace.cleanup.disposable_entries": "Exact workspace-root names cleanup may delete, even with uncommitted content. No paths or globs.",
 	"model":                                "Pi model for new workspace sessions; repository settings can override this.",
 	"thinking":                             "Pi thinking level; repository settings can override this.",

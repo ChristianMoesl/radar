@@ -303,13 +303,16 @@ func (r *sbxRejectingRunner) Run(ctx context.Context, cwd, name string, args ...
 
 func TestReconcileWorkspacePlansAdditionalSandboxMount(t *testing.T) {
 	withWorkspaceGOOS(t, "darwin")
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	repository := filepath.Join(root, "source")
 	anchor := filepath.Join(root, "work")
 	primary := filepath.Join(anchor, "repo--work")
 	common := filepath.Join(repository, ".git")
 	additional := filepath.Join(root, "shared")
-	for _, path := range []string{repository, primary, common} {
+	for _, path := range []string{repository, primary, common, additional} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -329,7 +332,7 @@ func TestReconcileWorkspacePlansAdditionalSandboxMount(t *testing.T) {
 	}
 	runner := &sandboxPlanningRunner{primary: primary, common: common, sandboxName: group.Sandbox.Name, mounts: group.Sandbox.Mounts, exists: true}
 	request := ReconcileWorkspaceRequest{
-		Workspace: primary, WorkspaceRoot: root, Revision: revision,
+		Workspace: primary, WorkspaceRoot: root, Revision: revision, autoConfirm: true,
 		Desired: DesiredWorkspaceDescription{
 			Worktrees: []DesiredWorkspaceWorktree{{Repository: repository, BranchMode: integration.WorkspaceBranchExisting, Branch: "work"}},
 			Sandbox: &DesiredWorkspaceSandbox{
@@ -382,7 +385,11 @@ func TestReconcileWorkspacePlansAdditionalSandboxMount(t *testing.T) {
 
 	largeMounts := make([]DesiredSandboxMount, 0, largeEffectiveMountCount-3)
 	for index := 0; index < largeEffectiveMountCount-3; index++ {
-		largeMounts = append(largeMounts, DesiredSandboxMount{Path: filepath.Join(root, fmt.Sprintf("large-mount-%d", index))})
+		path := filepath.Join(root, fmt.Sprintf("large-mount-%d", index))
+		if err := os.Mkdir(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		largeMounts = append(largeMounts, DesiredSandboxMount{Path: path})
 	}
 	request.Desired.Sandbox.AdditionalMounts = largeMounts
 	largePlan, err := PreviewReconcileWorkspace(context.Background(), runner, request)
@@ -399,8 +406,29 @@ func TestReconcileWorkspacePlansAdditionalSandboxMount(t *testing.T) {
 		t.Fatalf("sandbox recreate summary = %q", largePlan.Changes[len(largePlan.Changes)-1].Summary)
 	}
 
-	request.Desired.Sandbox.AdditionalMounts = []DesiredSandboxMount{{Path: additional}}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(additional, alias); err != nil {
+		t.Fatal(err)
+	}
+	request.Desired.Sandbox.AdditionalMounts = []DesiredSandboxMount{{Path: alias}}
+	if _, err := ApplyReconcileWorkspace(context.Background(), runner, nil, request); err == nil || !strings.Contains(err.Error(), "explicit approval") {
+		t.Fatalf("unapproved grant: %v", err)
+	}
 	request.ExpectedPlanID = plan.PlanID
+	if err := os.Remove(alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(largeMounts[0].Path, alias); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := ApplyReconcileWorkspace(context.Background(), runner, nil, request)
+	if err != nil || !changed.ReconfirmRequired || changed.Plan == nil || changed.Plan.AutoConfirm || changed.Plan.Changes[1].Path != largeMounts[0].Path {
+		t.Fatalf("retargeted grant must require fresh approval: %+v, %v", changed, err)
+	}
+	if runner.generation != 0 || !runner.exists || len(loadTestWorkspace(t, root, primary).Sandbox.AdditionalMounts) != 0 {
+		t.Fatal("unapproved grant changed workspace or sandbox")
+	}
+	request.Desired.Sandbox.AdditionalMounts = []DesiredSandboxMount{{Path: additional}}
 	result, err := ApplyReconcileWorkspace(context.Background(), runner, nil, request)
 	if err != nil {
 		t.Fatal(err)
@@ -427,6 +455,15 @@ func TestReconcileWorkspacePlansAdditionalSandboxMount(t *testing.T) {
 	again, err := PreviewReconcileWorkspace(context.Background(), runner, request)
 	if err != nil || len(again.Changes) != 0 || again.group.Sandbox.SharedDirectory != stored.Sandbox.SharedDirectory {
 		t.Fatalf("unchanged reconciliation = %+v, %v", again, err)
+	}
+	if err := os.Remove(additional); err != nil {
+		t.Fatal(err)
+	}
+	request.autoConfirm = false
+	request.Desired.Sandbox.AdditionalMounts = nil
+	removal, err := PreviewReconcileWorkspace(context.Background(), runner, request)
+	if err != nil || !removal.AutoConfirm {
+		t.Fatalf("missing host directory must remain removable: %+v, %v", removal, err)
 	}
 }
 

@@ -33,10 +33,10 @@ func sharedDirectoryReady(path string, mounts []string) bool {
 	if err != nil || !info.IsDir() {
 		return false
 	}
-	return sharedDirectoryWritable(path, mounts)
+	return sandboxPathWritable(path, mounts)
 }
 
-func sharedDirectoryWritable(path string, mounts []string) bool {
+func sandboxPathWritable(path string, mounts []string) bool {
 	writableDepth, readOnlyDepth := -1, -1
 	for _, mount := range mounts {
 		mountPath := strings.TrimSuffix(mount, ":ro")

@@ -298,7 +298,7 @@ async function loadRadarInstructions(): Promise<string | undefined> {
 }
 
 function displayChangeSummary(change: Change): string {
-  if (!change.path) return change.summary;
+  if (!change.path || change.resource === "sandbox_mount") return change.summary;
   const shortened = homeRelativePath(change.path);
   if (shortened === change.path) return change.summary;
   return change.summary.replace(change.path, shortened);
@@ -626,7 +626,7 @@ function activateRadar(pi: ExtensionAPI, ctx: ExtensionContext) {
   pi.registerTool({
     name: "radar_reconcile_workspace",
     label: "Reconcile Radar Workspace",
-    description: "Preview and reconcile the complete desired host workspace state. The tool applies Radar's configured confirmation policy internally. It can attach an existing canonical Obsidian note, add or remove clean member worktrees, including the last one, and explicitly attach a native SBX sandbox when sandbox_attachment is true, with complete additional host mounts and IPv4-loopback TCP ports. Sandbox detachment is not supported.",
+    description: "Preview and reconcile the complete desired host workspace state. New host directory mounts and write upgrades always require user approval, regardless of workspace.auto_confirm. Pure unmounts and read-only downgrades never prompt. It can attach an existing canonical Obsidian note, add or remove clean member worktrees, including the last one, and explicitly attach a native SBX sandbox when sandbox_attachment is true, with complete additional host mounts and IPv4-loopback TCP ports. Sandbox detachment is not supported.",
     promptSnippet: "Reconcile typed worktree and optional sandbox mount/port desired state",
     promptGuidelines: [
       "Use radar_reconcile_workspace for host workspace changes instead of direct git, tmux, or sbx commands because Radar must validate and persist the complete resource bundle.",
@@ -635,7 +635,8 @@ function activateRadar(pi: ExtensionAPI, ctx: ExtensionContext) {
       "radar_reconcile_workspace supports multiple branches from one repository, but each repository-and-branch pair must be unique.",
       "radar_reconcile_workspace cannot replace or detach notes. Use the note's source identity when attaching an existing Obsidian task note; never invent one.",
       "Before omitting a worktree, check its dirty status from radar_workspace_context; dirty worktrees cannot be removed until their changes are committed, stashed, or discarded.",
-      "Use read_only true for radar_reconcile_workspace additional mounts unless writable host access is necessary and explicitly intended.",
+      "Request host directories via radar_reconcile_workspace desired.sandbox.additional_mounts. Prefer narrow read_only mounts. New paths and write upgrades require approval; pure removals and downgrades do not. If approval is refused or unavailable, stop.",
+      "Changing effective mounts through radar_reconcile_workspace recreates SBX, interrupting processes and discarding VM-local state.",
       "When exposing a service, first use its configured port as host_port. If apply fails because that host port is unavailable, call radar_workspace_context again and retry with a randomly selected host_port from 49152 through 65535 while keeping sandbox_port unchanged.",
       "For explicit attachment, sandbox_attachment must be true; send a complete sandbox object. Otherwise preserve sandbox null for unsandboxed workspaces. Sandbox-less worktree reconciliation remains supported.",
     ],
@@ -649,22 +650,27 @@ function activateRadar(pi: ExtensionAPI, ctx: ExtensionContext) {
       const previewText = await runRadar(pi, binary, reconcileArgs(input, cwd, true), signal, "radar_reconcile_workspace", "preview");
       let plan = parseJSON<Plan>("radar_reconcile_workspace", previewText, "preview");
       const plans: Plan[] = [plan];
-      const autoConfirm = plan.auto_confirm === true;
-      if (!autoConfirm && !ctx.hasUI) {
-        throw new Error("radar_reconcile_workspace requires an interactive confirmation channel unless workspace.auto_confirm is enabled; no changes were applied");
-      }
 
       for (let confirmationAttempt = 0; confirmationAttempt < MaxReconcileConfirmations; confirmationAttempt++) {
         if (plan.changes.length === 0) {
           return { content: [{ type: "text", text: JSON.stringify({ ok: true, unchanged: true, revision: plan.revision }) }], details: { plans, unchanged: true } };
         }
+        // The host decides for this exact plan, including any replacement.
+        const autoConfirm = plan.auto_confirm === true;
+        if (!autoConfirm && !ctx.hasUI) {
+          throw new Error("radar_reconcile_workspace requires an interactive confirmation channel for this plan; no changes were applied");
+        }
         if (!autoConfirm) {
           const title = confirmationAttempt === 0 ? "Reconcile Radar workspace?" : "Workspace plan changed. Reconcile updated plan?";
           const approved = await ctx.ui.confirm(title, confirmation(plan));
-          if (!approved) {
+          if (approved !== true) {
             return { content: [{ type: "text", text: JSON.stringify({ ok: false, cancelled: true }) }], details: { cancelled: true, plans } };
           }
+        } else if (ctx.hasUI && plan.changes.some(c => c.resource === "sandbox_mount") &&
+                   plan.changes.some(c => c.resource === "sandbox" && c.action === "recreate")) {
+          ctx.ui.notify("Changing mounts recreates the sandbox, interrupting processes and discarding VM-local state.", "warning");
         }
+        signal?.throwIfAborted();
         const resultText = await runRadar(pi, binary, reconcileArgs(input, cwd, false, plan), signal, "radar_reconcile_workspace", "apply");
         const result = parseJSON<ReconcileResult>("radar_reconcile_workspace", resultText, "apply");
         if ((input.desired as {sandbox?:unknown} | undefined)?.sandbox) {

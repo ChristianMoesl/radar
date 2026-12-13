@@ -254,10 +254,13 @@ func normalizeMountSet(mounts []string) []string {
 	kept := make([]candidate, 0, len(candidates))
 	for _, current := range candidates {
 		redundant := false
-		for _, parent := range kept {
+		// Compare only the nearest enclosing bind. A read-only grandchild
+		// beneath a writable child must not disappear under a read-only root.
+		for i := len(kept) - 1; i >= 0; i-- {
+			parent := kept[i]
 			// Remapped SBX binds are not redundant under a host parent mount.
-			if parent.suffix == current.suffix && !strings.Contains(parent.path, ":/") && !strings.Contains(current.path, ":/") && pathContains(parent.path, current.path) {
-				redundant = true
+			if !strings.Contains(parent.path, ":/") && !strings.Contains(current.path, ":/") && pathContains(parent.path, current.path) {
+				redundant = parent.suffix == current.suffix
 				break
 			}
 		}

@@ -11,7 +11,7 @@ repository_dirs:
 workspace:
   # Radar-managed workspaces live here, separately from your original checkouts.
   root_dir: ~/.local/share/radar/workspaces
-  # Apply validated workspace changes without prompting. Set false to require confirmation.
+  # Auto-apply ordinary workspace changes. Requested mount grants always ask; pure access reductions never ask.
   auto_confirm: true
   cleanup:
     # Exact workspace-root names cleanup may delete, even with uncommitted content. No paths or globs.

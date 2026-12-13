@@ -140,13 +140,13 @@ With `pi-radar` installed, Pi sessions started inside a registered Radar workspa
 
 - `radar_workspace_context` resolves the current anchor or member and returns its revision, complete desired state, note metadata, member status, sandbox resources, and discovered repositories.
 - `radar_repository_refs` refreshes one selected repository when possible and returns canonical branches, base refs, and checkout paths.
-- `radar_reconcile_workspace` previews and applies complete worktree, requested-mount, and port state. It applies validated plans automatically by default; set `workspace.auto_confirm` to `false` to require confirmation.
+- `radar_reconcile_workspace` previews and applies complete worktree, requested-mount, and port state. [New directory mounts and write upgrades](workspace-reconciliation.md#requested-mount-approval) always need approval. Pure removals and read-only downgrades never prompt. Other changes follow `workspace.auto_confirm` (default `true`).
 
 The context tool returns only the current logical workspace, not all registry records. It never returns note contents.
 
 Creation and edits share the resource planner and apply engine. New workspace creation in the TUI applies the validated plan directly. Edits to existing workspaces still show a preview and confirmation, including dirty-worktree protection, unpublished-commit warnings, and sandbox recreation; this also applies when a creation request resolves to an existing workspace. A changed plan is never silently applied. The editor preserves mounts and ports; edit those through the existing agent tools or CLI. After manual membership changes, use `/radar-reload-workspace-resources` in an active Pi session to refresh member skills without restarting it.
 
-Desired worktrees use replacement semantics. `worktrees: []` is valid. Omitting a clean member removes its worktree and eligible local branch while leaving the anchor, note, and Pi session intact. Dirty removals fail closed. Protected default branches and all remote branches remain untouched. Sandbox state must stay `null` for a sandbox-less workspace, and ordinary reconciliation cannot enable or remove SBX.
+Desired worktrees use replacement semantics. `worktrees: []` is valid. Omitting a clean member removes its worktree and eligible local branch while leaving the anchor, note, and Pi session intact. Dirty removals fail closed. Protected default branches and all remote branches remain untouched. Keep `sandbox: null` for a sandbox-less workspace unless explicitly [attaching SBX](integrations/sbx.md#explicit-attachment-to-an-existing-workspace). An attached sandbox cannot be detached.
 
 The same operations are scriptable:
 
@@ -154,7 +154,7 @@ The same operations are scriptable:
 radar workspace-context --workspace /path/to/workspace-or-member
 radar repository-refs --repo /path/to/source-repository
 radar reconcile-workspace --workspace /path/to/workspace-or-member --request "$request" --preview
-radar reconcile-workspace --workspace /path/to/workspace-or-member --request "$request"
+radar reconcile-workspace --workspace /path/to/workspace-or-member --request "$request" --plan "$accepted_plan_id"
 ```
 
 The request is `{"revision":"<context revision>","desired":<context desired state>}`. Append either `{"repository":"/repo","branch_mode":"new","name":"feature","base":"origin/main"}` or `{"repository":"/repo","branch_mode":"existing","branch":"feature"}` to add a member. Requested mounts default to read-only. Ports bind TCP4 on host IPv4 loopback.

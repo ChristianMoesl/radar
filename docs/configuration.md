@@ -79,10 +79,12 @@ model: github-copilot/claude-sonnet-4.5
 thinking: medium
 ```
 
-`workspace.auto_confirm` defaults to `true`: Pi's workspace tool previews and
-validates its plan, then applies it without an extra prompt. Set it to `false`
-to require interactive confirmation. Dirty-worktree and ownership checks still
-apply. Existing explicit `false` settings remain unchanged.
+`workspace.auto_confirm` defaults to `true`: Pi's workspace tool automatically
+applies ordinary validated changes. Set it to `false` to prompt for those changes.
+[Agent-requested mount grants](workspace-reconciliation.md#requested-mount-approval)
+always require approval, including new read-only mounts and write upgrades.
+Pure removals and read-only downgrades never prompt. Dirty-worktree and
+ownership checks still apply.
 
 `workspace.cleanup.disposable_entries` authorizes deletion of exact workspace-root
 entries, not glob patterns. The default is empty. Read the

@@ -8,15 +8,33 @@ Radar exposes one declarative workspace-membership mutation path: `radar_reconci
 2. Copy its revision and complete `desired` state.
 3. Change only the requested resources.
 4. Submit the original revision and modified state to `radar_reconcile_workspace`.
-5. Radar previews the exact difference. The Pi adapter applies validated plans automatically by default (`workspace.auto_confirm: true`); setting it to `false` requires interactive confirmation.
-6. If host observations change the plan before apply, the Pi adapter applies the same confirmation policy to the replacement plan.
+5. Radar previews the exact difference. Pi prompts once for the whole plan if any change needs approval. [Requested mount permissions](#requested-mount-approval) take precedence over `workspace.auto_confirm`.
+6. If the plan changes before apply, Pi evaluates the replacement plan independently. An earlier approval does not carry over.
 
 The machine-readable CLI equivalent is (omit `--json` for a readable summary):
 
 ```sh
 radar reconcile-workspace --workspace <path> --request <json> --preview --json
-radar reconcile-workspace --workspace <path> --request <json> --json
+radar reconcile-workspace --workspace <path> --request <json> --plan <accepted-plan-id> --json
 ```
+
+## Requested mount approval
+
+To share a host directory, append `{"path":"/absolute/host/directory"}` to
+`desired.sandbox.additional_mounts`. Use `"read_only": false` only when writes
+are needed. Radar resolves the existing directory and shows the actual host
+path and access mode. The mount persists in this workspace until removed.
+To unmount, omit that entry while retaining all other requested resources.
+
+- A new path (including read-only) or a write upgrade **always requires approval**, even with `workspace.auto_confirm: true`. Removing a read-only override that exposes a writable parent is a write upgrade.
+- Pure removals and changes from writable to read-only **never prompt**, even with `workspace.auto_confirm: false`. [SBX recreation](#sbx-mounts) still interrupts processes and discards private VM state when effective mounts change.
+- Other changes follow `workspace.auto_confirm` (default `true`). For example, removing a mount and adding a port together still requires confirmation if auto-confirm is disabled. Managed mounts such as the shared clipboard directory are not agent requests.
+
+Only a plan with `auto_confirm: true` permits automatic application by an agent.
+Pi stops before applying if approval is denied or unavailable. The durable
+agent tool returns the plan for a human decision instead. Granting access via
+the CLI requires `--plan` with the reviewed preview ID. The ID detects drift;
+the trusted adapter, not the agent, obtains consent.
 
 ## Missing source repositories
 
@@ -130,9 +148,7 @@ The tool returns only the current logical workspace, not every record in `.radar
 - Remote branches are never deleted.
 - Additional mounts require absolute paths, default to read-only, and cannot replace Radar-managed mounts.
 - Host ports are unique and published as TCP4 on IPv4 loopback.
-- Sandbox attachment cannot be enabled or removed through reconciliation.
-- A sandbox-less workspace requires `desired.sandbox: null`.
-- With `workspace.auto_confirm: false`, apply fails closed without an interactive confirmation channel. The default is `true`; validation and dirty-worktree protections still apply.
+- Leave `desired.sandbox: null` for an unsandboxed workspace unless explicitly [attaching SBX](integrations/sbx.md#explicit-attachment-to-an-existing-workspace). An attached sandbox cannot be detached; retain its full desired state.
 
 ## SBX mounts
 

@@ -25,6 +25,7 @@ The current directory may be the Radar workspace root rather than a repository. 
 
 ## Approval-gated host resources
 
+- Request narrowly scoped host directories through `radar_reconcile_workspace` using `desired.sandbox.additional_mounts`. Prefer read-only. Radar confirms new directories and write upgrades internally even with auto-confirm enabled. Pure removals and read-only downgrades need no confirmation. Effective mount changes recreate SBX, interrupting processes and discarding VM-local state. Stop if approval is refused or unavailable.
 - Use `radar_clone_repository` for a missing source checkout, not a sandbox-local clone or a request that the user run Git. Inspect `repository_dirs` and `repositories` first; cloning requires its own explicit approval even when workspace auto-confirm is enabled. After success, use fresh context, repository refs and reconciliation for attachment.
 - Use `radar_open_resource` only with IDs advertised in the current context's `openable_resources`. GitHub PR Changes targets open `/pull/<number>/files`. Each batch requires one fresh confirmation showing all exact URLs, independently of workspace auto-confirm.
 - Both tools obtain consent internally; do not ask for an extra confirmation before calling them. If approval is refused/unavailable, stop rather than falling back to host shell/browser execution. Launch status is not page-load success; host-browser traffic is outside SBX network policy.

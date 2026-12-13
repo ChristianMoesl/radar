@@ -395,6 +395,10 @@ reference or pinned digest. Optional `kit.path` expands `~/` and is passed as
 Radar creates missing directories and ignores empty, duplicate and redundant
 child entries. Existing workspace registrations keep their recorded runtime.
 
+Unlike configured mounts, [agent-requested mounts](../workspace-reconciliation.md#requested-mount-approval)
+must point to existing directories. They default to read-only and require approval
+for new paths and write upgrades.
+
 The anchor is the first writable workspace mount. Radar also mounts the private
 task directory, external Git common directories and configured/requested mounts;
 nested members are already visible through the anchor. Sandbox names are capped

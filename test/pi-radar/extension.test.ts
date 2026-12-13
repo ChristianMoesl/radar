@@ -143,8 +143,8 @@ async function harness(t: TestContext, registered: unknown = true) {
     reloads: () => reloads,
     activityExec: (handler: (state: string) => Promise<any>) => { activityExec = handler; },
     activities: () => calls.filter(call => call.args[0] === "activity").map(call => call.args.at(-1)),
-    reconcile: () => tools.get("radar_reconcile_workspace").execute("call", {
-      revision: "revision", desired: { note: null, worktrees: [], sandbox: null },
+    reconcile: (sandbox: unknown = null) => tools.get("radar_reconcile_workspace").execute("call", {
+      revision: "revision", desired: { note: null, worktrees: [], sandbox },
     }, undefined, undefined, ctx),
   };
 }
@@ -492,6 +492,65 @@ test("headless reconciliation fails closed unless auto-confirm is configured", a
   await h.reconcile();
   assert.equal(h.confirmations.length, 0);
 });
+
+const sandbox = { additional_mounts: [{ path: "/data" }, { path: "/out", read_only: false }], ports: [] };
+const grant = {
+  ...plan, auto_confirm: false, plan_id: "mount-grant",
+  changes: [
+    { action: "add", resource: "sandbox_mount", path: "/data", summary: 'mount host directory "/data" as read-only until removed' },
+    { action: "replace", resource: "sandbox_mount", path: "/out", summary: 'change host directory "/out" to writable' },
+    ...plan.changes,
+  ],
+  warnings: ["recreating the sandbox interrupts processes running inside it"],
+};
+
+test("one approval covers all mount grants and other changes in the exact plan", async t => {
+  const h = await harness(t);
+  await h.start();
+  h.responses.push(grant, { ok: true });
+  h.approvals.push(true);
+  await h.reconcile(sandbox);
+  assert.equal(h.confirmations.length, 1);
+  for (const detail of ['"/data" as read-only', '"/out" to writable', "Add fixture member", "interrupts processes"]) {
+    assert.ok(h.confirmations[0].includes(detail));
+  }
+  const calls = h.calls.filter(c => c.args[0] === "reconcile-workspace");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].args[calls[1].args.indexOf("--plan") + 1], grant.plan_id);
+  assert.equal(calls[0].args[calls[0].args.indexOf("--request") + 1], calls[1].args[calls[1].args.indexOf("--request") + 1]);
+});
+
+for (const hasUI of [true, false]) {
+  test(`pure mount reductions never prompt, even with sandbox recreation (UI: ${hasUI})`, async t => {
+    const h = await harness(t);
+    await h.start();
+    h.ctx.hasUI = hasUI;
+    h.responses.push({ ...plan, auto_confirm: true, changes: [
+      { action: "remove", resource: "sandbox_mount", path: "/out", summary: "remove /out" },
+      { action: "replace", resource: "sandbox_mount", path: "/data", summary: "restrict /data to read-only" },
+      { action: "recreate", resource: "sandbox", summary: "recreate sandbox" },
+    ] }, { ok: true });
+    const result = await h.reconcile({ additional_mounts: [{ path: "/data" }], ports: [] });
+    assert.equal(JSON.parse(result.content[0].text).ok, true);
+    assert.deepEqual(h.confirmations, []);
+    assert.equal(h.notices.some(n => n.includes("recreates the sandbox")), hasUI);
+  });
+
+  test(`a replacement mount grant cannot inherit auto-confirm (UI: ${hasUI})`, async t => {
+    const h = await harness(t);
+    await h.start();
+    h.ctx.hasUI = hasUI;
+    h.responses.push({ ...plan, auto_confirm: true }, { reconfirm_required: true, reason: "plan_changed", plan: grant });
+    if (hasUI) {
+      const result = await h.reconcile(sandbox);
+      assert.equal(JSON.parse(result.content[0].text).cancelled, true);
+      assert.match(h.confirmations[0], /Workspace plan changed[\s\S]*"\/out" to writable/);
+    } else {
+      await assert.rejects(h.reconcile(sandbox), /requires an interactive confirmation channel/);
+    }
+    assert.equal(h.calls.filter(c => c.args[0] === "reconcile-workspace").length, 2);
+  });
+}
 
 test("changed plans require renewed confirmation and use the new plan ID", async (t) => {
   const h = await harness(t);

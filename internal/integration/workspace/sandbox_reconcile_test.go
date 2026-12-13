@@ -57,6 +57,13 @@ func TestNormalizeMountSetRemovesRedundantChildrenWithSameMode(t *testing.T) {
 	}
 }
 
+func TestNormalizeMountSetPreservesNestedAccessOverrides(t *testing.T) {
+	mounts := normalizeMountSet([]string{"/data:ro", "/data/out", "/data/out/private:ro", "/data/out/private/files:ro"})
+	if !containsPath(mounts, "/data/out/private:ro") || len(mounts) != 3 || sandboxPathWritable("/data/out/private", mounts) {
+		t.Fatalf("read-only override lost: %v", mounts)
+	}
+}
+
 func TestReconcileSandboxRetriesTransientCreateFailuresWithCleanup(t *testing.T) {
 	withWorkspaceGOOS(t, "darwin")
 	mount := t.TempDir()

@@ -80,6 +80,8 @@ never authorize maintenance apply.
 
 ## Approval-gated host tools
 
+`radar_reconcile_workspace` asks once for the complete plan when an agent requests a new host directory or write access, regardless of `workspace.auto_confirm`. Pure unmounts and read-only downgrades need no prompt. See [requested mount approval](../workspace-reconciliation.md#requested-mount-approval).
+
 In registered workspaces, `radar_clone_repository` clones missing GitHub source checkouts under the host `repository_dirs` returned by workspace context. It always confirms the exact initial clone, independently of `workspace.auto_confirm`. Verified matching checkouts are reused without mutation or approval. After cloning, use normal repository refs and workspace reconciliation; no worktree attachment or setup happens implicitly.
 
 `radar_open_resource` accepts a nonempty `resource_ids` batch (maximum 16) from `radar_workspace_context.openable_resources`. GitHub advertises PR overview, Changes and repository-home targets. **Every opening batch requires a new explicit confirmation** showing all generated URLs. Auto-confirm, a prior batch's approval, or an explicit request in the conversation does not bypass this prompt.

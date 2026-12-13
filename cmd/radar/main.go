@@ -500,7 +500,6 @@ func runReconcileWorkspace(args []string) {
 			closeLog()
 			fatal(err)
 		}
-		plan.AutoConfirm = cfg.Workspace.AutoConfirm
 		logger.Info("workspace reconciliation planned",
 			"workspace_id", plan.WorkspaceID, "workspace_name", plan.WorkspaceName,
 			"plan_id", plan.PlanID, "revision", plan.Revision, "change_count", len(plan.Changes), "auto_confirm", plan.AutoConfirm,
@@ -510,9 +509,6 @@ func runReconcileWorkspace(args []string) {
 		return
 	}
 	result, err := manager.ApplyReconcile(context.Background(), logger, request)
-	if result.Plan != nil {
-		result.Plan.AutoConfirm = cfg.Workspace.AutoConfirm
-	}
 	if err != nil || result.OK || result.Retryable || result.WorktreesAdded > 0 || result.WorktreesRemoved > 0 {
 		result.ResourceRefreshPending = true
 		refreshDone := phasetiming.Start(phasetiming.WithLogger(context.Background(), logger), "post_mutation_publication")
@@ -1292,7 +1288,7 @@ Workspaces:
   radar create
   radar create --repo <repo> --base <branch> --name <name>
   radar create --prepare-only --name <name> [--repo <repo> --base <revision>] [--workspace <path>] [--preview]
-  radar reconcile-workspace --request <json> [--workspace <path>] [--preview]
+  radar reconcile-workspace --request <json> [--workspace <path>] [--preview | --plan <id>]
   radar recreate-sandboxes [--workspace <path>] [--preview] [--yes]
   radar feedback-diagnostics --workspace <feedback-workspace> --section overview|tasks|workspaces|source_refs|bindings|workspace_resources|agents|agent_schedules|gc_plan|runtime_probe|agent_probe|retirement_preview|cleanup_preview|integrations|logs --json
   radar workspace-context [--workspace <path>]
@@ -1383,9 +1379,9 @@ Options:
 }
 
 func reconcileWorkspaceUsage() {
-	fmt.Fprintln(os.Stderr, `usage: radar reconcile-workspace [--workspace <path>] --request <json> [--preview]
+	fmt.Fprintln(os.Stderr, `usage: radar reconcile-workspace [--workspace <path>] --request <json> [--preview | --plan <id>]
 
-The request contains the revision and complete desired worktree/sandbox state. Preview and apply print readable summaries; add --json for machine-readable plans and results. --workspace defaults to the process working directory.`)
+The request contains the revision and complete desired worktree/sandbox state. New directory mounts and write upgrades require --plan with the approved preview ID. Preview and apply print readable summaries; add --json for machine-readable plans and results. --workspace defaults to the process working directory.`)
 }
 
 func workspaceContextUsage() {
