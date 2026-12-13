@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -28,6 +29,12 @@ func (RealSystem) Output(ctx context.Context, c Command) (string, error) {
 	cmd.Env = c.Env
 	cmd.Stdout = &out
 	cmd.Stderr = &diagnostic
+	if c.Stdin != nil {
+		cmd.Stdin = c.Stdin
+	}
+	if c.ObserveStderr != nil {
+		cmd.Stderr = io.MultiWriter(&diagnostic, c.ObserveStderr)
+	}
 	err := cmd.Run()
 	if out.truncated || diagnostic.truncated {
 		return "", errors.New("command output exceeded the setup diagnostic limit")

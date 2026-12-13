@@ -60,6 +60,6 @@ func (diagnosticRuntimeRunner) Run(ctx context.Context, cwd, name string, args .
 	if cwd != "" && cwd != "/" {
 		return "", fmt.Errorf("runtime diagnostic cannot set a working directory")
 	}
-	output, err := command.OutputInDir(ctx, cwd, name, args, sbxclient.Environment(name, os.Environ()))
+	output, err := command.OutputInDir(ctx, cwd, name, sbxclient.NoInputArgs(name, args), sbxclient.Environment(name, os.Environ()))
 	return string(output), err
 }

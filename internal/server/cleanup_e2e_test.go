@@ -117,6 +117,8 @@ func installFakeSbx(t *testing.T, tmp string, logPath string) {
 		t.Fatal(err)
 	}
 	script := `#!/bin/sh
+[ "$1" = --no-input ] || exit 98
+shift
 printf '%s|%s\n' "$PWD" "$*" >> "$SBX_LOG"
 if [ "$1" = "ls" ] && [ "$2" = "--json" ]; then
   if [ -f "$SBX_REMOVED" ]; then

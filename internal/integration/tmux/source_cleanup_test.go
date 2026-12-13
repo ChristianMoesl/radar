@@ -194,7 +194,7 @@ func TestManagedWorkspaceCleanupDoesNotRecursivelyLock(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"tmux", "sbx"} {
-		body := "#!/bin/sh\nif [ \"$1\" = ls ]; then printf '[]'; fi\nexit 0\n"
+		body := "#!/bin/sh\n[ \"$*\" = '--no-input ls --json' ] || exit 98\nprintf '[]'\n"
 		if name == "tmux" {
 			body = fmt.Sprintf(`#!/bin/sh
 if [ "$1" = display-message ]; then

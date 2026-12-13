@@ -147,7 +147,10 @@ func (s *System) LookPath(name string) bool { return !s.Missing[name] }
 func (s *System) Output(ctx context.Context, cmd setup.Command) (string, error) {
 	name, args := cmd.Name, cmd.Args
 	if name == "sbx" {
-		return s.sandbox(ctx, args...)
+		if len(args) == 0 || args[0] != "--no-input" {
+			return "", errors.New("setup probe missing --no-input")
+		}
+		return s.sandbox(ctx, args[1:]...)
 	}
 	s.Calls = append(s.Calls, name+" "+strings.Join(args, " "))
 	if err := s.OutputErrors[name]; err != nil {

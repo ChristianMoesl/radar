@@ -73,6 +73,8 @@ func TestStagedRuntimeRetirementPreservesDataAndRetries(t *testing.T) {
 			}
 			bin := filepath.Join(home, "bin")
 			write(filepath.Join(bin, "sbx"), fmt.Sprintf(`#!/bin/sh
+[ "$1" = --no-input ] || exit 98
+shift
 printf 'sbx %%s\n' "$*" >> %q
 case "$1" in
 ls) status=running; [ ! -f %q ] || status=stopped

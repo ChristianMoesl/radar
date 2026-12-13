@@ -29,7 +29,7 @@ func (Source) EnsureAuthentication(ctx context.Context, req integration.Authenti
 func authenticate(ctx context.Context, executable string) (integration.AuthenticationResult, error) {
 	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	check := command.CommandContext(checkCtx, executable, "ls", "--json")
+	check := command.CommandContext(checkCtx, executable, "--no-input", "ls", "--json")
 	check.Env = sbxclient.Environment(executable, os.Environ())
 	if executable == "sbx.exe" {
 		check.Dir = "/"

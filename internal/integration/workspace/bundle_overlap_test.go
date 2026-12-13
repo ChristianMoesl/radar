@@ -140,7 +140,9 @@ kill-session)
 *) exit 99 ;;
 esac
 `,
-		"sbx": fmt.Sprintf(`printf 'sbx %%s\n' "$*" >> "$fixture/calls"
+		"sbx": fmt.Sprintf(`[ "$1" = --no-input ] || exit 98
+shift
+printf 'sbx %%s\n' "$*" >> "$fixture/calls"
 case "$1" in
 ls)
  if [ -e "$fixture/sbx-removed" ]; then printf '[]'

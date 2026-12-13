@@ -37,7 +37,7 @@ func (w *setupWizard) sandboxOutput(ctx context.Context, args ...string) (string
 			return "", err
 		}
 	}
-	return w.system.Output(ctx, setup.Command{Name: "sbx", Args: args, Env: sbxclient.Environment("sbx", os.Environ())})
+	return (setupRunner{w.system}).Run(ctx, "", "sbx", args...)
 }
 
 type setupRunner struct{ setup.System }
@@ -49,5 +49,14 @@ func (r setupRunner) LookPath(name string) error {
 	return os.ErrNotExist
 }
 func (r setupRunner) Run(ctx context.Context, cwd, name string, args ...string) (string, error) {
-	return r.System.Output(ctx, setup.Command{Name: name, Args: args, Dir: cwd, Env: sbxclient.Environment(name, os.Environ())})
+	argv, prompt, err := sbxclient.BackgroundInput(name, args)
+	if err != nil {
+		return "", err
+	}
+	cmd := setup.Command{Name: name, Args: argv, Dir: cwd, Env: sbxclient.Environment(name, os.Environ())}
+	if prompt != nil {
+		defer prompt.Close()
+		cmd.Stdin, cmd.ObserveStderr = prompt.Stdin, prompt
+	}
+	return r.System.Output(ctx, cmd)
 }

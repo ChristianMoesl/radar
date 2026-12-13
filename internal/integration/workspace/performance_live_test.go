@@ -346,7 +346,8 @@ func installLiveCounters(t *testing.T, base, path string, providerEnvironment ma
 		if name == "git" {
 			body += "if [ \"$1\" = fetch ]; then printf 'git-fetch\\n' >> \"$RADAR_PERF_COMMANDS\"; fi\n"
 		} else {
-			body += "case \"$1\" in ls|ports|version|rm|create|exec|publish|unpublish) printf 'sbx-%s\\n' \"$1\" >> \"$RADAR_PERF_COMMANDS\";; esac\n"
+			body += "verb=$1; if [ \"$verb\" = --no-input ]; then verb=$2; fi\n"
+			body += "case \"$verb\" in ls|ports|version|rm|create|exec|publish|unpublish) printf 'sbx-%s\\n' \"$verb\" >> \"$RADAR_PERF_COMMANDS\";; esac\n"
 		}
 		body += "exec '" + strings.ReplaceAll(original, "'", "'\\''") + "' \"$@\"\n"
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0700); err != nil {

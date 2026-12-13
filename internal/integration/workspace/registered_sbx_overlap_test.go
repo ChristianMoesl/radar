@@ -360,6 +360,8 @@ func installPausedSandbox(t *testing.T, owner workspacegroup.Workspace, phase st
 set -eu
 fixture=%q
 phase=%q
+[ "$1" = --no-input ] || exit 98
+shift
 printf '%%s\n' "$*" >> "$fixture/calls"
 pause=false
 case "$phase:$1" in

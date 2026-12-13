@@ -77,8 +77,8 @@ func TestAuthenticateSelectedExecutable(t *testing.T) {
 					}
 					const script = `#!/bin/sh
 printf '%s|%s|%s\n' "${0##*/}" "$*" "$PWD" >> "$RADAR_TEST_AUTH_LOG"
-case "$1" in
-  ls)
+case "$*" in
+  '--no-input ls --json')
     if [ -n "$RADAR_TEST_PROBE_ERROR" ]; then
       printf '%s\n' "$RADAR_TEST_PROBE_ERROR" >&2
       exit 1
@@ -126,7 +126,7 @@ esac
 					if err != nil {
 						t.Fatal(err)
 					}
-					wantCalls := executable + "|ls --json|" + cwd + "\n"
+					wantCalls := executable + "|--no-input ls --json|" + cwd + "\n"
 					if scenario.wantLogin {
 						wantCalls += executable + "|login|" + cwd + "\n"
 					}

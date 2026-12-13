@@ -703,6 +703,15 @@ canonical note. Only its private task-note directory is mounted, not the vault.
 No copied notes, rewritten Git pointers, mount aliases, or command translation
 are introduced. Registry version 2 is unchanged.
 
+Radar runs background SBX commands with `--no-input`. Foreground login and
+interactive shells keep their terminals. Native WSL2 creation with a Windows
+drive mount is the exception: SBX 0.56 refuses that mount with `--no-input`.
+Radar uses private terminal input and answers only the Windows drive warning
+for a requested mount, once per create. This includes the note directory and
+read-only mounts. Other prompts receive no approval. This does not change
+Radar's own confirmations or eliminate the risk of slow or incompatible
+filesystem operations on Windows drives.
+
 On native WSL, Radar and pi-sbx set this variable only on CLI subprocesses:
 
 ```text

@@ -64,6 +64,8 @@ func TestExpiredSandboxCleanupUsesRegistrationAndRetainsOwnershipOnFailure(t *te
 				write(failure, "", 0600)
 			}
 			write(filepath.Join(home, "bin", "sbx"), fmt.Sprintf(`#!/bin/sh
+[ "$1" = --no-input ] || exit 98
+shift
 printf '%%s\n' "$*" >> %q
 case "$1" in
 ls)

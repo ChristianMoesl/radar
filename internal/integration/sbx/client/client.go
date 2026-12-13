@@ -211,9 +211,17 @@ type ExecRunner struct{}
 
 func (ExecRunner) LookPath(name string) error { _, err := exec.LookPath(name); return err }
 func (ExecRunner) Run(ctx context.Context, cwd, name string, args ...string) (string, error) {
-	cmd := command.CommandContext(ctx, name, args...)
+	argv, prompt, err := BackgroundInput(name, args)
+	if err != nil {
+		return "", err
+	}
+	cmd := command.CommandContext(ctx, name, argv...)
 	cmd.Dir = cwd
 	cmd.Env = Environment(name, os.Environ())
+	if prompt != nil {
+		defer prompt.Close()
+		cmd.Stdin, cmd.Stderr = prompt.Stdin, prompt
+	}
 	output, err := cmd.Output()
 	if err == nil {
 		return strings.TrimSpace(string(output)), nil
@@ -222,8 +230,14 @@ func (ExecRunner) Run(ctx context.Context, cwd, name string, args ...string) (st
 		return "", fmt.Errorf("%s %s failed: %w", name, strings.Join(args, " "), ctx.Err())
 	}
 	detail := err.Error()
-	if exit, ok := err.(*exec.ExitError); ok && strings.TrimSpace(string(exit.Stderr)) != "" {
-		detail = strings.TrimSpace(string(exit.Stderr))
+	if exit, ok := err.(*exec.ExitError); ok {
+		stderr := exit.Stderr
+		if prompt != nil {
+			stderr = prompt.tail
+		}
+		if message := strings.TrimSpace(string(stderr)); message != "" {
+			detail = message
+		}
 	}
 	return "", fmt.Errorf("%s %s failed: %s", name, strings.Join(args, " "), detail)
 }

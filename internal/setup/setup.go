@@ -5,6 +5,8 @@ package setup
 import (
 	"context"
 	"errors"
+	"io"
+	"os"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -42,6 +44,9 @@ type Command struct {
 	Env  []string
 	// CaptureStderr is for non-secret version output, never API diagnostics.
 	CaptureStderr bool
+	// Optional private input for a provider prompt. Never use the user's terminal.
+	Stdin         *os.File
+	ObserveStderr io.Writer
 }
 
 type System interface {

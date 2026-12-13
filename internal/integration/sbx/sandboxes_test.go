@@ -235,7 +235,7 @@ func TestSBXOutputReportsTimeout(t *testing.T) {
 func installFakeSBX(t *testing.T, dir string, body string) {
 	t.Helper()
 	path := filepath.Join(dir, "sbx")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n[ \"$1\" = --no-input ] || exit 98\nshift\n"+body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))

@@ -60,7 +60,7 @@ func TestForegroundAuthentication(t *testing.T) {
 			writeStartupTools(t, dir, "")
 			logPath := filepath.Join(dir, "calls")
 			script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$RADAR_TEST_AUTH_LOG\"\n" +
-				"case \"$1\" in\nls) echo \"Sign-in required\" >&2; exit 1;;\nlogin) exit "
+				"case \"$*\" in\n'--no-input ls --json') echo \"Sign-in required\" >&2; exit 1;;\nlogin) exit "
 			if tt.loginSucceeds {
 				script += "0"
 			} else {
@@ -122,7 +122,7 @@ func TestForegroundAuthentication(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.Fields(string(data)); !reflect.DeepEqual(got, []string{"ls", "--json", "login"}) {
+			if got := strings.Fields(string(data)); !reflect.DeepEqual(got, []string{"--no-input", "ls", "--json", "login"}) {
 				t.Fatalf("SBX calls = %q", data)
 			}
 			if got := len(refreshed) > 0; got != tt.loginSucceeds {

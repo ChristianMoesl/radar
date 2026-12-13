@@ -227,13 +227,13 @@ func TestDisabledSandboxStillObservesRegisteredRuntimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	setupTool(t, "sbx", `case "$*" in
- "ls --json")
+ "--no-input ls --json")
   if [ -f "$RADAR_TEST_COMMAND_LOG.removed" ]; then
    printf '%s\n' '[{"name":"unmanaged","id":"two","workspaces":["/ignored"]}]'
   else
    printf '%s\n' '[{"name":"managed","id":"one","workspaces":["/ignored"]},{"name":"unmanaged","id":"two","workspaces":["/ignored"]}]'
   fi;;
- "rm --force managed") : > "$RADAR_TEST_COMMAND_LOG.removed";;
+ "--no-input rm --force managed") : > "$RADAR_TEST_COMMAND_LOG.removed";;
  *) exit 99;;
 esac`)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -254,7 +254,7 @@ esac`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "sbx ls --json\nsbx ls --json\nsbx ls --json\nsbx rm --force managed\nsbx ls --json\n"
+	want := "sbx --no-input ls --json\nsbx --no-input ls --json\nsbx --no-input ls --json\nsbx --no-input rm --force managed\nsbx --no-input ls --json\n"
 	if string(data) != want {
 		t.Fatalf("missing disabled collection or observed-lifetime cleanup evidence: %s", data)
 	}
